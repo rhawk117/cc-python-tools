@@ -1,3 +1,4 @@
+import math
 from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
@@ -27,12 +28,12 @@ class TestServerClock:
         epoch = clock.epoch_now()
         after = clock.now().timestamp() + self.resolution
         assert before <= epoch <= after
-        assert abs(clock.timestamp() - epoch) <= 1
+        assert math.isclose(clock.timestamp(), epoch, abs_tol=1)
 
     def test_the_timestamp_unit_scales_the_epoch(self) -> None:
         seconds = ServerClock().timestamp()
         milliseconds = ServerClock(unit='milliseconds').timestamp()
-        assert abs(milliseconds - seconds * 1000) <= 1000
+        assert math.isclose(milliseconds, seconds * 1000, abs_tol=1000)
 
     def test_monotonic_never_goes_backwards(self) -> None:
         clock = ServerClock()

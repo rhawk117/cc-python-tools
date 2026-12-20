@@ -152,12 +152,12 @@ class ClientRun:
 
 @dataclass(frozen=True, slots=True, kw_only=True, eq=False)
 class WatcherWait:
-    service: DocumentationService
+    board: progress.ProgressBoard
     version: PythonVersion
     expected: int
 
     async def until_ready(self) -> None:
-        while self.service.board.watcher_count(self.version) < self.expected:
+        while self.board.watcher_count(self.version) < self.expected:
             await checkpoint()
 
 
@@ -190,7 +190,9 @@ class TestConcurrentProgress:
     @pytest.fixture
     def watchers(self, held: SharedService) -> WatcherWait:
         version = PythonVersion(text=DOCS_VERSION)
-        return WatcherWait(service=held.service, version=version, expected=self.expected_watchers)
+        return WatcherWait(
+            board=held.service.board, version=version, expected=self.expected_watchers
+        )
 
     async def search_with_progress(
         self, client: Client, log: ProgressLog, results: list[bool]

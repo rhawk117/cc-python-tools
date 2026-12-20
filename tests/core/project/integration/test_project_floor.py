@@ -13,7 +13,7 @@ class TestResolveFloor:
 
     def write_pyproject(self, environment: dict[str, str], text: str) -> None:
         root = environment[PROJECT_ROOT_VARIABLE]
-        (Path(root) / 'pyproject.toml').write_text(text, encoding='utf-8')
+        Path(root).joinpath('pyproject.toml').write_text(text, encoding='utf-8')
 
     def test_the_floor_comes_from_the_project_pyproject(self, environment: dict[str, str]) -> None:
         self.write_pyproject(environment, '[project]\nrequires-python = ">=3.12"\n')
@@ -36,7 +36,7 @@ class TestResolveFloor:
         self, environment: dict[str, str]
     ) -> None:
         root = environment[PROJECT_ROOT_VARIABLE]
-        (Path(root) / 'pyproject.toml').write_bytes(b'[project]\nname = "\xff\xfe"\n')
+        Path(root).joinpath('pyproject.toml').write_bytes(b'[project]\nname = "\xff\xfe"\n')
         assert isinstance(resolve_floor(environment), VersionRequiredError)
 
     @pytest.mark.parametrize('requires_python', ['3', '"nonsense"'])

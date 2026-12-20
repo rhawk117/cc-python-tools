@@ -38,7 +38,8 @@ def first_text(result: CallToolResult) -> str:
 
 def argument_definition(tool: Tool) -> dict[str, Any]:
     reference = tool.input_schema['properties']['model_params']['$ref']
-    return tool.input_schema['$defs'][reference.rsplit('/', 1)[-1]]
+    _, _, definition_name = reference.rpartition('/')
+    return tool.input_schema['$defs'][definition_name]
 
 
 def argument_fields(tool: Tool) -> dict[str, Any]:
