@@ -3,7 +3,7 @@
   "name": "python-agent-tools",
   "displayName": "python-agent-tools",
   "version": "0.1.0",
-  "description": "Python tooling for agentic coding in Claude Code: the python-docs-mcp server, built on a uv workspace.",
+  "description": "Python tooling for agentic coding in Claude Code: the python-docs-mcp server, the python-design skill and its idiom checker, and the python-worker agent, built on a uv workspace.",
   "homepage": "https://github.com/rhawk117/cc-python-tools",
   "repository": "https://github.com/rhawk117/cc-python-tools",
   "author": {
