@@ -108,6 +108,17 @@ repos:
 
   - repo: local
     hooks:
+      - id: idiom-verify
+        name: idiom check verify
+        language: system
+        entry: uv run --script skills/python-design/scripts/idiom_check.py verify
+        files: ^skills/python-design/
+        pass_filenames: false
+        groups: [python, lint]
+        priority: lint
+
+  - repo: local
+    hooks:
       - id: shfmt
         name: shfmt
         language: system
@@ -131,5 +142,6 @@ repos:
         language: system
         entry: uv run mdformat
         files: \.md$
+        exclude: ^(agents/|skills/python-design/references/idioms\.md$)
         groups: [markdown, format]
         priority: 30
