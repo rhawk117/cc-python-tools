@@ -53,3 +53,18 @@ supply-chain:
   - changed-files:
       - any-glob-to-any-file:
           - mcp-servers/**
+
+"plugin:skills":
+  - changed-files:
+      - any-glob-to-any-file:
+          - skills/**
+
+"plugin:agents":
+  - changed-files:
+      - any-glob-to-any-file:
+          - agents/**
+
+"plugin:hooks":
+  - changed-files:
+      - any-glob-to-any-file:
+          - hooks/**
