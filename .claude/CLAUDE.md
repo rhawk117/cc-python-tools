@@ -13,6 +13,8 @@ Every command goes through `make`. Each target delegates to uv, prek or a script
 - `make test.end-to-end` runs `pytest -q -m e2e`.
 - `make pre-commit` runs every prek hook in `.pre-commit-config.yaml` on all files.
 - `make check` runs lint, then test.
+- `make idioms` runs the python-design idiom checker over `packages` and `tests`. A finding is a lead, not a verdict, so it is advisory and no hook runs it.
+- `make idioms.verify` tests every idiom rule against its examples, the generated reference table and the skill's own code. The `idiom-verify` prek hook runs it when a file under `skills/python-design` changes.
 - `make quality` runs every prek hook on all files, then `pytest -q -m "not integration"`, which matches CI's quality job.
 
 ## Stack
@@ -25,6 +27,8 @@ Python 3.14 (`requires-python` in `pyproject.toml`), uv, ruff, ty, pytest, mdfor
 - `packages/core` (`python_agent_tools_core`) is the shared package for the workspace's tools. It holds the shared Python version types (`version.py`), the workspace error root and version errors (`exception.py`), and project `requires-python` resolution (`project.py`). `python-docs-mcp` depends on it as a workspace member.
 - The plugin registers no hooks. `.claude/hooks/pyhooks.py` is the project's own hook script, a PEP 723 script that `.claude/settings.json` wires to Write, Edit and Read. ty does not check it, because `ty.toml` includes only `packages` and `tests`.
 - `agents/peptalk.md` is the plugin's read-only stdlib documentation agent (haiku, high effort, 20 turns). It calls the `python-docs-mcp` tools the manifest registers, by their `mcp__plugin_python-agent-tools_python-docs-mcp__` names: Claude Code ignores `mcpServers` in plugin agent frontmatter. `tests/plugin/test_peptalk_agent.py` fails when the agent's tool list drifts from the server's tools.
+- `skills/python-design` is the plugin's Python design skill (`python-agent-tools:python-design`): the design rules in `SKILL.md`, starter templates in `assets/templates`, and `scripts/idiom_check.py`, a PEP 723 script that matches the idiom rules in `scripts/idioms.yaml`. `idiom_check.py table` generates `references/idioms.md`: edit the YAML and regenerate, never the table, which is why the mdformat hook excludes it.
+- `agents/python-worker.md` is the plugin's haiku implementer for one scoped Python task: its `skills` frontmatter preloads `python-agent-tools:python-design`, and it proves the change with ruff, ty, the idiom checker and pytest. `tests/plugin/test_python_worker_agent.py` fails when the agent drifts from the shipped skill or a `${CLAUDE_PLUGIN_ROOT}` or `${CLAUDE_SKILL_DIR}` path stops resolving. The mdformat hook skips `agents/` because it escapes XML section tags such as `<output_format>` in agent prompts.
 - `packages/docs` holds the `python-docs-mcp` server (`python_docs_mcp`), which `mcp-servers/python-docs-mcp.json` launches with uv. It serves Python documentation search and reading tools.
 - Read `.claude/rules/python.md` before writing Python and `.claude/rules/testing.md` before writing tests. Both load on their own when you touch a matching file.
 

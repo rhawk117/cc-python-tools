@@ -84,9 +84,15 @@ def catalog_symbols(index: SymbolIndex) -> SymbolCatalog:
     )
 
 
-def rank_name(name: str, *, query: str) -> SymbolRank:
-    folded = name.casefold()
-    return SymbolRank(folded != query, not folded.startswith(query), len(name), name)
+@dataclass(slots=True, kw_only=True, frozen=True)
+class NameRanker:
+    folded_query: str
+
+    def rank_name(self, name: str) -> SymbolRank:
+        folded = name.casefold()
+        return SymbolRank(
+            folded != self.folded_query, not folded.startswith(self.folded_query), len(name), name
+        )
 
 
 def prefixes_any(token: str, segments: tuple[str, ...]) -> bool:
@@ -118,8 +124,8 @@ def query_forms(query: str) -> list[tuple[str, ...]]:
 def precise_names(catalog: SymbolCatalog, query: str) -> list[str]:
     candidates = (prefix_names(catalog, form) for form in query_forms(query))
     found = next((names for names in candidates if names), [])
-    folded = query.casefold()
-    return sorted(found, key=lambda name: rank_name(name, query=folded))
+    name_ranker = NameRanker(folded_query=query.casefold())
+    return sorted(found, key=name_ranker.rank_name)
 
 
 def fuzzy_names(query: str, choices: Mapping[str, str], options: MatchOptions) -> list[str]:

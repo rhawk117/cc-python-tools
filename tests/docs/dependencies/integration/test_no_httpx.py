@@ -22,8 +22,13 @@ def imported_modules(source: str) -> set[str]:
     return modules
 
 
+def find_top_level_package(module: str) -> str:
+    top_level_package, _, _ = module.partition('.')
+    return top_level_package
+
+
 def imports_banned(source: str) -> bool:
-    return any(module.split('.')[0] == BANNED for module in imported_modules(source))
+    return BANNED in map(find_top_level_package, imported_modules(source))
 
 
 def importing_files() -> list[Path]:

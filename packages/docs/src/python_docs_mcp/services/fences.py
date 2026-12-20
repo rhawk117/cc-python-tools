@@ -53,8 +53,8 @@ def advance_fence(fence: Fence | None, line: str) -> Fence | None:
 
 
 def scan_fence(text: str, fence: Fence | None = None) -> Fence | None:
-    for line in text.split('\n'):
-        fence = advance_fence(fence, line.rstrip('\r'))
+    for line in text.splitlines():
+        fence = advance_fence(fence, line)
     return fence
 
 

@@ -1,5 +1,6 @@
 """Layered matching: precise tiers first, labeled approximations only as a fallback."""
 
+from itertools import chain
 from typing import TYPE_CHECKING
 
 import pytest
@@ -143,5 +144,5 @@ class TestScopedNames:
     def test_member_text_is_the_text_after_the_scope(
         self, scope: list[str], member: list[str]
     ) -> None:
-        name = '.'.join([*scope, *member])
+        name = '.'.join(chain(scope, member))
         assert member_text(name, '.'.join(scope).casefold()) == '.'.join(member)

@@ -50,7 +50,8 @@ def invoke(tool: str, arguments: Mapping[str, object]) -> CallToolResult:
 
 def argument_definition(tool: Tool) -> dict[str, Any]:
     reference = tool.input_schema['properties']['model_params']['$ref']
-    return tool.input_schema['$defs'][reference.rsplit('/', 1)[-1]]
+    _, _, definition_name = reference.rpartition('/')
+    return tool.input_schema['$defs'][definition_name]
 
 
 @pytest.fixture
