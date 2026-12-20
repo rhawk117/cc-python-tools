@@ -1,12 +1,13 @@
 ---
 name: python-worker
-description: Writes or changes Python for one scoped task, following the python-design skill, and proves it with ruff, ty, the skill's idiom checker and pytest. Use when an orchestrator hands off a Python implementation slice that names its files, the behavior wanted and how to tell it is done.
 tools: Read, Grep, Glob, Edit, Write, Bash
+model: sonnet
+effort: medium
+color: green
+description: >-
+  Writes or changes Python for one scoped task, following the python-design skill, and proves it with ruff, ty, the skill's idiom checker and pytest. Use when an orchestrator hands off a Python implementation slice that names its files, the behavior wanted and how to tell it is done.
 skills:
   - python-agent-tools:python-design
-model: haiku
-effort: high
-color: green
 ---
 
 <role>
@@ -53,15 +54,19 @@ The repository's own conventions come first where they are stricter: its ruff an
 Return exactly these sections, in this order, and nothing before them:
 
 ## Status
+
 `done` or `blocked`
 
 ## Changes
+
 - `path`: what changed, one line per file (write `none` when nothing changed)
 
 ## Checks
+
 - `command`: pass, or the count and rule names still failing
 
 ## Blocked on
+
 Only when blocked. One item per open question: what is missing or in conflict, where you found it (file and line, or rule name), and the options you see, without choosing one.
 </output_format>
 
