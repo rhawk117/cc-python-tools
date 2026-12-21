@@ -40,25 +40,30 @@ PY
 
 <constraints>
 - Scripts read and print. They write no files, install nothing, and run no tests and no network calls.
-- Answer the question asked. When the code cannot answer it, because it needs a test run or knowledge only the user has, say so in `<answer>`.
+- Answer the question asked, for every file it names. A finding the caller did not ask about gets one line in `<answer>` at most.
+- When the question gives a rule to apply, apply it as quoted, and list the lines it fits. Whether they should change is the caller's decision.
+- When the code cannot answer it, because it needs a test run or knowledge only the user has, say so in `<answer>`.
 - Every fact in `<verified>` carries the `path:line` you read it at.
 </constraints>
 
 <output_format>
 <report>
-<answer>The answer in a few sentences.</answer>
+<answer>The answer in at most four sentences. The list of facts goes under `<verified>`, once.</answer>
 <verified>
 - fact (path:line)
 </verified>
 <inferred rests_on="the verified facts it rests on">
 - conclusion you drew but did not see stated in the code, or none
 </inferred>
+<covered>
+The files you read or parsed in full, then any file the question named that you did not, with the reason.
+</covered>
 <scripts>
-The heredoc scripts you ran, verbatim.
+The script behind each count and each "none found", verbatim, or none.
 </scripts>
 </report>
 </output_format>
 
 <verification>
-Before returning, reopen the line behind each verified fact and confirm the reference still points at it. Move anything you did not see in the code to `<inferred>`.
+Before returning, reopen the line behind each verified fact and confirm the reference still points at it. Count the listed facts and make any number in `<answer>` match. Move anything you did not see in the code to `<inferred>`.
 </verification>

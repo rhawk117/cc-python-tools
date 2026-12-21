@@ -1,6 +1,6 @@
 # Handling worker reports
 
-Every worker ends with a fixed report. `python-worker` returns `## Status` (`done` or `blocked`), `## Changes`, `## Checks` and `## Blocked on`. `test-rewriter` returns the same sections plus `## Source bugs`. `property-test-writer` returns `## Tests`, `## Checks`, `## Survivors`, `## Source bugs` and `## Questions`. `python-reader` edits nothing and returns a `<report>` whose `<verified>` facts carry `path:line`; check a fact your plan rests on by opening that line, and treat `<inferred>` as a lead. Trust the commands, not the summary: a worker that reports from memory of an earlier run is the most common way broken code is reported done.
+Every worker ends with a fixed report. `python-worker` returns `## Status` (`done` or `blocked`), `## Changes`, `## Checks` and `## Blocked on`. `test-rewriter` returns the same sections plus `## Source bugs`. `property-test-writer` returns `## Tests`, `## Checks`, `## Survivors`, `## Source bugs` and `## Questions`. `python-reader` edits nothing; `reader-questions.md`, beside this file, says how to use its `<report>`. Trust the commands, not the summary: a worker that reports from memory of an earlier run is the most common way broken code is reported done.
 
 ## Done
 
@@ -14,7 +14,7 @@ Every worker ends with a fixed report. `python-worker` returns `## Status` (`don
 
 | The question is about | Do |
 | --- | --- |
-| a fact in the repository (a name, a path, an existing helper) | find it, add it to the slice's `reuse` or `behavior`, dispatch again |
+| a fact in the repository (a name, a path, an existing helper) | send a `python-reader` for it, add the answer to the slice's `reuse` or `behavior`, dispatch again |
 | a choice between behaviors, a dependency, tool config, a public signature | ask the user with AskUserQuestion, giving the worker's options as written; write the answer into the slice and dispatch again |
 | a rule conflict (the brief against python-design, the skill against the repository's config) | ask the user which wins; the worker cannot decide this |
 

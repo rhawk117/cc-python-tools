@@ -1,6 +1,6 @@
 ---
-name: fix-my-tests
-description: Upgrades a Python test suite from start to finish. It asks how angry the user is at the suite, what they have noticed and how deep to go, reads the repository's CLAUDE.md files and rules for its testing conventions, finds where Hypothesis properties and state machines fit (parametrize tables, example clusters, round-trip pairs, stateful classes) and which tests are dead weight by mutation testing, plans the change as tiny slices, and has this plugin's worker agents carry it out one slice at a time, checking the plan, the scope and the mutation score along the way.
+name: upgrade-tests
+description: Upgrades a Python test suite from start to finish. It asks what is wrong with the suite and how deep to go, reads the repository's CLAUDE.md files and rules for its testing conventions, finds where Hypothesis properties and state machines fit (parametrize tables, example clusters, round-trip pairs, stateful classes) and which tests are dead weight, by mutation testing and by fanning parallel python-reader agents out over every test file and source module, plans the change as tiny slices, and has this plugin's worker agents carry it out one slice at a time, checking the plan, the scope and the mutation score along the way.
 when_to_use: When asked to upgrade, modernize, slim down or clean up a test suite, move tests to property-based testing or Hypothesis, find redundant, brittle or useless tests, add state-machine tests, or raise a mutation score, for a folder or a whole suite.
 argument-hint: "[source and test paths]"
 user-invocable: true
@@ -13,9 +13,9 @@ allowed-tools:
 compatibility: Needs uv and git. Runs this plugin's suite-audit, test-harness and worker-plan, and dispatches its python-reader, test-rewriter, property-test-writer and python-worker agents.
 ---
 
-# Fix my tests
+# Upgrade tests
 
-The workers see only their brief. Each changes one thing in one file and stops at the first thing it would have to guess, and test-rewriter is a Haiku model. So you work everything out first, in the plan: the claim, the strategy, the cases to pin, the tests to delete. The tools find and measure; you judge; the workers type.
+The workers see only their brief. Each changes one thing in one file and stops at the first thing it would have to guess, and test-rewriter is a Haiku model. So you work everything out first, in the plan: the claim, the strategy, the cases to pin, the tests to delete. The tools find and measure; readers report what the code and tests do; you judge; the workers type.
 
 ## Tools
 
@@ -35,39 +35,29 @@ This plugin's `bin/` tools are on the Bash tool's PATH while the plugin is enabl
 
 Exit 2 from any command means it could not run: report its message and stop.
 
-## 1. Ask how it feels
+## 1. Ask what is wrong
 
 Before reading any code, ask with AskUserQuestion, in one call, whatever the request has not already answered:
 
-- **How angry are you at this test suite?** Calm, Annoyed or Furious.
-- **What have you noticed?** Several may apply: slow, flaky, breaks on every refactor, misses real bugs. The user may type their own.
-- **How deep should I go?** Quick, Standard, Deep or Scorched.
+- **What is wrong with this suite?** Several may apply: slow, flaky, breaks on every refactor, misses real bugs. The user may type their own.
+- **How deep should I go?** Quick, Standard or Deep.
 
-Keep the answers in view until the final report. Anger sets how ruthless the plan is; depth sets how much you read and measure. Neither skips the plan approval in step 6.
-
-A borderline candidate holds but buys little: a table that is nearly the specification, a machine with one mutating method, a round trip over a domain too narrow to matter.
-
-| Anger | Offered as the pick in step 5 | A borderline candidate | Dead weight |
-| --- | --- | --- | --- |
-| Calm | only the candidates tied to what they noticed | left, with the reason | listed, not picked |
-| Annoyed | every candidate that holds | left, with the reason | picked |
-| Furious | every candidate that holds | kept | picked |
+Depth sets how much gets read and measured. It never skips the plan approval in step 6.
 
 | Depth | Scope | Measured | Looked for |
 | --- | --- | --- | --- |
 | Quick | the files they named, or the tests behind what they noticed | the modules behind missed bugs, before reading; the modules whose tests the plan changes, before and after | tables and example clusters; nothing is deleted, so no dead weight and no brittle-test deletions |
 | Standard | the folder or package in scope | the source modules they named, or up to five whose tests are in scope | adds dead weight and round trips |
-| Deep | the whole suite in scope | every source module in scope, plus `replay` | adds state machines, and properties found by reading |
-| Scorched | the whole suite in scope | every module at `--max-mutants 150`, plus `replay` | adds a property for every module with survivors, and a shared fixture for setup repeated across files |
+| Deep | the whole suite in scope | every source module in scope, plus `replay` | adds state machines, properties found by reading, a property for every module with survivors, and a shared fixture for setup repeated across files |
 
 What they noticed tells you where to look first, and each item gets its own line in the final report:
 
 | Noticed | Look for | Fix as |
 | --- | --- | --- |
 | slow | `uv run pytest -q --durations=15 TESTS`; long example clusters, large tables, dead weight | rewrites and deletions; a Hypothesis profile change is config, so ask first |
-| flaky | run the scoped tests three times and compare; then shared state, wall-clock time, unseeded randomness, test order, Hypothesis `deadline` errors | a `property-test-writer` slice for that test's module, added to the plan by hand in the format `${CLAUDE_PLUGIN_ROOT}/skills/delegate-to-workers/references/plan-format.md` gives, its behavior naming the cause and the fix |
+| flaky | run the scoped tests three times and compare; then shared state, wall-clock time, unseeded randomness, test order, Hypothesis `deadline` errors | a `property-test-writer` slice for that test's module, added to the plan by hand in the format `${CLAUDE_PLUGIN_ROOT}/skills/implement/references/plan-format.md` gives, its behavior naming the cause and the fix |
 | breaks on every refactor | asserts on private attributes, mocks of internal helpers, `assert_called_with` on collaborators, exact reprs | `add --rule property` against the public function the test should make a claim about; in step 6, add a `test-rewriter` slice by hand that deletes the brittle tests, with the property's slice in its `after` |
-| misses real bugs | survivors from `mutants`, and from Deep up the fix commits `replay` lets through | properties that kill the survivors |
+| misses real bugs | survivors from `mutants`, and at Deep the fix commits `replay` lets through | properties that kill the survivors |
 
 ## 2. Settle the scope and the ground
 
@@ -84,37 +74,51 @@ Run `suite-audit scan PATHS` and read every instruction file its report lists, w
 - A convention that rules out a kind of change (keep parametrize tables, never delete tests, no new dev dependencies) sets those candidates aside with `leave`, naming the file in the reason.
 - When two instruction files disagree, or one disagrees with what the user asked for in step 1, ask the user which wins, naming both. Claude Code loads every governing CLAUDE.md and rule together, so neither overrides the other on its own.
 
-## 4. Measure
+## 4. Measure and read
 
-At Quick, run only 4.1: now for the modules behind missed bugs, and for the modules whose tests the pick changes once the pick is made in step 5.
+Write every reader question as `${CLAUDE_PLUGIN_ROOT}/skills/implement/references/reader-questions.md` describes, and dispatch `python-agent-tools:python-reader` in parallel, one question per dispatch.
 
-1. Run `mkdir -p .python-agent-tools/worth`. For each source module the depth measures, list the tests that exercise it (dispatch `python-agent-tools:python-reader`, or search for the module's imports), then save its mutation report:
+**First round**, one reader per source module in scope: "Which test files exercise this module, directly or through a caller, and through which public names?" The answers are the test paths for the mutation runs.
+
+**Then measure.** Mutation runs are slow, so run them in the background, one module at a time, and read while they go. They use a scratch worktree, so readers do not disturb them.
+
+1. `mkdir -p .python-agent-tools/worth`, then for each module the depth measures:
    ```sh
    test-harness mutants --source src/pkg/cart.py --max-mutants 40 --format json \
      tests/unit/cart > .python-agent-tools/worth/before-src-pkg-cart.json
    ```
-   Use `--max-mutants 150` at Scorched, and the same count again when you measure after. Mutation runs are slow. Run modules one at a time.
+   Use the same count when you measure after. At Quick, measure only the modules behind missed bugs now, and the modules whose tests the pick changes once the pick is made in step 5.
 2. From Standard up, `suite-audit worth .python-agent-tools/worth/before-*.json`.
-3. At Deep and Scorched, `test-harness replay --grep '^fix' TESTS`, and note each fix commit the tests let through.
+3. At Deep, `test-harness replay --grep '^fix' TESTS`, and note each fix commit the tests let through.
 
 These reports are the before picture; keep them.
 
-## 5. Read the suite by hand and ask
+**Second round**, while the measurements run. The scan finds shapes; it does not know what the code means, and these answers do:
 
-The scan finds shapes; it does not know what the code means. Dispatch `python-agent-tools:python-reader` in parallel, one question per dispatch, for example:
+| One reader per | Ask |
+| --- | --- |
+| test file in scope | "For each test: its name and line, the call it makes, the inputs, and what it asserts. Which tests differ only in their input values?" |
+| source module in scope | "For each public function and method: what it takes and returns, what state it changes, which inputs it rejects, and any bound or rule its code or docstring states." |
+| round-trip pair or state-machine candidate from the scan | "Which inputs does the pair accept, and where does either side drop or change information?" or "Which methods change which attributes, and which calls fail in which state?" |
+| test file, when they said it breaks on every refactor | "Which tests assert on private attributes, exact reprs or `assert_called_with`, or patch the package's own functions?" |
+| test file, when they said flaky or slow | "Which tests read the clock, sleep, draw unseeded random values, share module state, or touch the network or disk?" |
 
-- "What does each test in tests/unit/test_cart.py assert, and with which inputs?"
-- "Which public methods of Cart in src/pkg/cart.py change which attributes, and which only read them?"
-- "Where is decode_order called, and what inputs reach it?"
+At Quick, send only the rows for the files in scope and what they noticed. When the round comes to more than about thirty readers, tell the user the count and offer a narrower scope first.
 
-Judge every candidate with `references/finding-properties.md`, starting with what the user noticed. Set aside with `leave` what does not hold, and what the depth table does not look for, giving the depth as the reason. From Deep up, and at any depth for what the user noticed, record what the scan cannot see, such as invariants, model comparisons and metamorphic relations, with `add --rule property`, its `--path` the source file and one `--subject` per function or class the property is about. `add` refuses a candidate that names the wrong number of subjects or the wrong kind of file, and says which.
+**Third round**, once the reports are in, one reader per module with survivors: "For each of these changed lines, what input would make the original and the changed code give different results?" Each answer is a property's claim, or a pin.
 
-Run `suite-audit report` and show it unchanged. List the dead weight by test name, because approving the plan approves deleting them. Ask with AskUserQuestion, with the pick the anger table gives as the first option, then everything open (`all`), then none. The user can type numbers, ranges or rules instead.
+## 5. Judge and ask
+
+Judge every candidate with `references/finding-properties.md`, starting with what the user noticed, and open the lines behind any claim you keep. Set aside with `leave` what does not hold, what holds but buys little (a table that is nearly the specification, a machine with one mutating method, a round trip over a domain too narrow to matter), and what the depth table does not look for, giving the depth as the reason. At Deep, and at any depth for what the user noticed, record what the scan cannot see, such as invariants, model comparisons and metamorphic relations, with `add --rule property`, its `--path` the source file and one `--subject` per function or class the property is about. `add` refuses a candidate that names the wrong number of subjects or the wrong kind of file, and says which.
+
+Before offering a dead test for deletion, dispatch one reader per file that holds any: "What does each of these tests check that no other test in these files checks?" Keep a test whose answer names a behavior, and measure any other module it turns out to exercise.
+
+Run `suite-audit report` and show it unchanged. List the dead weight by test name, because approving the plan approves deleting them. Ask with AskUserQuestion: everything open (`all`) first, then only what is tied to what they noticed, then none. The user can type numbers, ranges or rules instead.
 
 ## 6. Plan
 
 1. `suite-audit plan --pick EXPR`. A dead test that a picked rewrite replaces is left to the rewrite.
-2. Write every `FILL IN` in `.python-agent-tools/plan.yaml`, from the reader's facts and the instruction files, as `references/tiny-slices.md` describes.
+2. Write every `FILL IN` in `.python-agent-tools/plan.yaml`, from the readers' facts and the instruction files, as `references/tiny-slices.md` describes.
 3. Split any slice that reference calls too big, and add a `python-worker` slice first for anything several slices share, such as a strategy module or a conftest fixture.
 4. `worker-plan check` until it prints the waves.
 5. Show the waves, and the deletions by name. Ask with AskUserQuestion to run it, adjust it, or stop. Approval covers the deletions.
@@ -128,17 +132,17 @@ For each slice, run `worker-plan brief SLICE` and hand its output unchanged to i
 2. `worker-plan scope --slice SLICE`.
 3. Read `git diff` of its file against the slice's behavior.
 
-Handle reports with `${CLAUDE_PLUGIN_ROOT}/skills/delegate-to-workers/references/worker-reports.md`. A slice blocked on an unclear claim is your writing to fix: rewrite the behavior and dispatch it again.
+Handle reports with `${CLAUDE_PLUGIN_ROOT}/skills/implement/references/worker-reports.md`. A slice blocked on an unclear claim is your writing to fix: rewrite the behavior and dispatch it again.
 
 ## 8. Measure again and report
 
-1. Rerun step 4.1 for every module whose tests changed, saving `after-*.json` beside the before reports.
+1. Rerun the mutation runs of step 4 for every module whose tests changed, saving `after-*.json` beside the before reports.
 2. Compare killed mutants per module. Fewer kills after the change means a rewrite or deletion dropped a claim. Find the slice from the survivors' lines and `git diff`, then dispatch it again with the survivor in the behavior.
 3. `uv run pytest -q` and `test-harness check` on the whole suite, then `worker-plan scope`. When they noticed slow tests, rerun `--durations=15` too.
 
 Report in plain words:
 
-- **Asked for**: the anger, depth and what they noticed, as answered.
+- **Asked for**: the depth and what they noticed, as answered.
 - **What you noticed**: each item from step 1, and what changed for it or why nothing did.
 - **Score**: killed mutants per module, before and after.
 - **Changed**: tables and clusters rewritten as properties, properties and machines added, tests deleted by name.
