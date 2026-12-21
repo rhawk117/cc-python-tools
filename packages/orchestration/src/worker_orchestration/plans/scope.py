@@ -34,9 +34,10 @@ def measure_scope(
     plan: WorkPlan, changed_paths: set[str], work_slice: WorkSlice | None = None
 ) -> ScopeReport:
     allowed_paths = frozenset(work_slice.files) if work_slice else plan.planned_files
+    slice_name = work_slice.name if work_slice else None
     planned_changes = changed_paths.intersection(plan.planned_files)
     return ScopeReport(
-        slice_name=work_slice.name if work_slice else None,
+        slice_name=slice_name,
         in_scope=sort_paths(changed_paths.intersection(allowed_paths)),
         other_slices=sort_paths(planned_changes.difference(allowed_paths)),
         unexpected=sort_paths(changed_paths.difference(plan.planned_files)),
