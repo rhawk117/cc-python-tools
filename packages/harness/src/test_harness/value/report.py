@@ -1,5 +1,6 @@
 """What each test is worth: the mutants it kills, the kills no other selected test makes,
-and the mutants nothing kills. Replay results list each fix commit with its verdict.
+and the mutants nothing kills. The JSON summary also lists every mutant with the tests that
+killed it. Replay results list each fix commit with its verdict.
 """
 
 from collections import Counter
@@ -28,6 +29,16 @@ class WorthOfTest:
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
+class MutantOutcome:
+    label: str
+    killed_by: tuple[str, ...]
+
+
+def describe_outcome(result: MutantResult) -> MutantOutcome:
+    return MutantOutcome(label=result.mutant.label, killed_by=tuple(sorted(result.killed_by)))
+
+
+@dataclass(slots=True, kw_only=True, frozen=True)
 class CampaignSummary:
     mutants: int
     killed: int
@@ -35,6 +46,7 @@ class CampaignSummary:
     score: float
     tests: tuple[WorthOfTest, ...]
     survivors: tuple[str, ...]
+    outcomes: tuple[MutantOutcome, ...]
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -59,6 +71,7 @@ class CampaignReport:
             score=score,
             tests=tuple(sorted(worth, key=attrgetter('rank'))),
             survivors=tuple(result.mutant.label for result in self.results if result.survived),
+            outcomes=tuple(map(describe_outcome, self.results)),
         )
 
     def render_json(self) -> str:
