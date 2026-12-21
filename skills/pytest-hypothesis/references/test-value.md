@@ -1,6 +1,6 @@
 # Measuring what a test is worth
 
-`test-harness mutants` and `test-harness replay` answer one question: would this test fail if the code were wrong? Both run tests through `mutation.command` in `.property-tests.yaml` (default `uv run pytest`), so they use the project's own environment.
+`test-harness mutants` and `test-harness replay` answer one question: would this test fail if the code were wrong? Both run tests through `mutation.command` in `.property-tests.yaml` (default `uv run pytest`), so they use the project's own environment. In a uv workspace whose root does not depend on its members, set the command to `[uv, run, --all-packages, pytest]`: a plain `uv run` in a fresh worktree installs only the root project, and the tests fail to import the members.
 
 ## Where they run
 
