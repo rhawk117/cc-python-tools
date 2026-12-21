@@ -7,13 +7,13 @@ paths:
 
 # Python tests
 
-These rules add to the Python rules, which still apply in full.
+These rules add to the Python rules, which still apply in full. Tests are Hypothesis-first: the `pytest-hypothesis` skill (`skills/pytest-hypothesis/SKILL.md`) holds the full doctrine, its references hold the patterns, and `make harness.check` checks the suite against its rules. This file says how this repository applies it.
 
 ## Shape
 
 - Test behavior, not the current code. Arrangement lives in fixtures, never in the test body, so the code under test can change without rewriting the test.
 - A fixture lives in the narrowest scope that uses it: inside the test class when only that class needs it, at module level when several classes in one file do, in the nearest `conftest.py` beyond that.
-- A value that a fixture or a single test reads sits as an immutable class attribute; the situation computed from it (collaborators, a harness) is a fixture. Parametrize cases live in cases functions (see Scenarios).
+- A value or strategy that a fixture or a test reads sits as an immutable class attribute; the situation computed from it (collaborators, a harness) is a fixture.
 - Bundle collaborators into a frozen dataclass fixture. Use `@pytest.mark.usefixtures` for fixtures the body never references.
 - Fake repositories over mocks. `monkeypatch` is a last resort for process state the code reads directly; inject the value instead, since `monkeypatch.chdir()` means the code should take a root path.
 - No side effects, no races, no inline imports of the code under test.
@@ -21,14 +21,15 @@ These rules add to the Python rules, which still apply in full.
 
 ## Tiers
 
-- Under `tests/core`, tests live in `tests/core/<concept>/{unit,integration,smoke}/`. Under `tests/docs`, they live in `tests/docs/<concept>/{unit,integration,smoke,e2e}/`. The directory sets the tier. The root `conftest.py` marks each test from its directory, and a test module under any of these trees outside a tier directory fails collection. Never write a tier mark by hand under `tests/core` or `tests/docs`. Other test trees keep explicit tier marks until they adopt this layout.
+- Under `tests/core` and `tests/harness`, tests live in `tests/<tree>/<concept>/{unit,integration,smoke}/`. Under `tests/docs`, they live in `tests/docs/<concept>/{unit,integration,smoke,e2e}/`. The directory sets the tier. The root `conftest.py` marks each test from its directory, and a test module under any of these trees outside a tier directory fails collection. Never write a tier mark by hand under these trees. Other test trees keep explicit tier marks until they adopt this layout.
 - `unit` tests use fakes and memory. `integration` tests touch a database, real git, a child process or the filesystem. `smoke` tests run an entry point through real resources.
 
 ## Helpers
 
 - A repeated act-and-assert becomes a helper method on the class, named for the outcome it proves, so each test body reads as one scenario and one expectation.
-- A helper takes the scenario and the harness as arguments; building collaborators stays in fixtures or in a module-level factory the fixtures share.
+- A helper takes the scenario and the harness as arguments; building collaborators stays in fixtures or in a module-level factory the fixtures and helpers share.
 - A helper that only acts is named for what it returns and leaves the assert to the test (`find_storage_issue` below).
+- An assertion several modules make becomes `assert_<claim>` in `tests/<tree>/support/`, starting with `__tracebackhide__ = True`. The root `conftest.py` registers that package with `pytest.register_assert_rewrite`, and `.property-tests.yaml` lists it under `testkit_packages`.
 
 ```python
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -41,26 +42,16 @@ def create_harness(storage: MemoryUploadStorage) -> UploadHarness:
     return UploadHarness(storage=storage, service=UploadService(storage=storage))
 
 
-def invalid_upload_cases() -> pytest.MarkDecorator:
-    empty = Upload(filename='blank.png', size=0)
-    oversized = Upload(filename='scan.png', size=20_000_000)
-    return pytest.mark.parametrize(
-        'upload',
-        [pytest.param(empty, id='empty'), pytest.param(oversized, id='oversized')],
-    )
-
-
 class TestStoreUpload:
     photo = Upload(filename='photo.png', size=2_048)
-
-    @pytest.fixture
-    def harness(self) -> UploadHarness:
-        return create_harness(MemoryUploadStorage())
+    invalid_uploads = st.one_of(
+        st.builds(Upload, filename=st.just('blank.png'), size=st.just(0)),
+        st.builds(Upload, filename=st.just('scan.png'), size=st.integers(min_value=10_000_001)),
+    )
 
     @pytest.fixture
     def stocked_harness(self) -> UploadHarness:
-        stocked = MemoryUploadStorage(uploads={self.photo.filename: self.photo})
-        return create_harness(stocked)
+        return create_harness(MemoryUploadStorage(uploads={self.photo.filename: self.photo}))
 
     def assert_rejected_without_change(self, harness: UploadHarness, upload: Upload) -> None:
         stored_before = len(harness.storage)
@@ -68,66 +59,38 @@ class TestStoreUpload:
             harness.service.store(upload)
         assert len(harness.storage) == stored_before
 
-    @invalid_upload_cases()
-    def test_invalid_upload_is_rejected(self, harness: UploadHarness, upload: Upload) -> None:
-        self.assert_rejected_without_change(harness, upload)
+    @given(upload=invalid_uploads)
+    def test_invalid_upload_is_rejected(self, *, upload: Upload) -> None:
+        self.assert_rejected_without_change(create_harness(MemoryUploadStorage()), upload)
 
     def test_duplicate_upload_is_rejected(self, stocked_harness: UploadHarness) -> None:
         self.assert_rejected_without_change(stocked_harness, self.photo)
 ```
 
-## Scenarios
+## Hypothesis first
 
-- Test classes never inherit from each other, with one exception: a suite. To run the same tests over several inputs, parametrize over scenarios.
-- A contract that several tiers or implementations share is one suite class in a helper file. Its name does not start with `Test`, so pytest does not collect it, and it nests the `Test*` groups. Each tier module holds a bare subclass of the suite. Each tier `conftest.py` defines only the suite's fixtures (`harness`, plus `open_harness` when the suite holds a property, see "Hypothesis or pytest.param"), and every other fixture is defined once, in the concept `conftest.py`. Any other inheritance between test classes stays banned.
-- Every parametrize set lives in a module-level `<subject>_<kind>_cases()` function that builds its cases and returns the `pytest.mark.parametrize` decorator. When the cases derive from options the class holds, the function takes them as an argument (`@upload_policy_size_boundary_cases(options)`), so the coupling is visible.
-- A case with more than one value is a Scenario class: a frozen dataclass with a `name`, the case's inputs and expected outcome, a `marks` tuple, and a `param` property returning `pytest.param(self, id=self.name, marks=self.marks)`. A single-value case stays a plain `pytest.param`.
-- Annotate `param` as `ParameterSet`, imported from `_pytest.mark` under `TYPE_CHECKING`; pytest exposes no public name for it.
+- A claim that holds for every value of a kind is a property: `@given` over a strategy. Strategies sit as class attributes beside the test, built from the domain types with `st.builds`. Generate valid values directly; a `.filter()` or `assume()` that rejects most draws fails `filter_too_much`.
+- New tests use no `pytest.mark.parametrize`, `pytest.param` or fixture `params=`:
+  - a named boundary a reader should see (`empty`, `at-limit`, `one-over-limit`) is pinned on the property with `@example(...).via('name')`;
+  - an exact input-output table becomes `st.sampled_from` over frozen case dataclasses;
+  - an implementation matrix becomes a contract suite (see Suites).
+- The suite still carries parametrize cases functions and Scenario classes. They migrate to properties in their own changes; until then `.property-tests.yaml` sets `no-parametrize` to warning. Never add a new one.
+- A test about an existing item draws it from what the strategy generated (`st.sampled_from(stored)`); fresh values almost never collide.
+- State a relation the code must keep: a round trip, idempotence, conservation (`collections.Counter` before and after), agreement with a model, or an independent oracle. Computing the expected value with the code's own algorithm, or comparing a value with itself, proves nothing.
+- `@given` arguments are keyword-only, after `*` in the signature.
+- `@given` tests take no function-scoped fixtures, built-ins included (`tmp_path`, `capsys`, `caplog`, `monkeypatch`): Hypothesis reuses them across examples and fails its `function_scoped_fixture` health check. Build per-example state in a helper method, or take a session-scoped fixture such as `tmp_path_factory`.
+- `@given` is allowed in every tier, suites included. An integration property opens a fresh backend per example, from `tmp_path_factory` or a helper context manager.
+- A regression is pinned with `@example(...).via('regression: what broke')` on the property that covers it, and that test is marked `@pytest.mark.regression`. When no property covers it yet, write the property first.
+- Run budgets live in the `dev`, `ci` and `thorough` profiles the root `conftest.py` registers. A test sets `settings` only to suppress a health check it has a reason for, and never sets `max_examples`.
+- An orchestrator (queue, dispatcher, ledger) gets a `RuleBasedStateMachine` that drives the object and a plain model side by side, with an `@invariant()` comparing them.
 
 ```python
 @dataclass(slots=True, kw_only=True, frozen=True)
-class SizeBoundary:
-    name: str
-    upload: Upload
-    issue_type: type[object]
-    marks: tuple[pytest.MarkDecorator, ...] = ()
-
-    @property
-    def param(self) -> ParameterSet:
-        return pytest.param(self, id=self.name, marks=self.marks)
+class SuffixCase:
+    filename: str
+    suffix: str
 
 
-def upload_policy_size_boundary_cases(options: UploadOptions) -> pytest.MarkDecorator:
-    empty = SizeBoundary(
-        name='empty',
-        upload=Upload(filename='blank.png', size=0),
-        issue_type=EmptyUploadError,
-    )
-    at_limit = SizeBoundary(
-        name='at-limit',
-        upload=Upload(filename='scan.png', size=options.max_bytes),
-        issue_type=NoneType,
-    )
-    one_over_limit = SizeBoundary(
-        name='one-over-limit',
-        upload=Upload(filename='scan.png', size=options.max_bytes + 1),
-        issue_type=UploadTooLargeError,
-    )
-    return pytest.mark.parametrize('boundary', [empty.param, at_limit.param, one_over_limit.param])
-```
-
-## Hypothesis or pytest.param
-
-- `@given` when the claim holds for every value of a kind: state it as a property over a strategy. Strategies sit as class attributes beside the test, built from the domain types with `st.builds`.
-- A claim about every member of a named finite set (a production collection such as a registry of handlers) uses a cases function with one `pytest.param(member, id=member.name)` per member. `@given` stays for open input spaces.
-- Cases functions for named boundaries a reader should see by name (`empty`, `at-limit`, `one-over-limit`), never for sampling an input space by hand.
-- A regression is pinned with `@example(...)` on the property test that covers it, and that test is marked `@pytest.mark.regression`. When no property covers it yet, write the property first.
-- `@given` tests take no function-scoped fixtures: Hypothesis reuses them across examples and fails its `function_scoped_fixture` health check. Build per-example state in a helper method instead.
-- `@given` is allowed in every tier, suites included. An integration property opens a fresh backend per example, from `tmp_path_factory` or a helper context manager.
-- A property inside a suite takes a session-scoped `open_harness` fixture. Each tier `conftest.py` defines it beside `harness`, which is built from it. The test carries `@settings(suppress_health_check=[HealthCheck.differing_executors])` on that test alone, because the same method runs once per tier.
-- No other test sets `settings` or `max_examples`. The root profiles stay.
-
-```python
 class TestUploadPolicy:
     options = UploadOptions(max_bytes=100)
     allowed_uploads = st.builds(
@@ -140,24 +103,41 @@ class TestUploadPolicy:
         filename=st.just('scan.png'),
         size=st.integers(min_value=101),
     )
+    suffix_cases = st.sampled_from((
+        SuffixCase(filename='scan.PNG', suffix='.png'),
+        SuffixCase(filename='archive.tar.gz', suffix='.gz'),
+    ))
 
     def find_storage_issue(self, upload: Upload) -> VaultError | None:
         return UploadPolicy(upload=upload, options=self.options).get_storage_issues()
 
     @pytest.mark.regression
     @given(upload=allowed_uploads)
-    @example(upload=Upload(filename='scan.PNG', size=50))
-    def test_allowed_upload_has_no_issue(self, upload: Upload) -> None:
-        assert not self.find_storage_issue(upload)
+    @example(upload=Upload(filename='scan.PNG', size=50)).via('regression: upper-case suffix')
+    @example(upload=Upload(filename='photo.png', size=100)).via('at-limit')
+    def test_allowed_upload_has_no_issue(self, *, upload: Upload) -> None:
+        assert self.find_storage_issue(upload) is None
 
     @given(upload=oversized_uploads)
-    def test_upload_over_the_limit_is_too_large(self, upload: Upload) -> None:
+    def test_upload_over_the_limit_is_too_large(self, *, upload: Upload) -> None:
         assert isinstance(self.find_storage_issue(upload), UploadTooLargeError)
 
-    @upload_policy_size_boundary_cases(options)
-    def test_size_boundary(self, boundary: SizeBoundary) -> None:
-        assert type(self.find_storage_issue(boundary.upload)) is boundary.issue_type
+    @given(case=suffix_cases)
+    def test_suffix_is_lower_case(self, *, case: SuffixCase) -> None:
+        assert Upload(filename=case.filename, size=1).suffix == case.suffix
 ```
+
+## Suites
+
+- Test classes never inherit from each other, with two exceptions: a contract suite and a `RuleBasedStateMachine`.
+- A contract that several tiers or implementations share is one suite class in a helper file. Its name does not start with `Test`, so pytest does not collect it, and it nests the `Test*` groups. Each tier module holds a bare subclass of the suite. Each tier `conftest.py` defines only the suite's fixtures (`harness`, plus `open_harness` when the suite holds a property), and every other fixture is defined once, in the concept `conftest.py`.
+- A property inside a suite takes the session-scoped `open_harness` fixture, which each tier `conftest.py` defines beside `harness`. The test carries `@settings(suppress_health_check=[HealthCheck.differing_executors])` on that test alone, because the same method runs once per tier.
+
+## Assertions
+
+- One claim per `assert`. A collection property collects its failing members into a set and asserts the set is empty, rather than `assert all(...)`, which fails with `False` and names nothing. Existing `all(...)` asserts migrate with the parametrize tests; `.property-tests.yaml` sets `assert-all-any` to warning until then.
+- Compare sets, dicts or `Counter`s rather than lists; where order is the behaviour, state it over `itertools.pairwise`.
+- Take a value before asserting on it; a state change inside an `assert` disappears under `python -O`.
 
 ## Markers
 
@@ -182,3 +162,8 @@ markers = [
 def test_description_starts_with_the_filename(upload: Upload) -> None:
     assert describe_upload(upload).startswith(upload.filename)
 ```
+
+## Checking
+
+- `make harness.check` runs `test-harness check` over the suite; fix every finding in the tests you write or change. `skills/pytest-hypothesis/references/rules.md` names the idiom and source of each rule.
+- To measure what tests are worth, run `uv run test-harness mutants --source FILE TESTS...` or `uv run test-harness replay --grep '^fix' TESTS...`. `skills/pytest-hypothesis/references/test-value.md` explains the report.
