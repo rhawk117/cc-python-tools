@@ -2,7 +2,7 @@ SHELL := /usr/bin/env bash
 UV ?= uv
 .DEFAULT_GOAL := help
 
-.PHONY: help setup sync format lint quality pre-commit test test.end-to-end check idioms idioms.verify
+.PHONY: help setup sync format lint quality pre-commit test test.end-to-end check idioms idioms.verify harness.check harness.rules
 help: ## Show available targets
 	@awk 'BEGIN {FS = ":.*## "; printf "Usage: make <target>\n\nTargets:\n"} /^[a-zA-Z0-9_.-]+:.*## / {printf "  %-16s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
@@ -50,3 +50,12 @@ idioms: ## Report idiom leads in packages and tests (each finding is a lead, not
 
 idioms.verify: ## Test every idiom rule against its examples and the generated reference table
 	$(UV) run --script $(IDIOM_CHECK) verify
+
+HARNESS := $(UV) run --package test-harness test-harness
+RULE_REFERENCE := skills/pytest-hypothesis/references/rules.md
+
+harness.check: ## Check the tests against the test-harness rules (.property-tests.yaml sets severities)
+	$(HARNESS) check
+
+harness.rules: ## Regenerate the pytest-hypothesis rule reference from the bundled rules.yaml
+	$(HARNESS) rules > $(RULE_REFERENCE)

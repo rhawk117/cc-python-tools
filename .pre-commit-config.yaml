@@ -142,6 +142,6 @@ repos:
         language: system
         entry: uv run mdformat
         files: \.md$
-        exclude: ^(agents/|skills/python-design/references/idioms\.md$)
+        exclude: ^(agents/|skills/python-design/references/idioms\.md$|skills/pytest-hypothesis/references/rules\.md$)
         groups: [markdown, format]
         priority: 30

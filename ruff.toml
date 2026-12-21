@@ -110,6 +110,7 @@ runtime-evaluated-base-classes = [
   "pydantic.BaseModel",
   "msgspec.Struct",
   "python_docs_mcp.schemas.base.Model",
+  "test_harness.structs.FrozenStruct",
 ]
 
 # pro tip

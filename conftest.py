@@ -25,6 +25,7 @@ CORE_TIER_NAMES = frozenset({'unit', 'integration', 'smoke'})
 TIER_NAMES_BY_TREE = {
     'core': CORE_TIER_NAMES,
     'docs': CORE_TIER_NAMES | {'e2e'},
+    'harness': CORE_TIER_NAMES,
 }
 
 

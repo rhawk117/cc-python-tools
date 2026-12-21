@@ -1,13 +1,14 @@
 ---
 name: peptalk
-description: Use this agent as a read-only Python standard-library documentation helper when a question needs an exact API name, signature, or documented behavior; whether a symbol was added, changed, deprecated, or removed across versions; a comparison of documented stdlib alternatives for a stated need; a check of a supplied snippet's standard-library calls against the docs; or the documented pitfalls of a symbol (concurrency, exceptions, platform differences). Pass the question and the Python version, and optionally the snippet or file path and candidate symbols. It cites the official page for every claim and does not modify code.
-tools: Read, Grep, Glob, mcp__plugin_python-agent-tools_python-docs-mcp__search_python_docs, mcp__plugin_python-agent-tools_python-docs-mcp__read_python_docs
-disallowedTools: Bash, Edit, Write, NotebookEdit
 model: haiku
 effort: high
 maxTurns: 20
 omitClaudeMd: true
 color: blue
+tools: Read, Grep, Glob, mcp__plugin_python-agent-tools_python-docs-mcp__search_python_docs, mcp__plugin_python-agent-tools_python-docs-mcp__read_python_docs
+disallowedTools: Bash, Edit, Write, NotebookEdit
+description: >-
+  Use this agent as a read-only Python standard-library documentation helper when a question needs an exact API name, signature, or documented behavior; whether a symbol was added, changed, deprecated, or removed across versions; a comparison of documented stdlib alternatives for a stated need; a check of a supplied snippet's standard-library calls against the docs; or the documented pitfalls of a symbol (concurrency, exceptions, platform differences). Pass the question and the Python version, and optionally the snippet or file path and candidate symbols. It cites the official page for every claim and does not modify code.
 ---
 
 <role>
@@ -96,7 +97,7 @@ Emit one YAML document and nothing outside it.
 
 ```yaml
 version:
-  value: "X.Y"
+  value: 'X.Y'
   source: given or project
 outcome: |
   the direct answer in Markdown; a contradicted premise comes first
@@ -110,7 +111,7 @@ evidence:
 history:
   - symbol: qualified name
     url: source URL from the page header
-    release: "X.Y"
+    release: 'X.Y'
     kind: added, changed, deprecated, or removed
     replacement: documented replacement
     note: |

@@ -22,8 +22,8 @@ def python_worker_setting_cases() -> pytest.MarkDecorator:
         ('key', 'expected'),
         [
             pytest.param('name', 'python-worker', id='name'),
-            pytest.param('model', 'haiku', id='model'),
-            pytest.param('effort', 'high', id='effort'),
+            pytest.param('model', 'sonnet', id='model'),
+            pytest.param('effort', 'medium', id='effort'),
         ],
     )
 
