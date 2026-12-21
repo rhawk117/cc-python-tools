@@ -26,6 +26,8 @@ TIER_NAMES_BY_TREE = {
     'core': CORE_TIER_NAMES,
     'docs': CORE_TIER_NAMES | {'e2e'},
     'harness': CORE_TIER_NAMES,
+    'idioms': CORE_TIER_NAMES,
+    'orchestration': CORE_TIER_NAMES,
 }
 
 

@@ -1,0 +1,109 @@
+import io
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+import pytest
+from test_harness.console import StandardIO
+from worker_orchestration.cli.worker_plan import ExitCode, main
+
+from tests.harness.support.repositories import SampleRepository
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+ORDERED_PLAN = """\
+goal: Split the uploads module.
+slices:
+  - name: add-policy
+    agent: python-worker
+    files: [src/demo/policy.py]
+    behavior: UploadPolicy reports oversized uploads.
+    done_when: uv run pytest -q tests/unit/demo passes
+  - name: use-policy
+    agent: python-worker
+    files: [src/demo/urls.py]
+    behavior: take_last consults UploadPolicy.
+    done_when: uv run pytest -q tests/unit/demo passes
+    after: [add-policy]
+"""
+CONTENDED_PLAN = ORDERED_PLAN.replace('    after: [add-policy]\n', '').replace(
+    'src/demo/policy.py', 'src/demo/urls.py'
+)
+
+
+@dataclass(slots=True, kw_only=True, frozen=True)
+class PlanRun:
+    sample: SampleRepository
+    root: Path
+
+    def write_plan(self, plan_text: str) -> None:
+        plan_path = self.root.joinpath('.python-agent-tools', 'plan.yaml')
+        plan_path.parent.mkdir(exist_ok=True)
+        plan_path.write_text(plan_text, encoding='utf-8')
+
+    def run_command(self, *arguments: str) -> tuple[int, str]:
+        stdout = io.StringIO()
+        std = StandardIO(stdout=stdout, stderr=io.StringIO())
+        exit_code = main([*arguments, '--root', str(self.root)], std=std)
+        return exit_code, stdout.getvalue()
+
+
+@pytest.fixture
+def plan_run(tmp_path: Path) -> PlanRun:
+    sample = SampleRepository.create(tmp_path.joinpath('repo'))
+    sample.commit_files('initial import', {'src/demo/urls.py': 'URLS = ()\n'})
+    return PlanRun(sample=sample, root=sample.root)
+
+
+class TestCheck:
+    def test_an_ordered_plan_runs_in_two_waves(self, plan_run: PlanRun) -> None:
+        plan_run.write_plan(ORDERED_PLAN)
+        exit_code, output = plan_run.run_command('check')
+        assert exit_code == ExitCode.CLEAN
+        assert 'Wave 2' in output
+
+    def test_contended_slices_are_problems(self, plan_run: PlanRun) -> None:
+        plan_run.write_plan(CONTENDED_PLAN)
+        exit_code, output = plan_run.run_command('check')
+        assert exit_code == ExitCode.PROBLEMS
+        assert 'src/demo/urls.py' in output
+
+    def test_an_unknown_key_cannot_run(self, plan_run: PlanRun) -> None:
+        plan_run.write_plan(ORDERED_PLAN.replace('goal:', 'goals:'))
+        exit_code, _ = plan_run.run_command('check')
+        assert exit_code == ExitCode.CANNOT_RUN
+
+
+class TestBriefAndScope:
+    def test_a_brief_names_the_slice_files(self, plan_run: PlanRun) -> None:
+        plan_run.write_plan(ORDERED_PLAN)
+        _, output = plan_run.run_command('brief', 'use-policy')
+        assert 'src/demo/urls.py' in output
+
+    def test_a_change_inside_the_plan_stays_in_scope(self, plan_run: PlanRun) -> None:
+        plan_run.write_plan(ORDERED_PLAN)
+        plan_run.run_command('start')
+        plan_run.sample.write_files({'src/demo/urls.py': 'URLS = ("a",)\n'})
+        exit_code, _ = plan_run.run_command('scope', '--slice', 'use-policy')
+        assert exit_code == ExitCode.CLEAN
+
+    def test_a_change_outside_the_plan_strays(self, plan_run: PlanRun) -> None:
+        plan_run.write_plan(ORDERED_PLAN)
+        plan_run.run_command('start')
+        plan_run.sample.write_files({'src/demo/extra.py': 'EXTRA = 1\n'})
+        exit_code, output = plan_run.run_command('scope')
+        assert exit_code == ExitCode.PROBLEMS
+        assert 'src/demo/extra.py' in output
+
+    def test_scope_before_start_cannot_run(self, plan_run: PlanRun) -> None:
+        plan_run.write_plan(ORDERED_PLAN)
+        exit_code, _ = plan_run.run_command('scope')
+        assert exit_code == ExitCode.CANNOT_RUN
+
+    def test_a_brief_names_the_plugin_tools_folder(self, plan_run: PlanRun) -> None:
+        plan_run.write_plan(ORDERED_PLAN)
+        tools_folder = plan_run.root.joinpath('plugin', 'bin')
+        _, output = plan_run.run_command(
+            '--plugin-root', str(tools_folder.parent), 'brief', 'add-policy'
+        )
+        assert str(tools_folder) in output

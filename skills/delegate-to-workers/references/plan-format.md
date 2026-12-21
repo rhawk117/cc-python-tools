@@ -1,0 +1,57 @@
+# Plan format
+
+`.python-agent-tools/plan.yaml` at the repository root. Unknown keys are rejected, so a typo fails `worker-plan check` instead of being ignored.
+
+| Key | Required | Holds |
+| --- | --- | --- |
+| `goal` | yes | the change the whole plan serves, one sentence; every brief opens with it |
+| `slices` | yes | the slices, in any order; `after` decides the order |
+| `slices[].name` | yes | lowercase letters, digits and hyphens; unique |
+| `slices[].agent` | yes | `python-worker`, `property-test-writer` or `test-rewriter` |
+| `slices[].files` | yes | every file the slice may change or create |
+| `slices[].behavior` | yes | what the code does when the slice is done; `check` refuses text still marked FILL IN |
+| `slices[].done_when` | yes | the command that proves it, and what it should show |
+| `slices[].module` | `property-test-writer` slices | the source file the tests cover; the mutation run plants faults in it; optional for `test-rewriter` |
+| `slices[].tests` | no | existing test files for the test writer to read and keep |
+| `slices[].reuse` | no | existing names to call or extend, with their files |
+| `slices[].findings` | no | convention findings to fix, one per line |
+| `slices[].after` | no | names of slices that must finish first |
+
+```yaml
+goal: Store uploads in batches, one transaction per batch.
+slices:
+  - name: receipt-type
+    agent: python-worker
+    files: [src/vault/uploads/domain.py]
+    behavior: >-
+      UploadReceipt is a frozen value holding stored_uploads and upload_problems,
+      both sequences.
+    done_when: uv run ty check src/vault/uploads passes
+  - name: batch-store
+    agent: python-worker
+    files: [src/vault/uploads/services.py, tests/unit/uploads/test_services.py]
+    behavior: >-
+      UploadService.store_uploads(uploads) checks each upload with UploadPolicy,
+      saves the accepted ones in batches of upload_options.batch_size through
+      UploadRepository.save_uploads, and returns an UploadReceipt; one rejected
+      upload does not stop the rest.
+    done_when: >-
+      uv run pytest -q tests/unit/uploads passes, including a test that a batch
+      with one oversized upload stores the others
+    reuse:
+      - UploadPolicy and UploadOptions (src/vault/uploads/policy.py, domain.py)
+      - MemoryUploadRepository (tests/unit/uploads/fakes.py)
+    after: [receipt-type]
+  - name: batch-store-properties
+    agent: property-test-writer
+    files: [tests/unit/uploads/test_store_properties.py]
+    module: src/vault/uploads/services.py
+    tests: [tests/unit/uploads/test_services.py]
+    behavior: >-
+      Every upload is either stored or comes back as a problem, never both and never
+      neither; save_uploads is called once per accepted batch.
+    done_when: test-harness check and the mutation run report no open survivors
+    after: [batch-store]
+```
+
+`worker-plan check` prints this plan as three waves, one slice each.

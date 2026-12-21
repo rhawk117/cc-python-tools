@@ -15,24 +15,22 @@ paths:
   - '**/conftest.py'
   - 'tests/**/*.py'
 allowed-tools:
-  - Bash(uv run --locked --project "${CLAUDE_SKILL_DIR}/../.." --package test-harness test-harness *)
+  - Bash(test-harness *)
 ---
 
 # pytest with Hypothesis
 
 A test earns its place by failing when the code is wrong. Properties state a claim over every value of a kind and let Hypothesis search for the counterexample; hand-written case tables stop where the author's imagination did. This skill writes tests that way, checks them with `test-harness check`, and measures them with `test-harness mutants` and `test-harness replay`.
 
-`test-harness` is the `packages/harness` workspace package of this plugin. Run it from the repository under test, so `--root` defaults to it:
+`test-harness` is this plugin's command, on the Bash tool's PATH while the plugin is enabled. Run it from the repository under test, so `--root` defaults to it:
 
 ```bash
-uv run --locked --project "${CLAUDE_SKILL_DIR}/../.." --package test-harness test-harness <command> ...
+test-harness <command> ...
 ```
-
-The commands below write `test-harness` for that whole prefix.
 
 ## Workflow
 
-1. Read `.property-tests.yaml` at the repository root if it exists. It names the tier folders, the testkit packages, the required Hypothesis profiles, rule overrides and the test command. `assets/property-tests.yaml` is a template.
+1. Read `.property-tests.yaml` at the repository root if it exists. It names the tier folders, the testkit packages, the required Hypothesis profiles, rule overrides and the test command. `${CLAUDE_SKILL_DIR}/assets/property-tests.yaml` is a template.
 2. Write or change tests under the rules below. Open the reference file the table at the end names for the shape at hand.
 3. Run `test-harness check [paths...]` and fix what it reports. Exit 1 means an error-level rule fired, exit 2 that the command could not run (an invalid config, or a path that does not exist or lies outside the root). `--format json` gives the same findings for parsing.
 4. When the task is about test quality, or after writing tests for a module, measure them:
@@ -40,7 +38,7 @@ The commands below write `test-harness` for that whole prefix.
    test-harness mutants --source src/pkg/module.py tests/unit/module
    test-harness replay --grep '^fix' tests/unit
    ```
-   Both run in a scratch git worktree that carries the working tree's uncommitted and untracked changes, so they measure the tests as they are on disk and never write to the working tree. `references/test-value.md` explains each column and status, and what a survivor or a missed fix calls for.
+   Both run in a scratch git worktree that carries the working tree's uncommitted and untracked changes, so they measure the tests as they are on disk and never write to the working tree. `${CLAUDE_SKILL_DIR}/references/test-value.md` explains each column and status, and what a survivor or a missed fix calls for.
 5. Report what the checker and the measurements found in plain words: which claims are missing, which tests add nothing, which past bugs would ship again.
 
 ## Shape

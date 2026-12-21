@@ -2,7 +2,7 @@ SHELL := /usr/bin/env bash
 UV ?= uv
 .DEFAULT_GOAL := help
 
-.PHONY: help setup sync format lint quality pre-commit test test.end-to-end check idioms idioms.verify harness.check harness.rules
+.PHONY: help setup sync format lint quality pre-commit test test.end-to-end check idioms idioms.verify idioms.table harness.check harness.rules
 help: ## Show available targets
 	@awk 'BEGIN {FS = ":.*## "; printf "Usage: make <target>\n\nTargets:\n"} /^[a-zA-Z0-9_.-]+:.*## / {printf "  %-16s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
@@ -43,13 +43,17 @@ pre-commit: ## Run every prek hook on all files
 
 check: lint test ## Run lint then test
 
-IDIOM_CHECK := skills/python-design/scripts/idiom_check.py
+IDIOM_CHECK := $(UV) run --package python-idioms idiom-check
+IDIOM_REFERENCE := skills/python-design/references/idioms.md
 
 idioms: ## Report idiom leads in packages and tests (each finding is a lead, not a verdict)
-	$(UV) run --script $(IDIOM_CHECK) check packages tests
+	$(IDIOM_CHECK) check packages tests
 
 idioms.verify: ## Test every idiom rule against its examples and the generated reference table
-	$(UV) run --script $(IDIOM_CHECK) verify
+	$(IDIOM_CHECK) verify
+
+idioms.table: ## Regenerate the python-design idiom table from the bundled idioms.yaml
+	table="$$($(IDIOM_CHECK) table)" && printf '%s\n' "$$table" > $(IDIOM_REFERENCE)
 
 HARNESS := $(UV) run --package test-harness test-harness
 RULE_REFERENCE := skills/pytest-hypothesis/references/rules.md
