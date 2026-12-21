@@ -91,7 +91,8 @@ def name_inverse(function_name: str, words: tuple[str, str]) -> str | None:
     if word not in name_parts:
         return None
 
-    return '_'.join(inverse if part == word else part for part in name_parts)
+    name_parts[name_parts.index(word)] = inverse
+    return '_'.join(name_parts)
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)

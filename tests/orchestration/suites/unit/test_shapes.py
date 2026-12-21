@@ -1,7 +1,8 @@
 import ast
 import textwrap
 
-from hypothesis import given
+import pytest
+from hypothesis import example, given
 from hypothesis import strategies as st
 from worker_orchestration.suites.shapes import (
     INVERSE_WORDS,
@@ -22,7 +23,9 @@ def read_shapes(source: str, covered: CoveredNames = NOTHING_COVERED) -> SourceS
 
 
 class TestRoundTrips:
+    @pytest.mark.regression
     @given(words=st.sampled_from(INVERSE_WORDS), noun=nouns)
+    @example(words=('to', 'from'), noun='to').via('regression: the noun repeats the word')
     def test_inverse_names_form_a_pair(self, *, words: tuple[str, str], noun: str) -> None:
         word, inverse = words
         shapes = read_shapes(
