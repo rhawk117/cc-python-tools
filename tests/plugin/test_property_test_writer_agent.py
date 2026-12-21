@@ -80,7 +80,8 @@ class TestPytestHypothesisSkill:
         assert skill_frontmatter.fields['disable-model-invocation'] == 'false'
 
     def test_skill_activates_on_conftest_files(self, skill_frontmatter: Frontmatter) -> None:
-        assert '"**/conftest.py"' in skill_frontmatter.lists['paths']
+        paths = {path.strip('"\'') for path in skill_frontmatter.lists['paths']}
+        assert '**/conftest.py' in paths
 
     def test_allowed_command_runs_the_workspace_harness(
         self, skill_frontmatter: Frontmatter

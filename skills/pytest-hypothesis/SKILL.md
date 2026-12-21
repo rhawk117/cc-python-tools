@@ -71,21 +71,21 @@ The commands below write `test-harness` for that whole prefix.
 
 ## References
 
-| File                                    | Read it when                                                                                                                                   |
+| File | Read it when |
 | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `references/rules.md`                   | a checker finding needs its idiom or source, or a rule needs disabling (a source of `convention` marks a house rule with no upstream document) |
-| `references/fixtures-and-strategies.md` | choosing a built-in fixture, a strategy or a sampling shape                                                                                    |
-| `references/patterns.md`                | writing a composite scenario, shared or recursive strategy, oracle table, side-effect fixture, assertion helper or state machine               |
-| `references/test-value.md`              | running or reading `mutants` and `replay`                                                                                                      |
-| `assets/property-tests.yaml`            | creating a project's `.property-tests.yaml`                                                                                                    |
+| `references/rules.md` | a checker finding needs its idiom or source, or a rule needs disabling (a source of `convention` marks a house rule with no upstream document) |
+| `references/fixtures-and-strategies.md` | choosing a built-in fixture, a strategy or a sampling shape |
+| `references/patterns.md` | writing a composite scenario, shared or recursive strategy, oracle table, side-effect fixture, assertion helper or state machine |
+| `references/test-value.md` | running or reading `mutants` and `replay` |
+| `assets/property-tests.yaml` | creating a project's `.property-tests.yaml` |
 
 ## Commands
 
-| Command                                                                           | Does                                                                                            |
+| Command | Does |
 | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `test-harness check [paths...]`                                                   | parses test files with `ast` and applies the bundled rules; with no paths, walks the repository |
-| `test-harness rules`                                                              | prints the rule table that `references/rules.md` holds                                          |
-| `test-harness mutants --source FILE [--function NAME] [--max-mutants N] TESTS...` | plants single faults in one source file and credits each kill to the tests that failed          |
-| `test-harness replay [--commit SHA]... [--grep PATTERN] [--limit N] TESTS...`     | reverses past fix commits and checks the tests fail                                             |
+| `test-harness check [paths...]` | parses test files with `ast` and applies the bundled rules; with no paths, walks the repository |
+| `test-harness rules` | prints the rule table that `references/rules.md` holds |
+| `test-harness mutants --source FILE [--function NAME] [--max-mutants N] TESTS...` | plants single faults in one source file and credits each kill to the tests that failed |
+| `test-harness replay [--commit SHA]... [--grep PATTERN] [--limit N] TESTS...` | reverses past fix commits and checks the tests fail |
 
 A new rule is an entry in `packages/harness/src/test_harness/idioms/rules.yaml` using one of the matchers listed at its top. `references/rules.md` is the output of `test-harness rules`: regenerate it with `make harness.rules`, never edit it by hand.
