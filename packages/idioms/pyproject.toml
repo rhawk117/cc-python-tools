@@ -1,0 +1,24 @@
+[project]
+name = "python-idioms"
+version = "0.1.0"
+description = "Python idiom rules and the idiom-check command that finds hand-rolled code"
+readme = "README.md"
+authors = [
+    { name = "rhawk117", email = "noplaceLike127dot0dot0dot1@proton.me" },
+]
+requires-python = ">=3.14"
+dependencies = [
+    "msgspec>=0.23.0",
+    "python-agent-tools-core",
+    "pyyaml>=6.0.5",
+]
+
+[project.scripts]
+idiom-check = "python_idioms.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.13.1,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv.sources]
+python-agent-tools-core = { workspace = true }

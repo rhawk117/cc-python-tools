@@ -9,12 +9,12 @@ description: >-
 when_to_use: >-
   Use whenever writing or changing Python, reviewing a Python diff, or adding an idiom rule to the checker. Typical requests are "add a service for X", "refactor this module", "review this Python change", "is there a stdlib way to do this", "why did the checker flag this slice" and "add an idiom rule for Y".
 compatibility: >-
-  Requires uv and Python 3.14 or newer. scripts/idiom_check.py is a PEP 723 script, so uv installs its msgspec and pyyaml dependencies on first run.
+  Requires uv and Python 3.14 or newer. Runs the plugin's idiom-check command, which uv installs into a cache folder on first run.
 paths:
   - "**/*.py"
   - "**/*.pyi"
 allowed-tools:
-  - Bash(uv run "${CLAUDE_SKILL_DIR}/scripts/idiom_check.py" *)
+  - Bash(idiom-check *)
 ---
 
 # Python design
@@ -29,24 +29,24 @@ Paths given when the skill was invoked: $ARGUMENTS. When there are any, run the 
 
 1. Before writing, read the sections below that match the change.
 
-2. After writing or changing Python, run the idiom checker on the files you touched:
+2. After writing or changing Python, run the idiom checker on the files you touched. `idiom-check` is on the Bash tool's PATH while this plugin is enabled:
 
    ```sh
-   uv run "${CLAUDE_SKILL_DIR}/scripts/idiom_check.py" check src/package/module.py tests/unit
+   idiom-check check src/package/module.py tests/unit
    ```
 
    It takes files or folders, skips hidden folders, and prints each finding as `path:line:col`, the rule, its intent, and the idiom to write instead. Exit code 1 means it found something. Add `--format json` to read the findings as one JSON array (path, line, column, end_line, end_column, rule, category, intent, matched, write, docs), or `--format markdown` for a report grouped by file with each finding's code and its rewrite.
 
 3. A finding is a lead, not a verdict. Rewrite it when the idiom says the same thing more plainly; leave it when the code means something else (a copy you need, an index the loop really uses).
 
-4. To add an idiom, add a rule to `${CLAUDE_SKILL_DIR}/scripts/idioms.yaml`. A pattern is Python with metavariables: `$NAME` matches one expression, one statement when it stands alone on a line, or any identifier where Python expects a name (`def $NAME`, `self.$MEMBER`); a repeated `$NAME` must match the same code; `$$NAME` at the end of a list matches the rest of it, possibly nothing (arguments, `**$$OPTIONS` keywords, a block's statements), and `def $NAME($$PARAMETERS)` matches any parameter list. Keyword arguments match in the order written, and a call with an extra keyword does not match, which is how a rule requires a keyword to be absent. A pattern may be a whole statement such as a `class`, `def`, `if` or `try` block. Every pattern rule carries `match` and `ignore` examples. Then regenerate the table and verify:
+4. To add an idiom, work in a checkout of this plugin's repository, because the installed copy is replaced on every update. Add a rule to `packages/idioms/src/python_idioms/idioms.yaml`. A pattern is Python with metavariables: `$NAME` matches one expression, one statement when it stands alone on a line, or any identifier where Python expects a name (`def $NAME`, `self.$MEMBER`); a repeated `$NAME` must match the same code; `$$NAME` at the end of a list matches the rest of it, possibly nothing (arguments, `**$$OPTIONS` keywords, a block's statements), and `def $NAME($$PARAMETERS)` matches any parameter list. Keyword arguments match in the order written, and a call with an extra keyword does not match, which is how a rule requires a keyword to be absent. A pattern may be a whole statement such as a `class`, `def`, `if` or `try` block. Every pattern rule carries `match` and `ignore` examples. Then regenerate the table and verify:
 
    ```sh
-   uv run "${CLAUDE_SKILL_DIR}/scripts/idiom_check.py" table > "${CLAUDE_SKILL_DIR}/references/idioms.md"
-   uv run "${CLAUDE_SKILL_DIR}/scripts/idiom_check.py" verify
+   bin/idiom-check table > skills/python-design/references/idioms.md
+   bin/idiom-check verify
    ```
 
-   `verify` fails when a rule misses its own examples, matches an ignore example, writes a `$NAME` its patterns never bind, when the table is stale (it prints the diff), or when the skill's own scripts and templates break any rule. A project can keep its own catalog with `--rules path/to/idioms.yaml --reference path/to/idioms.md`.
+   `verify` fails when a rule misses its own examples, matches an ignore example, writes a `$NAME` its patterns never bind, when the table is stale (it prints the diff), or when the checker's own code or this skill's templates break any rule. A project can keep its own catalog with `--rules path/to/idioms.yaml --reference path/to/idioms.md`.
 
 ## Templates
 
@@ -383,7 +383,7 @@ async def drain_jobs(inbox: asyncio.Queue[Job | None], job_handler: JobHandler) 
 
 A slice takes a range of a sequence you own. A slice or index that encodes an intent the stdlib already names (a prefix, a suffix, the last item, the next pair) is an unnamed function with an off-by-one waiting in it. The same holds for counting, grouping, averaging and formatting by hand: `str` methods, `string`, `collections`, `itertools`, `operator`, `math`, `statistics` and `textwrap` already own them, tested.
 
-Text whose interpolated values need processing (escaping for Markdown or HTML, parameters for SQL, quoting for a shell) is a t-string handed to a renderer, not an f-string: the renderer iterates the `Template` and sees each value before it joins the text, so escaping cannot be forgotten. `${CLAUDE_SKILL_DIR}/scripts/idiomatic/markdown.py` is a working example.
+Text whose interpolated values need processing (escaping for Markdown or HTML, parameters for SQL, quoting for a shell) is a t-string handed to a renderer, not an f-string: the renderer iterates the `Template` and sees each value before it joins the text, so escaping cannot be forgotten. `${CLAUDE_SKILL_DIR}/../../packages/idioms/src/python_idioms/markdown.py` is a working example.
 
 `${CLAUDE_SKILL_DIR}/references/idioms.md` lists every idiom by intent, with the hand-rolled form it replaces and its docs link. Read it before writing a slice, an index into a sorted copy, a counting dict or a hand-rolled helper.
 

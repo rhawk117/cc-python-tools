@@ -111,6 +111,7 @@ runtime-evaluated-base-classes = [
   "msgspec.Struct",
   "python_docs_mcp.schemas.base.Model",
   "test_harness.structs.FrozenStruct",
+  "worker_orchestration.structs.FrozenStruct",
 ]
 
 # pro tip

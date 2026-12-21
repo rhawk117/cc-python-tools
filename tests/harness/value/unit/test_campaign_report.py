@@ -60,3 +60,11 @@ class TestCampaignReport:
     def test_every_selected_test_is_listed(self, *, report: CampaignReport) -> None:
         listed = {item.test for item in report.summarize().tests}
         assert report.tests <= listed
+
+    @given(report=reports)
+    def test_every_mutant_lists_the_tests_that_killed_it(self, *, report: CampaignReport) -> None:
+        listed = Counter(
+            (outcome.label, frozenset(outcome.killed_by)) for outcome in report.summarize().outcomes
+        )
+        expected = Counter((result.mutant.label, result.killed_by) for result in report.results)
+        assert listed == expected

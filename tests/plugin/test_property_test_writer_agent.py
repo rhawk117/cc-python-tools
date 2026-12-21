@@ -16,13 +16,13 @@ if TYPE_CHECKING:
 SKILL_NAME = 'pytest-hypothesis'
 PLUGIN_ROOT_VARIABLE = 'CLAUDE_PLUGIN_ROOT'
 SKILL_DIR_VARIABLE = 'CLAUDE_SKILL_DIR'
-HARNESS_PACKAGE = '--package test-harness test-harness'
+HARNESS_COMMAND = 'Bash(test-harness *)'
 
 
 @pytest.mark.unit
 class TestPropertyTestWriterAgent:
     agent_path = ('agents', 'property-test-writer.md')
-    pinned_settings = (('name', 'property-test-writer'), ('model', 'haiku'), ('effort', 'high'))
+    pinned_settings = (('name', 'property-test-writer'), ('model', 'sonnet'), ('effort', 'high'))
 
     @pytest.fixture
     def agent_file(self, repository_root: Path) -> Path:
@@ -49,9 +49,6 @@ class TestPropertyTestWriterAgent:
         referenced = find_variable_paths(agent_file, PLUGIN_ROOT_VARIABLE)
         assert referenced
         assert {path for path in referenced if not repository_root.joinpath(path).exists()} == set()
-
-    def test_agent_runs_the_workspace_harness(self, agent_file: Path) -> None:
-        assert HARNESS_PACKAGE in agent_file.read_text('utf-8')
 
 
 @pytest.mark.unit
@@ -83,11 +80,8 @@ class TestPytestHypothesisSkill:
         paths = {path.strip('"\'') for path in skill_frontmatter.lists['paths']}
         assert '**/conftest.py' in paths
 
-    def test_allowed_command_runs_the_workspace_harness(
-        self, skill_frontmatter: Frontmatter
-    ) -> None:
-        commands = skill_frontmatter.lists['allowed-tools']
-        assert {command for command in commands if HARNESS_PACKAGE not in command} == set()
+    def test_harness_is_the_only_allowed_command(self, skill_frontmatter: Frontmatter) -> None:
+        assert skill_frontmatter.lists['allowed-tools'] == (HARNESS_COMMAND,)
 
     def test_listing_text_fits_the_skill_listing_cap(self, skill_frontmatter: Frontmatter) -> None:
         listing = skill_frontmatter.fields['description'] + skill_frontmatter.fields['when_to_use']

@@ -1,0 +1,116 @@
+"""Pin the plugin's skills and agents to the commands, agents and files they name."""
+
+import re
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Self, get_args
+
+import pytest
+import yaml
+from worker_orchestration.plans.domain import AgentName
+
+from plugin.frontmatter import find_variable_paths, read_frontmatter
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+    from pathlib import Path
+
+COMPONENT_REFERENCE = re.compile(r'\bpython-agent-tools:([a-z][a-z-]*)')
+ALLOWED_COMMAND = re.compile(r'Bash\(([\w-]+)')
+LISTING_CAP = 1_536
+
+
+def find_missing_paths(document: Path, variable: str, folder: Path) -> set[str]:
+    referenced = find_variable_paths(document, variable)
+    return {path for path in referenced if not folder.joinpath(path).exists()}
+
+
+def find_allowed_commands(skill_file: Path) -> set[str]:
+    allowed_tools = read_frontmatter(skill_file).lists['allowed-tools']
+    return {name for tool in allowed_tools for name in ALLOWED_COMMAND.findall(tool)}
+
+
+def measure_listing(skill_file: Path) -> int:
+    _, frontmatter, _ = skill_file.read_text('utf-8').split('---\n', 2)
+    fields = yaml.safe_load(frontmatter)
+    return len(fields['description'] + fields.get('when_to_use', ''))
+
+
+@dataclass(slots=True, kw_only=True, frozen=True)
+class ShippedComponents:
+    root: Path
+    agent_files: tuple[Path, ...]
+    skill_files: tuple[Path, ...]
+
+    @classmethod
+    def read(cls, root: Path) -> Self:
+        return cls(
+            root=root,
+            agent_files=tuple(sorted(root.glob('agents/*.md'))),
+            skill_files=tuple(sorted(root.glob('skills/*/SKILL.md'))),
+        )
+
+    @property
+    def documents(self) -> tuple[Path, ...]:
+        return (*self.agent_files, *sorted(self.root.glob('skills/**/*.md')))
+
+    @property
+    def agent_names(self) -> set[str]:
+        return {path.stem for path in self.agent_files}
+
+    @property
+    def skill_names(self) -> set[str]:
+        return {path.parent.name for path in self.skill_files}
+
+    @property
+    def command_names(self) -> set[str]:
+        return {path.name for path in self.root.glob('bin/*')}
+
+    def name_documents(self, documents: Iterable[Path]) -> set[str]:
+        return {document.relative_to(self.root).as_posix() for document in documents}
+
+
+@pytest.mark.unit
+class TestShippedComponents:
+    @pytest.fixture
+    def shipped(self, repository_root: Path) -> ShippedComponents:
+        return ShippedComponents.read(repository_root)
+
+    def test_each_agent_is_named_after_its_file(self, shipped: ShippedComponents) -> None:
+        declared = {read_frontmatter(path).fields['name'] for path in shipped.agent_files}
+        assert declared == shipped.agent_names
+
+    def test_each_skill_is_named_after_its_folder(self, shipped: ShippedComponents) -> None:
+        declared = {read_frontmatter(path).fields['name'] for path in shipped.skill_files}
+        assert declared == shipped.skill_names
+
+    def test_every_named_component_ships(self, shipped: ShippedComponents) -> None:
+        texts = (document.read_text('utf-8') for document in shipped.documents)
+        named = {name for text in texts for name in COMPONENT_REFERENCE.findall(text)}
+        assert named - shipped.agent_names - shipped.skill_names == set()
+
+    def test_every_allowed_command_ships(self, shipped: ShippedComponents) -> None:
+        allowed = set().union(*map(find_allowed_commands, shipped.skill_files))
+        assert allowed - shipped.command_names == {'uv'}
+
+    def test_every_plan_agent_ships(self, shipped: ShippedComponents) -> None:
+        assert set(get_args(AgentName.__value__)) - shipped.agent_names == set()
+
+    def test_every_plugin_root_path_exists(self, shipped: ShippedComponents) -> None:
+        missing = {
+            document
+            for document in shipped.documents
+            if find_missing_paths(document, 'CLAUDE_PLUGIN_ROOT', shipped.root)
+        }
+        assert shipped.name_documents(missing) == set()
+
+    def test_every_skill_directory_path_exists(self, shipped: ShippedComponents) -> None:
+        missing = {
+            skill_file
+            for skill_file in shipped.skill_files
+            if find_missing_paths(skill_file, 'CLAUDE_SKILL_DIR', skill_file.parent)
+        }
+        assert shipped.name_documents(missing) == set()
+
+    def test_every_listing_fits_the_skill_listing_cap(self, shipped: ShippedComponents) -> None:
+        oversized = {path for path in shipped.skill_files if measure_listing(path) > LISTING_CAP}
+        assert shipped.name_documents(oversized) == set()

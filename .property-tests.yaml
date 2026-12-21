@@ -19,6 +19,6 @@ rules:
     assert-all-any: warning
 
 mutation:
-  command: [uv, run, pytest, -p, no:randomly, --no-cov]
+  command: [uv, run, --all-packages, pytest, -p, no:randomly, --no-cov]
   hypothesis_profile: dev
   timeout_seconds: 120

@@ -1,0 +1,97 @@
+"""Which picked findings a rescan still reports, and what the fixes introduced.
+
+A checker finding is identified by its source, file, rule and matched code, since fixes
+move line numbers. Test-idiom findings carry no matched code, so one file can hold
+several findings with the same identity; they are counted, not matched one to one. Each
+occurrence that disappeared counts as fixed against the picked findings first, and each
+occurrence beyond the scan's count is new. Instruction findings have no checker, so
+they come back for the orchestrator to recheck by reading.
+"""
+
+from collections import Counter
+from dataclasses import dataclass
+from itertools import chain, filterfalse, groupby, islice, starmap
+from typing import TYPE_CHECKING
+
+from worker_orchestration.findings.domain import Finding
+from worker_orchestration.structs import FrozenStruct
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Sequence
+
+    from worker_orchestration.findings.domain import FindingsRecord
+
+type FindingIdentity = tuple[str, str, str, str]
+
+
+def identify_finding(finding: Finding) -> FindingIdentity:
+    return (finding.source, finding.path, finding.rule, finding.matched)
+
+
+def is_checker_finding(finding: Finding) -> bool:
+    return finding.source != 'instructions'
+
+
+def group_by_identity(
+    findings: Iterable[Finding],
+) -> Iterable[tuple[FindingIdentity, Iterable[Finding]]]:
+    return groupby(sorted(findings, key=identify_finding), key=identify_finding)
+
+
+class FixVerificationReport(FrozenStruct, frozen=True):
+    fixed: tuple[Finding, ...]
+    remaining: tuple[Finding, ...]
+    introduced: tuple[Finding, ...]
+    reread: tuple[Finding, ...]
+
+    @property
+    def is_clean(self) -> bool:
+        return not (self.remaining or self.introduced)
+
+
+@dataclass(slots=True, kw_only=True, frozen=True)
+class FixVerification:
+    record: FindingsRecord
+    rescanned: FindingsRecord
+
+    @property
+    def recorded_counts(self) -> Counter[FindingIdentity]:
+        return Counter(map(identify_finding, self.record.findings))
+
+    @property
+    def rescanned_counts(self) -> Counter[FindingIdentity]:
+        return Counter(map(identify_finding, self.rescanned.findings))
+
+    def select_remaining_in_group(
+        self, identity: FindingIdentity, group: Iterable[Finding]
+    ) -> list[Finding]:
+        picked = list(group)
+        removed_count = self.recorded_counts[identity] - self.rescanned_counts[identity]
+        remaining_count = max(len(picked) - max(removed_count, 0), 0)
+        return list(islice(picked, remaining_count))
+
+    def select_introduced_in_group(
+        self, identity: FindingIdentity, group: Iterable[Finding]
+    ) -> list[Finding]:
+        rescanned = list(group)
+        new_count = max(len(rescanned) - self.recorded_counts[identity], 0)
+        return list(islice(rescanned, new_count))
+
+    def select_remaining(self, picked: Sequence[Finding]) -> list[Finding]:
+        groups = group_by_identity(picked)
+        return list(chain.from_iterable(starmap(self.select_remaining_in_group, groups)))
+
+    def select_introduced(self) -> list[Finding]:
+        groups = group_by_identity(self.rescanned.findings)
+        return list(chain.from_iterable(starmap(self.select_introduced_in_group, groups)))
+
+    def verify_fixes(self) -> FixVerificationReport:
+        picked = list(filter(is_checker_finding, self.record.picked_findings))
+        remaining = self.select_remaining(picked)
+        remaining_numbers = {finding.number for finding in remaining}
+        return FixVerificationReport(
+            fixed=tuple(item for item in picked if item.number not in remaining_numbers),
+            remaining=tuple(remaining),
+            introduced=tuple(self.select_introduced()),
+            reread=tuple(filterfalse(is_checker_finding, self.record.picked_findings)),
+        )

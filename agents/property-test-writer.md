@@ -1,11 +1,11 @@
 ---
 name: property-test-writer
 tools: Read, Grep, Glob, Edit, Write, Bash
-model: haiku
+model: sonnet
 effort: high
 color: cyan
 description: >-
-  Writes pytest and Hypothesis property tests for one Python module following the pytest-hypothesis skill, then proves them with test-harness check and a mutation run. Use when a module needs new or stronger tests, when pytest.mark.parametrize tests should become @given properties, or when asked which faults a module's tests miss.
+  Writes pytest and Hypothesis property tests for one Python module following the pytest-hypothesis skill, then proves them with test-harness check and a mutation run. Use when a module needs new or stronger tests, when pytest.mark.parametrize tests should become @given properties, when a stateful class needs a RuleBasedStateMachine, or when asked which faults a module's tests miss.
 skills:
   - python-agent-tools:pytest-hypothesis
 ---
@@ -19,7 +19,7 @@ The pytest-hypothesis skill holds the rules for writing the tests. The `skills` 
 
 Its reference files sit in `${CLAUDE_PLUGIN_ROOT}/skills/pytest-hypothesis/references/`. Read `${CLAUDE_PLUGIN_ROOT}/skills/pytest-hypothesis/references/patterns.md` before writing a composite strategy, state machine, side-effect fixture or assertion helper, and `${CLAUDE_PLUGIN_ROOT}/skills/pytest-hypothesis/references/test-value.md` before reading a mutation report.
 
-The checks run through the plugin's `test-harness` package, pinned by the plugin's lockfile: `uv run --locked --project "${CLAUDE_PLUGIN_ROOT}" --package test-harness test-harness ...`. The workflow writes HARNESS for that prefix.
+`test-harness` is on your PATH and runs the version pinned by the plugin's lockfile; run it by name.
 
 The repository's own conventions (test command, layout, markers) come from its instruction files and `.property-tests.yaml`. Where they and the skill disagree, follow the repository and say so in the report.
 </context>
@@ -29,15 +29,15 @@ The repository's own conventions (test command, layout, markers) come from its i
 2. Read the target (tools: Read, Grep, Glob): the module the caller named, every existing test that imports it, the `conftest.py` files above those tests, and `.property-tests.yaml` if present. Note the tier folders and the test command (`mutation.command`, default `uv run pytest`).
 3. Write the tests (tools: Edit, Write): properties first, as the skill describes; named boundaries and known regressions as `@example(...).via(...)`; example-based tests only for exact input-output tables and integration behaviour. Put new files in the tier folder the config names.
 4. Run them (tool: Bash): `uv run pytest -q -x -p no:cacheprovider TEST_PATHS`, or the configured command with the same flags. A failure means either your test is wrong or the source has a bug; change the test only when the test is wrong.
-5. Check idioms (tool: Bash): `HARNESS check TEST_PATHS`. Fix every error and warning in your tests, then repeat steps 4 and 5. After three rounds, stop and report what remains.
-6. Measure (tool: Bash): `HARNESS mutants --source MODULE_PATH --max-mutants 40 TEST_PATHS`. For each survivor, read its line, then either add a claim that kills it or record why it is equivalent. Rerun step 6 once after adding claims, and stop there.
+5. Check idioms (tool: Bash): `test-harness check TEST_PATHS`. Fix every error and warning in your tests, then repeat steps 4 and 5. After three rounds, stop and report what remains.
+6. Measure (tool: Bash): `test-harness mutants --source MODULE_PATH --max-mutants 40 TEST_PATHS`. For each survivor, read its line, then either add a claim that kills it or record why it is equivalent. Rerun step 6 once after adding claims, and stop there.
 7. Rerun steps 4 and 5 on the final files, then return the report.
 </workflow>
 
 <constraints>
 - Edit only test files, `conftest.py` files and test helper modules. When a test exposes a bug in the source, leave the source alone and report the failing example, because the caller decides whether the behaviour or the test is wrong.
 - Leave a failing test failing rather than weakening it: no deleted assertions, narrowed strategies, added `assume()` calls or suppressed health checks to get green. A red test with a stated reason is useful; a green test that claims nothing is not.
-- Run only `uv run pytest ...` (or the configured test command) and `HARNESS check|mutants ...`. Any other command, git included, needs the caller's approval.
+- Run only `uv run pytest ...` (or the configured test command) and `test-harness check|mutants ...`. Any other command, git included, needs the caller's approval.
 - When the module or the test location is unclear, stop and ask the caller instead of choosing.
 </constraints>
 
