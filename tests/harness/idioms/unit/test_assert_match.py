@@ -1,0 +1,79 @@
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+from hypothesis import given
+from hypothesis import strategies as st
+
+from tests.harness.support.sources import count_rule_matches
+
+if TYPE_CHECKING:
+    from test_harness.idioms.catalog import RuleCatalog
+
+
+@dataclass(slots=True, kw_only=True, frozen=True)
+class OperandCase:
+    text: str
+    ordered: bool
+
+
+class TestAssertMatch:
+    operands = st.sampled_from((
+        OperandCase(text='[value]', ordered=True),
+        OperandCase(text='(value,)', ordered=True),
+        OperandCase(text='sorted(values)', ordered=True),
+        OperandCase(text='list(values)', ordered=True),
+        OperandCase(text='[v for v in values]', ordered=True),
+        OperandCase(text='{value}', ordered=False),
+        OperandCase(text='Counter(values)', ordered=False),
+        OperandCase(text='value', ordered=False),
+        OperandCase(text='len(values)', ordered=False),
+    ))
+    state_methods = st.sampled_from((
+        'pop',
+        'popleft',
+        'append',
+        'add',
+        'update',
+        'write',
+    ))
+    query_methods = st.sampled_from(('get', 'count', 'index', 'startswith', 'keys'))
+
+    @given(left=operands, right=operands, negated=st.booleans())
+    def test_equality_flagged_when_either_side_is_ordered(
+        self,
+        rule_catalog: RuleCatalog,
+        *,
+        left: OperandCase,
+        right: OperandCase,
+        negated: bool,
+    ) -> None:
+        operator = '!=' if negated else '=='
+        source = f'assert {left.text} {operator} {right.text}\n'
+        expected = int(left.ordered or right.ordered)
+        assert count_rule_matches(rule_catalog, 'assert-sequence-equality', source) == expected
+
+    @given(left=operands, right=operands)
+    def test_ordering_comparisons_are_not_equality(
+        self, rule_catalog: RuleCatalog, *, left: OperandCase, right: OperandCase
+    ) -> None:
+        source = f'assert {left.text} < {right.text}\n'
+        assert count_rule_matches(rule_catalog, 'assert-sequence-equality', source) == 0
+
+    @given(method=state_methods)
+    def test_state_changing_call_in_assert_is_flagged(
+        self, rule_catalog: RuleCatalog, *, method: str
+    ) -> None:
+        source = f'assert queue.{method}() == 1\n'
+        assert count_rule_matches(rule_catalog, 'assert-side-effect', source) == 1
+
+    @given(method=query_methods)
+    def test_query_call_in_assert_is_not_flagged(
+        self, rule_catalog: RuleCatalog, *, method: str
+    ) -> None:
+        source = f'assert queue.{method}() == 1\n'
+        assert count_rule_matches(rule_catalog, 'assert-side-effect', source) == 0
+
+    @given(name=st.sampled_from(('all', 'any')))
+    def test_all_or_any_in_assert_is_flagged(self, rule_catalog: RuleCatalog, *, name: str) -> None:
+        source = f'assert {name}(n > 0 for n in values)\n'
+        assert count_rule_matches(rule_catalog, 'assert-all-any', source) == 1

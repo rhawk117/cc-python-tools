@@ -1,0 +1,61 @@
+"""Test support for the idiom matchers: identifier strategies and parsed sample modules."""
+
+import ast
+import textwrap
+from pathlib import PurePath
+from typing import TYPE_CHECKING
+
+from hypothesis import strategies as st
+from test_harness.config import ProjectConfig
+from test_harness.idioms.source import ParsedModule
+
+if TYPE_CHECKING:
+    from test_harness.idioms.catalog import Rule, RuleCatalog
+    from test_harness.idioms.matchers.base import Match
+
+identifiers = st.from_regex(r'x[a-z0-9_]{0,10}', fullmatch=True)
+
+
+class SampleSyntaxError(Exception):
+    def __init__(self, source: str) -> None:
+        super().__init__(f'sample source does not parse:\n{source}')
+
+
+class SampleShapeError(Exception):
+    def __init__(self, module: ParsedModule) -> None:
+        super().__init__(f'{module.relative} does not end with an expression statement')
+
+
+def parse_sample(source: str, relative: str = 'tests/unit/test_sample.py') -> ParsedModule:
+    text = textwrap.dedent(source)
+    if (module := ParsedModule.parse(text, PurePath(relative))) is None:
+        raise SampleSyntaxError(text)
+    return module
+
+
+def last_expression(module: ParsedModule) -> ast.expr:
+    statement = module.tree.body[-1]
+    if not isinstance(statement, ast.Expr):
+        raise SampleShapeError(module)
+    return statement.value
+
+
+def find_rule(catalog: RuleCatalog, rule_id: str, project: ProjectConfig) -> Rule:
+    return next(rule for rule in catalog.select(project) if rule.rule_id == rule_id)
+
+
+def find_rule_matches(
+    rule: Rule, source: str, relative: str = 'tests/unit/test_sample.py'
+) -> list[Match]:
+    return list(rule.match.find_matches(parse_sample(source, relative)))
+
+
+def count_rule_matches(
+    catalog: RuleCatalog,
+    rule_id: str,
+    source: str,
+    *,
+    project: ProjectConfig | None = None,
+) -> int:
+    rule = find_rule(catalog, rule_id, project or ProjectConfig())
+    return len(find_rule_matches(rule, source))

@@ -1,0 +1,25 @@
+[project]
+name = "test-harness"
+version = "0.1.0"
+description = "Idiom checks and fault-finding measurements for pytest and Hypothesis suites"
+readme = "README.md"
+authors = [
+    { name = "rhawk117", email = "noplaceLike127dot0dot0dot1@proton.me" },
+]
+requires-python = ">=3.14"
+dependencies = [
+    "msgspec>=0.23.0",
+    "pygit2>=1.21.0",
+    "python-agent-tools-core",
+    "pyyaml>=6.0.5",
+]
+
+[tool.uv.sources]
+python-agent-tools-core = { workspace = true }
+
+[project.scripts]
+test-harness = "test_harness.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.13.1,<0.14.0"]
+build-backend = "uv_build"
