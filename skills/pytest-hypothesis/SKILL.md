@@ -1,19 +1,21 @@
 ---
 name: pytest-hypothesis
-description: Write, review and migrate pytest suites built on Hypothesis property tests, check test code against idiom rules with test-harness, and measure what each test is worth through mutation testing and replay of past fix commits.
-when_to_use: Use when writing or reviewing pytest tests, replacing pytest.mark.parametrize with @given, designing Hypothesis strategies (composite, recursive, shared, sampling), stateful tests with RuleBasedStateMachine, fixtures and monkeypatch use, assertion helpers or Hypothesis profiles, or when asked whether tests catch real regressions, which tests are redundant, or what mutation score a module has.
-argument-hint: "[test-path ...]"
-paths:
-  - "**/test_*.py"
-  - "**/*_test.py"
-  - "**/conftest.py"
-  - "tests/**/*.py"
-allowed-tools:
-  - Bash(uv run --locked --project "${CLAUDE_SKILL_DIR}/../.." --package test-harness test-harness *)
+license: MIT
 user-invocable: true
 disable-model-invocation: false
-license: MIT
-compatibility: Requires uv, git and Python 3.14 or newer. Runs the plugin's test-harness workspace package, which runs the project's tests through the project's own pytest command.
+description: >-
+  Write, review and migrate pytest suites built on Hypothesis property tests, check test code against idiom rules with test-harness, and measure what each test is worth through mutation testing and replay of past fix commits.
+when_to_use: >-
+  Use when writing or reviewing pytest tests, replacing pytest.mark.parametrize with @given, designing Hypothesis strategies (composite, recursive, shared, sampling), stateful tests with RuleBasedStateMachine, fixtures and monkeypatch use, assertion helpers or Hypothesis profiles, or when asked whether tests catch real regressions, which tests are redundant, or what mutation score a module has.
+compatibility: >-
+  Requires uv, git and Python 3.14 or newer. Runs the plugin's test-harness workspace package, which runs the project's tests through the project's own pytest command.
+paths:
+  - '**/test_*.py'
+  - '**/*_test.py'
+  - '**/conftest.py'
+  - 'tests/**/*.py'
+allowed-tools:
+  - Bash(uv run --locked --project "${CLAUDE_SKILL_DIR}/../.." --package test-harness test-harness *)
 ---
 
 # pytest with Hypothesis
@@ -69,21 +71,21 @@ The commands below write `test-harness` for that whole prefix.
 
 ## References
 
-| File | Read it when |
-|---|---|
-| `references/rules.md` | a checker finding needs its idiom or source, or a rule needs disabling (a source of `convention` marks a house rule with no upstream document) |
-| `references/fixtures-and-strategies.md` | choosing a built-in fixture, a strategy or a sampling shape |
-| `references/patterns.md` | writing a composite scenario, shared or recursive strategy, oracle table, side-effect fixture, assertion helper or state machine |
-| `references/test-value.md` | running or reading `mutants` and `replay` |
-| `assets/property-tests.yaml` | creating a project's `.property-tests.yaml` |
+| File                                    | Read it when                                                                                                                                   |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `references/rules.md`                   | a checker finding needs its idiom or source, or a rule needs disabling (a source of `convention` marks a house rule with no upstream document) |
+| `references/fixtures-and-strategies.md` | choosing a built-in fixture, a strategy or a sampling shape                                                                                    |
+| `references/patterns.md`                | writing a composite scenario, shared or recursive strategy, oracle table, side-effect fixture, assertion helper or state machine               |
+| `references/test-value.md`              | running or reading `mutants` and `replay`                                                                                                      |
+| `assets/property-tests.yaml`            | creating a project's `.property-tests.yaml`                                                                                                    |
 
 ## Commands
 
-| Command | Does |
-|---|---|
-| `test-harness check [paths...]` | parses test files with `ast` and applies the bundled rules; with no paths, walks the repository |
-| `test-harness rules` | prints the rule table that `references/rules.md` holds |
-| `test-harness mutants --source FILE [--function NAME] [--max-mutants N] TESTS...` | plants single faults in one source file and credits each kill to the tests that failed |
-| `test-harness replay [--commit SHA]... [--grep PATTERN] [--limit N] TESTS...` | reverses past fix commits and checks the tests fail |
+| Command                                                                           | Does                                                                                            |
+| --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `test-harness check [paths...]`                                                   | parses test files with `ast` and applies the bundled rules; with no paths, walks the repository |
+| `test-harness rules`                                                              | prints the rule table that `references/rules.md` holds                                          |
+| `test-harness mutants --source FILE [--function NAME] [--max-mutants N] TESTS...` | plants single faults in one source file and credits each kill to the tests that failed          |
+| `test-harness replay [--commit SHA]... [--grep PATTERN] [--limit N] TESTS...`     | reverses past fix commits and checks the tests fail                                             |
 
 A new rule is an entry in `packages/harness/src/test_harness/idioms/rules.yaml` using one of the matchers listed at its top. `references/rules.md` is the output of `test-harness rules`: regenerate it with `make harness.rules`, never edit it by hand.

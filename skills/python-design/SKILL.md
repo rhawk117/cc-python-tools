@@ -1,17 +1,20 @@
 ---
 name: python-design
-description: Write, review or refactor Python with deliberate design (frozen values, policy classes, dependency injection through default_factory, explicit names, no reach-through) and replace hand-rolled code, above all slicing and index arithmetic, with the stdlib idiom that names it. Ships an idiom checker that reports each hand-rolled pattern with the idiom to write instead.
-when_to_use: Use whenever writing or changing Python, reviewing a Python diff, or adding an idiom rule to the checker. Typical requests are "add a service for X", "refactor this module", "review this Python change", "is there a stdlib way to do this", "why did the checker flag this slice" and "add an idiom rule for Y".
 argument-hint: "[file-or-directory ...]"
+user-invocable: true
+disable-model-invocation: false
+license: MIT
+description: >-
+    Write, review or refactor Python with deliberate design (frozen values, policy classes, dependency injection through default_factory, explicit names, no reach-through) and replace hand-rolled code, above all slicing and index arithmetic, with the stdlib idiom that names it. Ships an idiom checker that reports each hand-rolled pattern with the idiom to write instead.
+when_to_use: >-
+    Use whenever writing or changing Python, reviewing a Python diff, or adding an idiom rule to the checker. Typical requests are "add a service for X", "refactor this module", "review this Python change", "is there a stdlib way to do this", "why did the checker flag this slice" and "add an idiom rule for Y".
+compatibility: >-
+    Requires uv and Python 3.14 or newer. scripts/idiom_check.py is a PEP 723 script, so uv installs its msgspec and pyyaml dependencies on first run.
 paths:
   - "**/*.py"
   - "**/*.pyi"
 allowed-tools:
   - Bash(uv run "${CLAUDE_SKILL_DIR}/scripts/idiom_check.py" *)
-user-invocable: true
-disable-model-invocation: false
-license: MIT
-compatibility: Requires uv and Python 3.14 or newer. scripts/idiom_check.py is a PEP 723 script, so uv installs its msgspec and pyyaml dependencies on first run.
 ---
 
 # Python design
