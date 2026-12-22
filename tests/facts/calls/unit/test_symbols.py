@@ -4,7 +4,7 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING
 
 import pytest
-from python_facts_mcp.calls.domain import SymbolKind
+from python_facts_mcp.calls.domain import Reference, ReferenceContext, SymbolKind
 from python_facts_mcp.calls.references import find_symbol_usages
 from python_facts_mcp.calls.symbols import TOO_DEEP_MESSAGE, select_targets
 from python_facts_mcp.imports import load_project_index
@@ -42,6 +42,7 @@ STAR = MappingProxyType({
     'pkg/__init__.py': '',
     'pkg/disk.py': 'def load() -> None: ...\n',
     'pkg/app.py': 'from pkg.disk import *\n\nload()\n',
+    'pkg/direct.py': 'from pkg.disk import load\n\nload()\n',
 })
 
 
@@ -95,4 +96,7 @@ class TestTopLevelSymbols:
     ) -> None:
         [usage] = find_symbol_usages(star_project, 'pkg.disk.load')
 
-        assert usage.references == ()
+        assert list(usage.references) == [
+            Reference(path='pkg/direct.py', line=1, context=ReferenceContext.IMPORT),
+            Reference(path='pkg/direct.py', line=3, context=ReferenceContext.CALL),
+        ]
