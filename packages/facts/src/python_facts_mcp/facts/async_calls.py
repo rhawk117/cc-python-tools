@@ -1,7 +1,7 @@
 """Calls to asyncio.gather and asyncio.to_thread, matched on the dotted callee."""
 
 import ast
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from python_facts_mcp.facts.module_records import AsyncioGather, AsyncioToThread
@@ -17,25 +17,21 @@ if TYPE_CHECKING:
 type AsyncioCall = AsyncioGather | AsyncioToThread
 
 
-def default_asyncio_calls() -> dict[str, AsyncioCall]:
-    return {'asyncio.gather': AsyncioGather(), 'asyncio.to_thread': AsyncioToThread()}
-
-
 @dataclass(slots=True, kw_only=True, frozen=True)
 class AsyncioCallDetector:
-    calls: dict[str, AsyncioCall] = field(default_factory=default_asyncio_calls)
-
-    def detail_of(self, call: ast.Call) -> AsyncioCall | None:
-        callee = dotted_name(call.func)
-        return None if callee is None else self.calls.get(callee)
+    callee: str
+    detail: AsyncioCall
 
     def detect(self, node: ast.AST, ancestors: AncestorChain) -> Iterator[Fact]:
         if not isinstance(node, ast.Call):
             return
-        detail = self.detail_of(node)
-        if detail is not None:
-            yield Fact(line=node.lineno, symbol=symbol_of(node, ancestors), detail=detail)
+        if dotted_name(node.func) != self.callee:
+            return
+        yield Fact(line=node.lineno, symbol=symbol_of(node, ancestors), detail=self.detail)
 
 
 def create_async_call_detectors() -> tuple[NodeDetector, ...]:
-    return (AsyncioCallDetector(),)
+    return (
+        AsyncioCallDetector(callee='asyncio.gather', detail=AsyncioGather()),
+        AsyncioCallDetector(callee='asyncio.to_thread', detail=AsyncioToThread()),
+    )
