@@ -88,7 +88,7 @@ Limits to know about:
 ## Agents
 
 - `peptalk`: answers standard library questions from the official documentation.
-- `python-reader`: answers one question about your code with `path:line` facts.
+- `snake-eyes`: answers one question about your code with `path:line` facts.
 - `python-reviewer`: judges those facts and returns maintainability findings.
 - `python-worker`: writes one scoped piece of Python and checks it.
 - `property-test-writer`: writes Hypothesis property tests for one module.

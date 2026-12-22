@@ -4,11 +4,18 @@ license: MIT
 user-invocable: true
 disable-model-invocation: false
 description: >-
-  Write, review and migrate pytest suites built on Hypothesis property tests, check test code against idiom rules with test-harness, and measure what each test is worth through mutation testing and replay of past fix commits.
+  Write, review and migrate pytest suites built on Hypothesis property tests, check test code
+  against idiom rules with test-harness, and measure what each test is worth through mutation
+  testing and replay of past fix commits.
 when_to_use: >-
-  Use when writing or reviewing pytest tests, replacing pytest.mark.parametrize with @given, designing Hypothesis strategies (composite, recursive, shared, sampling), stateful tests with RuleBasedStateMachine, fixtures and monkeypatch use, assertion helpers or Hypothesis profiles, or when asked whether tests catch real regressions, which tests are redundant, or what mutation score a module has.
+  Use when writing or reviewing pytest tests, replacing pytest.mark.parametrize with @given,
+  designing Hypothesis strategies (composite, recursive, shared, sampling), stateful tests with
+  RuleBasedStateMachine, fixtures and monkeypatch use, assertion helpers or Hypothesis profiles, or
+  when asked whether tests catch real regressions, which tests are redundant, or what mutation score
+  a module has.
 compatibility: >-
-  Requires uv, git and Python 3.14 or newer. Runs the plugin's test-harness workspace package, which runs the project's tests through the project's own pytest command.
+  Requires uv, git and Python 3.14 or newer. Runs the plugin's test-harness workspace package, which
+  runs the project's tests through the project's own pytest command.
 paths:
   - '**/test_*.py'
   - '**/*_test.py'

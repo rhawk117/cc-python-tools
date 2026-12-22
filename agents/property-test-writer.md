@@ -1,11 +1,15 @@
 ---
 name: property-test-writer
-tools: Read, Grep, Glob, Edit, Write, Bash
+tools: Read, Grep, Glob, Edit, Write, Bash, mcp__plugin_python-agent-tools_python-facts-mcp__collect_python_facts, mcp__plugin_python-agent-tools_python-facts-mcp__map_python_calls, mcp__plugin_python-agent-tools_python-docs-mcp__search_python_docs, mcp__plugin_python-agent-tools_python-docs-mcp__read_python_docs
 model: sonnet
-effort: high
+effort: medium
+maxTurns: 100
 color: cyan
 description: >-
-  Writes pytest and Hypothesis property tests for one Python module following the pytest-hypothesis skill, then proves them with test-harness check and a mutation run. Use when a module needs new or stronger tests, when pytest.mark.parametrize tests should become @given properties, when a stateful class needs a RuleBasedStateMachine, or when asked which faults a module's tests miss.
+  Writes pytest and Hypothesis property tests for one Python module following the pytest-hypothesis
+  skill, then proves them with test-harness check and a mutation run. Use when a module needs new or
+  stronger tests, when pytest.mark.parametrize tests should become @given properties, when a
+  stateful class needs a RuleBasedStateMachine, or when asked which faults a module's tests miss.
 skills:
   - python-agent-tools:pytest-hypothesis
 ---
@@ -20,6 +24,8 @@ The pytest-hypothesis skill holds the rules for writing the tests. The `skills` 
 Its reference files sit in `${CLAUDE_PLUGIN_ROOT}/skills/pytest-hypothesis/references/`. Read `${CLAUDE_PLUGIN_ROOT}/skills/pytest-hypothesis/references/patterns.md` before writing a composite strategy, state machine, side-effect fixture or assertion helper, and `${CLAUDE_PLUGIN_ROOT}/skills/pytest-hypothesis/references/test-value.md` before reading a mutation report.
 
 `test-harness` is on your PATH and runs the version pinned by the plugin's lockfile; run it by name.
+
+The plugin's MCP tools read for you: `map_python_calls` lists who references a symbol, `collect_python_facts` lists what a module holds, and `search_python_docs` with `read_python_docs` gives the official documentation of a standard-library symbol. Use them to find the module's callers and the behaviour a property can state.
 
 The brief's `Conventions:` line records the choice that decides which rules win:
 - `project`: the repository's own conventions (test command, layout, markers, from its instruction files and `.property-tests.yaml`) are the whole standard. The skill's house style does not apply, though its design rules still guide the tests.

@@ -4,6 +4,7 @@ import re
 from typing import TYPE_CHECKING
 
 import pytest
+from python_docs_mcp.app import server as docs_server
 from python_facts_mcp.app import server
 
 from plugin.conftest import PluginManifestFile
@@ -26,7 +27,7 @@ def select_mcp_tool_names(frontmatter: Frontmatter) -> frozenset[str]:
 class TestReviewAgents:
     @pytest.fixture
     def reader(self, repository_root: Path) -> Frontmatter:
-        return read_frontmatter(repository_root.joinpath('agents', 'python-reader.md'))
+        return read_frontmatter(repository_root.joinpath('agents', 'snake-eyes.md'))
 
     @pytest.fixture
     def reviewer(self, repository_root: Path) -> Frontmatter:
@@ -41,12 +42,23 @@ class TestReviewAgents:
         server_name = next(iter(facts_mcp.required_key('mcpServers')))
         return f'mcp__plugin_{plugin_name}_{server_name}__'
 
+    @pytest.fixture
+    def docs_tool_prefix(self, claude_plugin: PluginInventory) -> str:
+        plugin_name = claude_plugin.manifest.required_key('name')
+        server_name = next(iter(claude_plugin.docs_mcp.required_key('mcpServers')))
+        return f'mcp__plugin_{plugin_name}_{server_name}__'
+
     async def test_reader_lists_every_facts_tool(
         self, reader: Frontmatter, facts_tool_prefix: str
     ) -> None:
         listed = await server.list_tools()
-        expected = {facts_tool_prefix + tool.name for tool in listed}
-        assert select_mcp_tool_names(reader) == expected
+        assert reader.select_mcp_tools(facts_tool_prefix) == {tool.name for tool in listed}
+
+    async def test_reader_lists_every_docs_tool(
+        self, reader: Frontmatter, docs_tool_prefix: str
+    ) -> None:
+        listed = await docs_server.list_tools()
+        assert reader.select_mcp_tools(docs_tool_prefix) == {tool.name for tool in listed}
 
     async def test_reviewer_lists_only_a_facts_tool_the_server_provides(
         self, reviewer: Frontmatter, facts_tool_prefix: str

@@ -1,6 +1,6 @@
 # Handling worker reports
 
-Every worker ends with a fixed report. `python-worker` returns `## Status` (`done` or `blocked`), `## Changes`, `## Checks` and `## Blocked on`. `test-rewriter` returns the same sections plus `## Source bugs`. `property-test-writer` returns `## Tests`, `## Checks`, `## Survivors`, `## Source bugs` and `## Questions`. `python-reader` edits nothing; `reader-questions.md`, beside this file, says how to use its `<report>`. Trust the commands, not the summary: a worker that reports from memory of an earlier run is the most common way broken code is reported done.
+Every worker ends with a fixed report. `python-worker` returns `## Status` (`done` or `blocked`), `## Changes`, `## Checks` and `## Blocked on`. `test-rewriter` returns the same sections plus `## Source bugs`. `property-test-writer` returns `## Tests`, `## Checks`, `## Survivors`, `## Source bugs` and `## Questions`. `snake-eyes` edits nothing; `reader-questions.md`, beside this file, says how to use its `<report>`. Trust the commands, not the summary: a worker that reports from memory of an earlier run is the most common way broken code is reported done.
 
 ## Done
 
@@ -8,13 +8,17 @@ Every worker ends with a fixed report. `python-worker` returns `## Status` (`don
 2. `worker-plan scope --slice SLICE`. A file outside the plan means the worker strayed: read its diff, then keep it by adding the file to the slice, or revert it.
 3. Read `git diff -- FILES` against the slice's `behavior`. When the change does something else, add what is wrong to the slice's `behavior` and dispatch it again.
 
+## Partial
+
+A report marked partial means the worker hit its turn limit. Read `git diff -- FILES`, then resume the worker, or split what is left into a new slice.
+
 ## Blocked
 
 `python-worker` and `test-rewriter` list what is missing or in conflict under `## Blocked on`, with the options they see. `property-test-writer` does the same under `## Questions`. A `test-rewriter` slice blocked on its claim is the brief's fault: answer the open choice in `behavior` and dispatch again.
 
 | The question is about | Do |
 | --- | --- |
-| a fact in the repository (a name, a path, an existing helper) | send a `python-reader` for it, add the answer to the slice's `reuse` or `behavior`, dispatch again |
+| a fact in the repository (a name, a path, an existing helper) | send a `snake-eyes` for it, add the answer to the slice's `reuse` or `behavior`, dispatch again |
 | a choice between behaviors, a dependency, tool config, a public signature | ask the user with AskUserQuestion, giving the worker's options as written; write the answer into the slice and dispatch again |
 | a rule conflict (the brief against python-design, the skill against the repository's config) | ask the user which wins; the worker cannot decide this |
 

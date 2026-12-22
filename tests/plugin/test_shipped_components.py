@@ -6,6 +6,8 @@ from typing import TYPE_CHECKING, Self, get_args
 
 import pytest
 import yaml
+from python_docs_mcp.app import server as docs_server
+from python_facts_mcp.app import server as facts_server
 from worker_orchestration.plans.domain import AgentName
 
 from plugin.frontmatter import find_variable_paths, read_frontmatter
@@ -17,6 +19,22 @@ if TYPE_CHECKING:
 COMPONENT_REFERENCE = re.compile(r'\bpython-agent-tools:([a-z][a-z-]*)')
 ALLOWED_COMMAND = re.compile(r'Bash\(([\w-]+)')
 LISTING_CAP = 1_536
+RUN_SETTINGS = frozenset({'model', 'effort', 'maxTurns'})
+MCP_TOOL_PREFIX = 'mcp__plugin_python-agent-tools_'
+
+
+async def list_served_tools() -> set[str]:
+    servers = (('python-docs-mcp', docs_server), ('python-facts-mcp', facts_server))
+    return {
+        f'{MCP_TOOL_PREFIX}{name}__{tool.name}'
+        for name, server in servers
+        for tool in await server.list_tools()
+    }
+
+
+def find_mcp_tools(agent_file: Path) -> set[str]:
+    tool_names = read_frontmatter(agent_file).tool_names
+    return {name for name in tool_names if name.startswith('mcp__')}
 
 
 def find_missing_paths(document: Path, variable: str, folder: Path) -> set[str]:
@@ -69,12 +87,30 @@ class ShippedComponents:
         return {document.relative_to(self.root).as_posix() for document in documents}
 
 
+@pytest.fixture
+def shipped(repository_root: Path) -> ShippedComponents:
+    return ShippedComponents.read(repository_root)
+
+
+@pytest.mark.unit
+class TestShippedAgents:
+    def test_every_agent_sets_its_model_effort_and_turn_limit(
+        self, shipped: ShippedComponents
+    ) -> None:
+        unset = {
+            path
+            for path in shipped.agent_files
+            if RUN_SETTINGS - read_frontmatter(path).fields.keys()
+        }
+        assert shipped.name_documents(unset) == set()
+
+    async def test_every_agent_mcp_tool_is_served(self, shipped: ShippedComponents) -> None:
+        listed = set().union(*map(find_mcp_tools, shipped.agent_files))
+        assert listed - await list_served_tools() == set()
+
+
 @pytest.mark.unit
 class TestShippedComponents:
-    @pytest.fixture
-    def shipped(self, repository_root: Path) -> ShippedComponents:
-        return ShippedComponents.read(repository_root)
-
     def test_each_agent_is_named_after_its_file(self, shipped: ShippedComponents) -> None:
         declared = {read_frontmatter(path).fields['name'] for path in shipped.agent_files}
         assert declared == shipped.agent_names

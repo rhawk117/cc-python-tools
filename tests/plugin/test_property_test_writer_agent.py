@@ -22,7 +22,11 @@ HARNESS_COMMAND = 'Bash(test-harness *)'
 @pytest.mark.unit
 class TestPropertyTestWriterAgent:
     agent_path = ('agents', 'property-test-writer.md')
-    pinned_settings = (('name', 'property-test-writer'), ('model', 'sonnet'), ('effort', 'high'))
+    pinned_settings = (
+        ('name', 'property-test-writer'),
+        ('model', 'sonnet'),
+        ('effort', 'medium'),
+    )
 
     @pytest.fixture
     def agent_file(self, repository_root: Path) -> Path:

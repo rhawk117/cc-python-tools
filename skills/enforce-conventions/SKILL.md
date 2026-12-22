@@ -1,6 +1,14 @@
 ---
 name: enforce-conventions
-description: Finds convention violations in a Python codebase with this plugin's checkers (python-design source idioms, test-harness test idioms) and the repository's own instruction files (CLAUDE.md files, .claude/rules, AGENTS.md, Copilot instructions), fans parallel python-reader agents out over the flagged files and conventions to judge them, shows a numbered report, asks which to fix, fixes the picked ones through the python-worker and property-test-writer agents, and verifies the result. Use when asked to audit, lint, clean up or enforce conventions or house rules, find idiom or style violations, bring code or tests in line with the instruction files, or fix what idiom-check or test-harness report, for a branch diff, a folder or a whole repository.
+description: >-
+  Finds convention violations in a Python codebase with this plugin's checkers (python-design source
+  idioms, test-harness test idioms) and the repository's own instruction files (CLAUDE.md files,
+  .claude/rules, AGENTS.md, Copilot instructions), fans parallel snake-eyes agents out over the
+  flagged files and conventions to judge them, shows a numbered report, asks which to fix, fixes the
+  picked ones through the python-worker and property-test-writer agents, and verifies the result.
+  Use when asked to audit, lint, clean up or enforce conventions or house rules, find idiom or style
+  violations, bring code or tests in line with the instruction files, or fix what idiom-check or
+  test-harness report, for a branch diff, a folder or a whole repository.
 argument-hint: "[paths | --base REF]"
 user-invocable: true
 disable-model-invocation: false
@@ -10,7 +18,9 @@ allowed-tools:
   - Bash(idiom-check *)
   - Bash(test-harness *)
   - Write
-compatibility: Needs uv and git. Runs this plugin's conventions, worker-plan, idiom-check and test-harness, and dispatches its python-reader, python-worker and property-test-writer agents.
+compatibility: >-
+  Needs uv and git. Runs this plugin's conventions, worker-plan, idiom-check and test-harness, and
+  dispatches its snake-eyes, python-worker and property-test-writer agents.
 ---
 
 # Enforce conventions
@@ -53,7 +63,7 @@ Never take the conventions answer from an earlier `plan.yaml`.
 
 Run `conventions scan [PATHS] [--base REF] --conventions CHOICE`, and read every instruction file it lists yourself, with the files it `@import`s. Note each convention the checkers do not already cover. With `project`, check only the instruction files: the scan skips the plugin's rules. Where an instruction file and a checker rule conflict, the instruction file wins under `plugin-where-silent` and the plugin's rule wins under `plugin`, so do not ask about it. When two instruction files disagree, or one contradicts the repository's ruff or ty config, stop and ask the user which wins, naming both sources.
 
-Then dispatch `python-agent-tools:python-reader` in parallel, one question per dispatch, written as `${CLAUDE_PLUGIN_ROOT}/skills/implement/references/reader-questions.md` describes. Two kinds go out together:
+Then dispatch `python-agent-tools:snake-eyes` in parallel, one question per dispatch, written as `${CLAUDE_PLUGIN_ROOT}/skills/implement/references/reader-questions.md` describes. Two kinds go out together:
 
 - **Checker findings**, one reader per flagged file. Give it the flagged lines and, for each rule, the fact that decides it, from the "Leave when" column of `references/judging-findings.md`: "For each of these lines, what type is the value being sliced, where does it come from, and does the slice take a prefix, a suffix or a range?" Put files with one or two findings together, up to five files a reader. Skip rules that table says to fix always.
 - **Instruction conventions**, one reader per convention, and per fifteen or so files it governs: "List every place in these files that breaks this convention", with the sentence quoted, an example of code that breaks it and one that does not. Give it only files the scan says that instruction file governs.
@@ -74,7 +84,7 @@ Run `conventions report` and show its output unchanged. Name any open finding wh
 1. `conventions plan --pick EXPR` with the user's answer as written.
 2. Add to `.python-agent-tools/plan.yaml` the keys that `conventions plan` does not write: `conventions`, the choice from step 1; `check_commands`, as `worker-plan project` printed them, each written as `cd 'FOLDER' && COMMAND` when its `project folder:` line names a folder other than the repository root, because workers start at the repository root; and `stages`, which follows the slices: `[build]` for `python-worker` slices, `[tests]` for test slices, `[build, tests]` for both.
 3. `worker-plan check`. Each problem names its slice:
-   - a test slice with no `module`: dispatch one `python-agent-tools:python-reader` per test file, "Which source modules does this file test, and which of them does each test call?", and set `module` from the answer; when it tests several, keep the module the findings are about.
+   - a test slice with no `module`: dispatch one `python-agent-tools:snake-eyes` per test file, "Which source modules does this file test, and which of them does each test call?", and set `module` from the answer; when it tests several, keep the module the findings are about.
    - anything else: fix `plan.yaml` by hand, keeping one slice per file.
 4. Rerun `check` until it prints the waves.
 

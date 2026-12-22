@@ -4,9 +4,14 @@ tools: Read, Grep, Glob, mcp__plugin_python-agent-tools_python-facts-mcp__check_
 disallowedTools: Bash, Edit, Write, NotebookEdit
 model: sonnet
 effort: medium
+maxTurns: 40
 color: purple
 description: >-
-  Reviews the maintainability of Python for one review scope, judging the facts the readers cited against the agreed contract when there is one. Use it after python-reader agents have collected cited facts for a scope, passing the scope, those facts, the agreed conventions choice and the contract file path when there is one. It is read-only: it returns findings, each with path, line, quote, severity and a fix, and edits nothing.
+  Reviews the maintainability of Python for one review scope, judging the facts the readers cited
+  against the agreed contract when there is one. Use it after snake-eyes agents have collected cited
+  facts for a scope, passing the scope, those facts, the agreed conventions choice and the contract
+  file path when there is one. It is read-only: it returns findings, each with path, line, quote,
+  severity and a fix, and edits nothing.
 ---
 
 <role>

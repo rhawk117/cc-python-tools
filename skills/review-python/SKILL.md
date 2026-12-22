@@ -1,9 +1,15 @@
 ---
 name: review-python
 description: >-
-  Reviews Python for maintainability with checked citations: asks for the scope and the conventions to follow, runs the project check and the checkers, sends python-reader agents for facts and one python-reviewer, writes one report under .python-agent-tools/reviews/, calls it finished only after check_citations passes it, then asks which findings to fix and hands the picked ones to implement as a work plan. Edits no project code.
+  Reviews Python for maintainability with checked citations: asks for the scope and the conventions
+  to follow, runs the project check and the checkers, sends snake-eyes agents for facts and one
+  python-reviewer, writes one report under .python-agent-tools/reviews/, calls it finished only
+  after check_citations passes it, then asks which findings to fix and hands the picked ones to
+  implement as a work plan. Edits no project code.
 when_to_use: >-
-  Use when asked to review Python for maintainability, design smells or convention drift, for a branch diff, a path or the whole project, or before a change is built. Also usable as the last stage of implement. Not for fixing code without picked findings and not for writing tests.
+  Use when asked to review Python for maintainability, design smells or convention drift, for a
+  branch diff, a path or the whole project, or before a change is built. Also usable as the last
+  stage of implement. Not for fixing code without picked findings and not for writing tests.
 argument-hint: "[--base REF | paths]"
 allowed-tools:
   - Bash(conventions *)
@@ -59,7 +65,7 @@ Run `conventions scan [PATHS] [--base REF] --conventions CHOICE` before the firs
 
 ## 5. Readers
 
-Dispatch `python-agent-tools:python-reader` agents in parallel, one question each, written as `${CLAUDE_PLUGIN_ROOT}/skills/implement/references/reader-questions.md` says. Each question names a few files and asks for facts with `path:line`: what a module holds, which functions and types mix concerns, what a changed behaviour touches and who calls it, and logic repeated across files. Ask for facts, not verdicts. When the scope needs more than about thirty readers, tell the user the count and offer a narrower scope first.
+Dispatch `python-agent-tools:snake-eyes` agents in parallel, one question each, written as `${CLAUDE_PLUGIN_ROOT}/skills/implement/references/reader-questions.md` says. Each question names a few files and asks for facts with `path:line`: what a module holds, which functions and types mix concerns, what a changed behaviour touches and who calls it, and logic repeated across files. Ask for facts, not verdicts. When the scope needs more than about thirty readers, tell the user the count and offer a narrower scope first.
 
 ## 6. Review
 

@@ -1,7 +1,17 @@
 ---
 name: upgrade-tests
-description: Upgrades a Python test suite from start to finish. It asks what is wrong with the suite and how deep to go, reads the repository's CLAUDE.md files and rules for its testing conventions, finds where Hypothesis properties and state machines fit (parametrize tables, example clusters, round-trip pairs, stateful classes) and which tests are dead weight, by mutation testing and by fanning parallel python-reader agents out over every test file and source module, plans the change as tiny slices, and has this plugin's worker agents carry it out one slice at a time, checking the plan, the scope and the mutation score along the way.
-when_to_use: When asked to upgrade, modernize, slim down or clean up a test suite, move tests to property-based testing or Hypothesis, find redundant, brittle or useless tests, add state-machine tests, or raise a mutation score, for a folder or a whole suite.
+description: >-
+  Upgrades a Python test suite from start to finish. It asks what is wrong with the suite and how
+  deep to go, reads the repository's CLAUDE.md files and rules for its testing conventions, finds
+  where Hypothesis properties and state machines fit (parametrize tables, example clusters,
+  round-trip pairs, stateful classes) and which tests are dead weight, by mutation testing and by
+  fanning parallel snake-eyes agents out over every test file and source module, plans the change as
+  tiny slices, and has this plugin's worker agents carry it out one slice at a time, checking the
+  plan, the scope and the mutation score along the way.
+when_to_use: >-
+  When asked to upgrade, modernize, slim down or clean up a test suite, move tests to property-based
+  testing or Hypothesis, find redundant, brittle or useless tests, add state-machine tests, or raise
+  a mutation score, for a folder or a whole suite.
 argument-hint: "[source and test paths]"
 user-invocable: true
 disable-model-invocation: false
@@ -11,7 +21,9 @@ allowed-tools:
   - Bash(worker-plan *)
   - Bash(uv run pytest *)
   - Write
-compatibility: Needs uv and git. Runs this plugin's suite-audit, test-harness and worker-plan, and dispatches its python-reader, test-rewriter, property-test-writer and python-worker agents.
+compatibility: >-
+  Needs uv and git. Runs this plugin's suite-audit, test-harness and worker-plan, and dispatches its
+  snake-eyes, test-rewriter, property-test-writer and python-worker agents.
 ---
 
 # Upgrade tests
@@ -88,7 +100,7 @@ Run `suite-audit scan PATHS` and read every instruction file its report lists, w
 
 ## 4. Measure and read
 
-Write every reader question as `${CLAUDE_PLUGIN_ROOT}/skills/implement/references/reader-questions.md` describes, and dispatch `python-agent-tools:python-reader` in parallel, one question per dispatch.
+Write every reader question as `${CLAUDE_PLUGIN_ROOT}/skills/implement/references/reader-questions.md` describes, and dispatch `python-agent-tools:snake-eyes` in parallel, one question per dispatch.
 
 **First round**, one reader per source module in scope: "Which test files exercise this module, directly or through a caller, and through which public names?" The answers are the test paths for the mutation runs.
 

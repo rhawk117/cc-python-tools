@@ -1,8 +1,16 @@
 ---
 name: automate-task
-description: Turns a task the user repeats into one Python script that is checked before anyone relies on it. Agrees a brief with the user (inputs, outputs, side effects, dry run, exit codes, packages, schedule), writes it as a contract file, then enters the implement recipe at build with the script checker among the check commands. Works in a uv project and in a folder with no project, where the script declares its own dependencies.
+description: >-
+  Turns a task the user repeats into one Python script that is checked before anyone relies on it.
+  Agrees a brief with the user (inputs, outputs, side effects, dry run, exit codes, packages,
+  schedule), writes it as a contract file, then enters the implement recipe at build with the script
+  checker among the check commands. Works in a uv project and in a folder with no project, where the
+  script declares its own dependencies.
 when_to_use: >-
-  Use when the user wants a script for a task they do by hand or repeat: a data clean-up, file moves, a system check, an API pull, a CI or release step, a cloud inventory, or anything to run on a schedule. Not for changing an existing project's code (use implement) and not for a one-off command.
+  Use when the user wants a script for a task they do by hand or repeat: a data clean-up, file
+  moves, a system check, an API pull, a CI or release step, a cloud inventory, or anything to run on
+  a schedule. Not for changing an existing project's code (use implement) and not for a one-off
+  command.
 argument-hint: "[task description]"
 allowed-tools:
   - Bash(worker-plan *)

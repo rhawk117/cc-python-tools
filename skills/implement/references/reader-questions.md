@@ -1,6 +1,6 @@
 # Fanning out readers
 
-`python-agent-tools:python-reader` answers one question about the code and returns facts with `path:line`. It runs on Haiku, never edits, and starts with nothing but the question. Readers are cheap and run side by side, so they do the reading and you keep your context for judging.
+`python-agent-tools:snake-eyes` answers one question about the code and returns facts with `path:line`. It runs on Haiku, never edits, and starts with nothing but the question. Readers are cheap and run side by side, so they do the reading and you keep your context for judging.
 
 ## When to send one
 
@@ -38,4 +38,5 @@ Ask for facts, not decisions. "Is this a good candidate for a property?" is your
 - `<inferred>` is a lead. Confirm it, or ask a reader the question that would.
 - "None found" counts only for the files under `<covered>`. Send the missing files to another reader.
 - When two readers disagree, open both lines. Do not send a third to break the tie.
+- A report marked partial hit the reader's turn limit. Split the question and send the rest to new readers.
 - A vague report means a vague question. Rewrite the question before sending it again.

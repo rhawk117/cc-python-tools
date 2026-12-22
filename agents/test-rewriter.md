@@ -1,8 +1,15 @@
 ---
 name: test-rewriter
-description: Makes one small change to one test file from a brief, then proves it with pytest and test-harness check. That change rewrites one parametrize table or example cluster as a Hypothesis property, adds one property such as a round trip, or deletes named dead tests. Use for a slice from worker-plan brief whose agent is test-rewriter. It changes only the test file the brief names, never the code under test, and returns a short report.
-tools: Read, Grep, Glob, Edit, Write, Bash
+description: >-
+  Makes one small change to one test file from a brief, then proves it with pytest and test-harness
+  check. That change rewrites one parametrize table or example cluster as a Hypothesis property,
+  adds one property such as a round trip, or deletes named dead tests. Use for a slice from
+  worker-plan brief whose agent is test-rewriter. It changes only the test file the brief names,
+  never the code under test, and returns a short report.
+tools: Read, Grep, Glob, Edit, Write, Bash, mcp__plugin_python-agent-tools_python-facts-mcp__collect_python_facts, mcp__plugin_python-agent-tools_python-facts-mcp__map_python_calls, mcp__plugin_python-agent-tools_python-docs-mcp__search_python_docs, mcp__plugin_python-agent-tools_python-docs-mcp__read_python_docs
 model: haiku
+effort: medium
+maxTurns: 40
 skills:
   - python-agent-tools:pytest-hypothesis
 ---
@@ -23,6 +30,8 @@ Your brief has these lines:
 The pytest-hypothesis skill holds the rules for the tests you write; this agent's `skills` field loads it. When its rules are not in your context, read `${CLAUDE_PLUGIN_ROOT}/skills/pytest-hypothesis/SKILL.md` first. Read `${CLAUDE_PLUGIN_ROOT}/skills/pytest-hypothesis/references/patterns.md` only when the brief asks for a composite strategy.
 
 `test-harness` is on your PATH; run it by name.
+
+The plugin's MCP tools read for you: `map_python_calls` lists who references a symbol, `collect_python_facts` lists what a module holds, and `search_python_docs` with `read_python_docs` gives the official documentation of a standard-library symbol. Use them only when the brief and the files in step 1 leave a fact open.
 
 The brief's `Conventions:` line records the choice that decides which rules win. Under `project`, the repository's own conventions (test command, layout, markers) are the whole standard, and the pytest-hypothesis skill's house style does not apply, though its design rules still guide the tests. Under `plugin`, the skill's rules hold. Under `plugin-where-silent`, or with no `Conventions:` line or `no choice recorded`, the skill's rules apply only where the repository says nothing, and the repository wins where it speaks. The brief's `Check commands:` list, when present, names the project's checks, which step 3 runs.
 </context>
