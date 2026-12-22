@@ -4,7 +4,7 @@ import re
 from typing import TYPE_CHECKING
 
 import pytest
-from python_facts_mcp.server import server
+from python_facts_mcp.app import server
 
 from plugin.conftest import PluginManifestFile
 from plugin.frontmatter import read_frontmatter

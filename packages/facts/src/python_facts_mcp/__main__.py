@@ -1,6 +1,6 @@
 """Run the package: serve the Python facts tools over stdio."""
 
-from python_facts_mcp.server import server
+from python_facts_mcp.app import server
 
 
 def main() -> int:

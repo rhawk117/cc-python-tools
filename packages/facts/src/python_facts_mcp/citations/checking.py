@@ -11,6 +11,7 @@ from python_facts_mcp.citations.domain import (
     CitationReport,
 )
 from python_facts_mcp.citations.markdown import find_uncited_rows, parse_citations
+from python_facts_mcp.core.exception import DocumentChoiceError
 from python_facts_mcp.parsing.sources import SourceFile, display_path, read_source
 from python_facts_mcp.project_root import PathOutsideProjectError
 
@@ -20,6 +21,8 @@ if TYPE_CHECKING:
 
     from python_facts_mcp.citations.domain import Citation, CitationProblem
     from python_facts_mcp.project_root import ProjectRoot
+
+INLINE_DOCUMENT_NAME = '<text>'
 
 
 def collapse_whitespace(text: str) -> str:
@@ -132,3 +135,14 @@ class CitationChecker:
             raise CitationDocumentUnreadableError(document=document, reason=str(error)) from error
 
         return self.check_text(text, document)
+
+
+def check_document_or_text(root: ProjectRoot, path: str, text: str) -> CitationReport:
+    if bool(path) == bool(text):
+        raise DocumentChoiceError
+
+    checker = CitationChecker(root=root)
+    if path:
+        return checker.check_document(path)
+
+    return checker.check_text(text, INLINE_DOCUMENT_NAME)

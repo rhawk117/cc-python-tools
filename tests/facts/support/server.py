@@ -12,7 +12,7 @@ from mcp import Client
 from mcp.client.stdio import StdioServerParameters
 from mcp.types import TextContent
 from python_agent_tools_core.project import PROJECT_ROOT_VARIABLE
-from python_facts_mcp.server import server
+from python_facts_mcp.app import server
 
 from tests.facts.support.projects import ProjectBuilder
 
