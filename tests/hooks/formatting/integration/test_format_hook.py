@@ -7,12 +7,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
-from python_agent_hooks.payload import AskAnswer, parse_hook_input
+from python_agent_hooks.formatting import FormatHandler
+from python_agent_hooks.payload import AskAnswer, ContextAnswer, HookInput, parse_hook_input
 
 if TYPE_CHECKING:
-    import pytest
+    from python_agent_hooks.payload import HookAnswer
 
 LAUNCHER = Path(__file__).parents[4].joinpath('scripts', 'run-hook.sh')
 UNFORMATTED = 'value = {"a":1}\n'
@@ -67,6 +69,55 @@ def create_project(factory: pytest.TempPathFactory, pyproject: str) -> HookProje
     root = factory.mktemp('project')
     root.joinpath('pyproject.toml').write_text(pyproject, encoding='utf-8')
     return HookProject(root=root)
+
+
+@dataclass(slots=True, kw_only=True, frozen=True)
+class FailedRun:
+    script: str
+    exit_code: int
+
+
+def create_signal_run(signal: tuple[str, int]) -> FailedRun:
+    name, number = signal
+    return FailedRun(script=f'kill -{name} $$', exit_code=-number)
+
+
+def create_status_run(status: int) -> FailedRun:
+    return FailedRun(script=f'exit {status}', exit_code=status)
+
+
+def create_uv_stand_in(factory: pytest.TempPathFactory, script: str) -> Path:
+    directory = factory.mktemp('bin')
+    stand_in = directory.joinpath('uv')
+    stand_in.write_text(f'#!/bin/sh\n{script}\n', encoding='utf-8')
+    stand_in.chmod(0o755)
+    return directory
+
+
+class TestFailedRun:
+    failed_runs = st.one_of(
+        st.sampled_from((('HUP', 1), ('KILL', 9), ('TERM', 15))).map(create_signal_run),
+        st.integers(min_value=1, max_value=255).map(create_status_run),
+    )
+
+    def format_with_stand_in(
+        self, factory: pytest.TempPathFactory, project: HookProject, script: str
+    ) -> HookAnswer | None:
+        source = project.write_source('module.py')
+        handler = FormatHandler(project_dir=project.root)
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setenv('PATH', str(create_uv_stand_in(factory, script)))
+            return asyncio.run(handler.handle(HookInput(file_path=str(source))))
+
+    @settings(deadline=None)
+    @given(run=failed_runs)
+    def test_unchanged_file_reports_the_failure(
+        self, tmp_path_factory: pytest.TempPathFactory, *, run: FailedRun
+    ) -> None:
+        project = create_project(tmp_path_factory, UV_RUFF_PROJECT)
+        answer = self.format_with_stand_in(tmp_path_factory, project, run.script)
+        failure = f'ruff format exited {run.exit_code}: no error output'
+        assert answer == ContextAnswer(additional_context=failure)
 
 
 class TestFormatHook:

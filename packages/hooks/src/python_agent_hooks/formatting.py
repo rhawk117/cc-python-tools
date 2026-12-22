@@ -43,6 +43,10 @@ def create_plain_environment(environ: Mapping[str, str]) -> dict[str, str]:
     return plain
 
 
+def read_content(path: Path) -> bytes:
+    return path.read_bytes() if path.is_file() else b''
+
+
 async def run_ruff_format(project_dir: Path, path: Path) -> CompletedFormat:
     process = await asyncio.create_subprocess_exec(
         'uv',
@@ -80,11 +84,14 @@ class FormatHandler:
         if path.suffix not in self.options.python_suffixes or not self.uses_ruff:
             return None
 
+        target = self.project_dir.joinpath(path)
+        content = read_content(target)
         formatting = await run_ruff_format(self.project_dir, path)
-        if formatting.exit_code >= self.options.failure_exit_code:
-            return ContextAnswer(additional_context=formatting.failure)
+        if not formatting.exit_code:
+            return None
 
-        if formatting.exit_code:
+        changed = read_content(target) != content
+        if changed and formatting.exit_code < self.options.failure_exit_code:
             return ContextAnswer(additional_context=self.options.formatted_notice)
 
-        return None
+        return ContextAnswer(additional_context=formatting.failure)
