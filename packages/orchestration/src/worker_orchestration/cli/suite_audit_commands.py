@@ -5,12 +5,11 @@ returns an exit code; none of them parses arguments or touches the real streams.
 """
 
 from dataclasses import dataclass
-from enum import IntEnum
-from typing import TYPE_CHECKING, Literal, Protocol, runtime_checkable
+from typing import TYPE_CHECKING
 
-import msgspec
 from test_harness.value.report import CampaignSummary
 
+from worker_orchestration.cli.command_line import ExitCode, emit_report, refuse
 from worker_orchestration.errors import OrchestrationError
 from worker_orchestration.findings.domain import FindingDraft
 from worker_orchestration.findings.planning import ModuleLocator
@@ -19,79 +18,60 @@ from worker_orchestration.findings.selection import FindingSelection
 from worker_orchestration.suites.audit import SuiteAuditor
 from worker_orchestration.suites.planning import PropertyPlacement, UpgradePlanner
 from worker_orchestration.suites.rules import CandidatePolicy
-from worker_orchestration.workspace.scope import PythonScope
 from worker_orchestration.workspace.state import decode_document
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
     from pathlib import Path
 
-    from test_harness.config import ProjectConfig
-    from test_harness.console import StandardIO
+    from python_idioms.console import StandardIO
 
+    from worker_orchestration.cli.command_line import OutputFormat, ProjectCheckout
     from worker_orchestration.findings.domain import Finding, FindingsRecord
     from worker_orchestration.findings.store import FindingsStore
     from worker_orchestration.suites.rules import CandidateProblem
-    from worker_orchestration.workspace.repository import GitWorkspace
-    from worker_orchestration.workspace.state import StateFolder
 
-type OutputFormat = Literal['markdown', 'json']
+TOOL_NAME = 'suite-audit'
 REPORT_TITLE = 'Test suite candidates'
 WORTH_PRODUCER = 'test-harness mutants --format json > FILE'
 
 
-class ExitCode(IntEnum):
-    CLEAN = 0
-    CANDIDATES = 1
-    CANNOT_RUN = 2
-
-
 @dataclass(slots=True, kw_only=True, frozen=True)
 class CommandContext:
-    workspace: GitWorkspace
-    state_folder: StateFolder
+    checkout: ProjectCheckout
     findings_store: FindingsStore
-    project: ProjectConfig
     output_format: OutputFormat
     std: StandardIO
 
     @property
-    def python_scope(self) -> PythonScope:
-        return PythonScope(workspace=self.workspace, project=self.project)
-
-    @property
     def auditor(self) -> SuiteAuditor:
-        return SuiteAuditor(workspace=self.workspace, python_scope=self.python_scope)
+        return SuiteAuditor(
+            workspace=self.checkout.workspace, python_scope=self.checkout.python_scope
+        )
 
     def refuse(self, problem: Exception) -> ExitCode:
-        self.std.write_error(f'suite-audit: {problem}')
-        return ExitCode.CANNOT_RUN
+        return refuse(TOOL_NAME, self.std, problem)
 
     def emit_record(self, record: FindingsRecord) -> ExitCode:
-        if self.output_format == 'json':
-            self.std.write_line(msgspec.json.encode(record).decode())
-            return ExitCode.CLEAN
-
         report = FindingsReport(record=record, title=REPORT_TITLE)
-        self.std.write_line(report.render_markdown())
-        return ExitCode.CLEAN
+        return emit_report(self.std, self.output_format, report)
 
     def save_and_emit(self, record: FindingsRecord) -> ExitCode:
         self.findings_store.save_record(record)
         self.emit_record(record)
         has_open = any(finding.is_open for finding in record.findings)
         if has_open:
-            return ExitCode.CANDIDATES
+            return ExitCode.PROBLEMS
 
         return ExitCode.CLEAN
 
     def create_placement(self, record: FindingsRecord) -> PropertyPlacement:
         test_paths = sorted(record.test_paths)
-        test_files = map(self.workspace.root.joinpath, test_paths)
+        test_files = map(self.checkout.workspace.root.joinpath, test_paths)
         return PropertyPlacement(
             test_paths=record.test_paths,
             module_locator=ModuleLocator(
-                tracked_paths=self.workspace.list_tracked_paths(),
+                tracked_paths=self.checkout.list_tracked_paths(),
                 test_paths=record.test_paths,
             ),
             test_sources={
@@ -109,18 +89,13 @@ def find_candidate_problems(
     return list(filter(None, (policy.get_candidate_problem() for policy in policies)))
 
 
-@runtime_checkable
-class Command(Protocol):
-    def run(self, context: CommandContext) -> ExitCode: ...
-
-
 @dataclass(slots=True, kw_only=True, frozen=True)
 class ScanCommand:
     targets: Sequence[Path]
     base: str | None
 
     def run(self, context: CommandContext) -> ExitCode:
-        python_files = context.python_scope.resolve_scope(self.targets, self.base)
+        python_files = context.checkout.python_scope.resolve_scope(self.targets, self.base)
         if isinstance(python_files, OrchestrationError):
             return context.refuse(python_files)
 
@@ -228,7 +203,7 @@ class PlanCommand:
         planner = UpgradePlanner(test_placement=context.create_placement(record))
         plan = planner.create_upgrade_plan(picked)
         context.findings_store.save_record(record.mark_picked(picked))
-        plan_path = context.state_folder.write_document(plan, 'plan.yaml')
+        plan_path = context.checkout.state_folder.write_document(plan, 'plan.yaml')
         slice_count = len(plan.slices)
         context.std.write_line(f'{len(picked)} candidate(s) in {slice_count} slice(s)')
         context.std.write_line(f'plan: {plan_path}')

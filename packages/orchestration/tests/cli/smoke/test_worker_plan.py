@@ -3,9 +3,10 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import pytest
-from test_harness.console import StandardIO
+from python_idioms.console import StandardIO
 from test_harness.testing.repositories import SampleRepository
-from worker_orchestration.cli.worker_plan import ExitCode, main
+from worker_orchestration.cli.command_line import ExitCode
+from worker_orchestration.cli.worker_plan import main
 
 if TYPE_CHECKING:
     from pathlib import Path

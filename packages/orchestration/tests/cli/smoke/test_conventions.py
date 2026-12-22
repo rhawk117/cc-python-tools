@@ -4,9 +4,10 @@ from typing import TYPE_CHECKING
 
 import msgspec
 import pytest
-from test_harness.console import StandardIO
+from python_idioms.console import StandardIO
 from test_harness.testing.repositories import SampleRepository
-from worker_orchestration.cli.conventions import ExitCode, main
+from worker_orchestration.cli.command_line import ExitCode
+from worker_orchestration.cli.conventions import main
 from worker_orchestration.findings.domain import FindingsRecord
 from worker_orchestration.plans.domain import WorkPlan
 
@@ -76,7 +77,7 @@ class TestScanAndPlan:
 
     def test_a_scan_with_open_findings_exits_one(self, conventions: ConventionsRun) -> None:
         exit_code, _ = conventions.run_command('scan')
-        assert exit_code == ExitCode.FINDINGS
+        assert exit_code == ExitCode.PROBLEMS
 
     def test_a_scan_numbers_findings_from_both_checkers(self, conventions: ConventionsRun) -> None:
         conventions.run_command('scan')
@@ -123,7 +124,7 @@ class TestVerify:
 
     def test_an_untouched_finding_is_still_reported(self, planned: ConventionsRun) -> None:
         exit_code, _ = planned.run_command('verify')
-        assert exit_code == ExitCode.FINDINGS
+        assert exit_code == ExitCode.PROBLEMS
 
 
 class TestAdd:
@@ -199,7 +200,7 @@ class TestScanConventionChoice:
     def test_the_plugin_choice_reports_both_checkers(self, conventions: ConventionsRun) -> None:
         exit_code, _ = conventions.run_command('scan', '--conventions', 'plugin')
         sources = {finding.source for finding in conventions.read_record().findings}
-        assert exit_code == ExitCode.FINDINGS
+        assert exit_code == ExitCode.PROBLEMS
         assert sources == {'python-idioms', 'test-idioms'}
 
     def test_the_plugin_where_silent_choice_reports_both_checkers(
@@ -207,5 +208,5 @@ class TestScanConventionChoice:
     ) -> None:
         exit_code, _ = conventions.run_command('scan', '--conventions', 'plugin-where-silent')
         sources = {finding.source for finding in conventions.read_record().findings}
-        assert exit_code == ExitCode.FINDINGS
+        assert exit_code == ExitCode.PROBLEMS
         assert sources == {'python-idioms', 'test-idioms'}

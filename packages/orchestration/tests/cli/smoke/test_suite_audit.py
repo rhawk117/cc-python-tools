@@ -4,9 +4,10 @@ from typing import TYPE_CHECKING
 
 import msgspec
 import pytest
-from test_harness.console import StandardIO
+from python_idioms.console import StandardIO
 from test_harness.testing.repositories import SampleRepository
-from worker_orchestration.cli.suite_audit import ExitCode, main
+from worker_orchestration.cli.command_line import ExitCode
+from worker_orchestration.cli.suite_audit import main
 from worker_orchestration.findings.domain import FindingsRecord
 from worker_orchestration.plans.domain import WorkPlan
 
@@ -86,7 +87,7 @@ def scanned(audit: AuditRun) -> AuditRun:
 class TestScan:
     def test_a_scan_with_candidates_exits_one(self, audit: AuditRun) -> None:
         exit_code, _ = audit.run_command('scan')
-        assert exit_code == ExitCode.CANDIDATES
+        assert exit_code == ExitCode.PROBLEMS
 
     def test_a_scan_finds_the_table_and_the_round_trip(self, scanned: AuditRun) -> None:
         rules = {finding.rule for finding in scanned.read_record().findings}

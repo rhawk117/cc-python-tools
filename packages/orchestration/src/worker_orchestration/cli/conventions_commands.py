@@ -5,12 +5,12 @@ returns an exit code; none of them parses arguments or touches the real streams.
 """
 
 from dataclasses import dataclass
-from enum import IntEnum
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Literal
 
 import msgspec
 
+from worker_orchestration.cli.command_line import ExitCode, emit_report, refuse
 from worker_orchestration.errors import MissingDocumentError, OrchestrationError
 from worker_orchestration.findings.domain import FindingDraft, FindingsRecord
 from worker_orchestration.findings.planning import FixPlanner, ModuleLocator
@@ -18,28 +18,19 @@ from worker_orchestration.findings.report import FindingsReport, describe_verifi
 from worker_orchestration.findings.scan import ConventionScanner
 from worker_orchestration.findings.selection import FindingSelection
 from worker_orchestration.findings.verification import FixVerification
-from worker_orchestration.workspace.scope import PythonScope
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from test_harness.config import ProjectConfig
-    from test_harness.console import StandardIO
+    from python_idioms.console import StandardIO
 
+    from worker_orchestration.cli.command_line import OutputFormat, ProjectCheckout
     from worker_orchestration.findings.domain import Severity
     from worker_orchestration.findings.store import FindingsStore
     from worker_orchestration.plans.domain import ConventionChoice
-    from worker_orchestration.workspace.repository import GitWorkspace
-    from worker_orchestration.workspace.state import StateFolder
 
-type OutputFormat = Literal['markdown', 'json']
 type AddedSource = Literal['instructions', 'review']
-
-
-class ExitCode(IntEnum):
-    CLEAN = 0
-    FINDINGS = 1
-    CANNOT_RUN = 2
+TOOL_NAME = 'conventions'
 
 
 class MissingInstructionFileError(OrchestrationError):
@@ -49,25 +40,20 @@ class MissingInstructionFileError(OrchestrationError):
 
 @dataclass(slots=True, kw_only=True, frozen=True)
 class CommandContext:
-    workspace: GitWorkspace
-    state_folder: StateFolder
+    checkout: ProjectCheckout
     findings_store: FindingsStore
-    project: ProjectConfig
     output_format: OutputFormat
     std: StandardIO
 
     def scanner_for(self, conventions: ConventionChoice | None) -> ConventionScanner:
         return ConventionScanner(
-            workspace=self.workspace, project=self.project, conventions=conventions
+            workspace=self.checkout.workspace,
+            project=self.checkout.project,
+            conventions=conventions,
         )
 
-    @property
-    def python_scope(self) -> PythonScope:
-        return PythonScope(workspace=self.workspace, project=self.project)
-
     def refuse(self, problem: Exception) -> ExitCode:
-        self.std.write_error(f'conventions: {problem}')
-        return ExitCode.CANNOT_RUN
+        return refuse(TOOL_NAME, self.std, problem)
 
     def load_record(self) -> FindingsRecord | OrchestrationError:
         return self.findings_store.load_record()
@@ -76,25 +62,15 @@ class CommandContext:
         self.findings_store.save_record(record)
 
     def emit_record(self, record: FindingsRecord) -> ExitCode:
-        if self.output_format == 'json':
-            self.std.write_line(msgspec.json.encode(record).decode())
-            return ExitCode.CLEAN
-
-        self.std.write_line(FindingsReport(record=record).render_markdown())
-        return ExitCode.CLEAN
+        return emit_report(self.std, self.output_format, FindingsReport(record=record))
 
     def read_test_sources(self, paths: Sequence[str]) -> dict[str, str]:
-        source_paths = map(self.workspace.root.joinpath, paths)
+        source_paths = map(self.checkout.workspace.root.joinpath, paths)
         return {
             relative: source_path.read_text('utf-8')
             for relative, source_path in zip(paths, source_paths, strict=True)
             if source_path.is_file()
         }
-
-
-@runtime_checkable
-class Command(Protocol):
-    def run(self, context: CommandContext) -> ExitCode: ...
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -104,7 +80,7 @@ class ScanCommand:
     conventions: ConventionChoice | None
 
     def run(self, context: CommandContext) -> ExitCode:
-        python_files = context.python_scope.resolve_scope(self.targets, self.base)
+        python_files = context.checkout.python_scope.resolve_scope(self.targets, self.base)
         if isinstance(python_files, OrchestrationError):
             return context.refuse(python_files)
 
@@ -114,7 +90,7 @@ class ScanCommand:
         context.emit_record(record)
         has_open = any(finding.is_open for finding in record.findings)
         if has_open:
-            return ExitCode.FINDINGS
+            return ExitCode.PROBLEMS
 
         return ExitCode.CLEAN
 
@@ -208,14 +184,14 @@ class PlanCommand:
         planner = FixPlanner(
             record=record,
             module_locator=ModuleLocator(
-                tracked_paths=context.workspace.list_tracked_paths(),
+                tracked_paths=context.checkout.list_tracked_paths(),
                 test_paths=record.test_paths,
             ),
             test_sources=context.read_test_sources(sorted(record.test_paths)),
         )
         plan = planner.create_fix_plan(picked)
         context.save_record(record.mark_picked(picked))
-        plan_path = context.state_folder.write_document(plan, 'plan.yaml')
+        plan_path = context.checkout.state_folder.write_document(plan, 'plan.yaml')
         slice_count = len(plan.slices)
         context.std.write_line(f'{len(picked)} finding(s) in {slice_count} slice(s)')
         context.std.write_line(f'plan: {plan_path}')
@@ -230,7 +206,7 @@ class VerifyCommand:
             return context.refuse(record)
 
         picked_paths = sorted({finding.path for finding in record.picked_findings})
-        picked_files = map(context.workspace.root.joinpath, picked_paths)
+        picked_files = map(context.checkout.workspace.root.joinpath, picked_paths)
         rescanned = context.scanner_for(record.conventions).scan_files(
             list(filter(Path.is_file, picked_files))
         )
@@ -240,4 +216,4 @@ class VerifyCommand:
         if verification_report.is_clean:
             return ExitCode.CLEAN
 
-        return ExitCode.FINDINGS
+        return ExitCode.PROBLEMS

@@ -3,7 +3,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
-from python_idioms.cli import StandardStreams, main
+from python_idioms.cli import main
+from python_idioms.console import StandardIO
 
 PLUGIN_ROOT = Path(__file__).resolve().parents[5]
 
@@ -14,8 +15,8 @@ class CapturedStreams:
     stderr: io.StringIO
 
     @property
-    def streams(self) -> StandardStreams:
-        return StandardStreams(stdout=self.stdout, stderr=self.stderr)
+    def streams(self) -> StandardIO:
+        return StandardIO(stdout=self.stdout, stderr=self.stderr)
 
 
 @pytest.fixture

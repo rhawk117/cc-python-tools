@@ -14,11 +14,10 @@ run.
 """
 
 import argparse
-from dataclasses import dataclass, fields
-from enum import IntEnum
+from dataclasses import dataclass
 from itertools import chain
 from pathlib import Path
-from typing import TYPE_CHECKING, Protocol, cast, runtime_checkable
+from typing import TYPE_CHECKING
 
 from python_agent_tools_core.toolchain import (
     UV_LOCK_NAME,
@@ -26,8 +25,15 @@ from python_agent_tools_core.toolchain import (
     UV_TABLE,
     read_toolchain,
 )
-from test_harness.console import StandardIO
+from python_idioms.console import StandardIO
 
+from worker_orchestration.cli.command_line import (
+    ExitCode,
+    build_command,
+    build_root_option,
+    create_tool_parser,
+    refuse,
+)
 from worker_orchestration.errors import OrchestrationError
 from worker_orchestration.plans.briefs import BriefWriter
 from worker_orchestration.plans.check_commands import ProjectChecks, describe_project
@@ -49,14 +55,12 @@ if TYPE_CHECKING:
 
     from python_agent_tools_core.toolchain import Toolchain
 
+    from worker_orchestration.cli.command_line import Command
     from worker_orchestration.plans.graph import Waves
     from worker_orchestration.workspace.state import StateFolder
 
 
-class ExitCode(IntEnum):
-    CLEAN = 0
-    PROBLEMS = 1
-    CANNOT_RUN = 2
+TOOL_NAME = 'worker-plan'
 
 
 class UnknownSliceError(OrchestrationError):
@@ -88,8 +92,7 @@ class CommandContext:
         return self.plugin_root.joinpath('bin')
 
     def refuse(self, problem: Exception) -> ExitCode:
-        self.std.write_error(f'worker-plan: {problem}')
-        return ExitCode.CANNOT_RUN
+        return refuse(TOOL_NAME, self.std, problem)
 
     def load_plan(self) -> WorkPlan | OrchestrationError:
         return decode_document(self.plan_path, WorkPlan, 'write the plan')
@@ -110,11 +113,6 @@ class CommandContext:
             return None
 
         return waves
-
-
-@runtime_checkable
-class Command(Protocol):
-    def run(self, context: CommandContext) -> ExitCode: ...
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -219,7 +217,7 @@ class ProjectCommand:
         found = find_uv_project(self.root, repository_root)
         if found is None:
             std.write_error(
-                f'worker-plan: only uv projects are supported: {self.root} has no '
+                f'{TOOL_NAME}: only uv projects are supported: {self.root} has no '
                 f'{UV_LOCK_NAME}, {UV_SETTINGS_NAME} or [tool.{UV_TABLE}] table; '
                 'run `uv lock` there to create uv.lock'
             )
@@ -242,19 +240,10 @@ def configure_scope(scope: argparse.ArgumentParser) -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    root_option = argparse.ArgumentParser(add_help=False)
-    root_option.add_argument(
-        '--root', type=Path, default=Path.cwd(), help='any folder in the repository'
-    )
+    root_option = build_root_option()
     shared = argparse.ArgumentParser(add_help=False, parents=[root_option])
     shared.add_argument('--plan', type=Path, help='default: .python-agent-tools/plan.yaml')
-    parser = argparse.ArgumentParser(
-        prog='worker-plan',
-        description=__doc__,
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        allow_abbrev=False,
-        suggest_on_error=True,
-    )
+    parser = create_tool_parser(TOOL_NAME, __doc__)
     parser.add_argument('--plugin-root', type=Path, help='named in every brief')
     commands = parser.add_subparsers(title='commands', required=True, metavar='COMMAND')
     check = commands.add_parser('check', parents=[shared], help='validate the plan')
@@ -270,12 +259,6 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def build_command(namespace: argparse.Namespace) -> Command:
-    command_type = namespace.command
-    arguments = {field.name: getattr(namespace, field.name) for field in fields(command_type)}
-    return cast('Command', command_type(**arguments))
-
-
 def main(argv: Sequence[str] | None = None, *, std: StandardIO | None = None) -> int:
     std = std or StandardIO.auto()
     namespace = build_parser().parse_args(argv)
@@ -284,8 +267,7 @@ def main(argv: Sequence[str] | None = None, *, std: StandardIO | None = None) ->
 
     workspace = GitWorkspace.discover(namespace.root.resolve())
     if isinstance(workspace, OrchestrationError):
-        std.write_error(f'worker-plan: {workspace}')
-        return ExitCode.CANNOT_RUN
+        return refuse(TOOL_NAME, std, workspace)
 
     state_folder = workspace.state_folder
     context = CommandContext(
@@ -295,4 +277,5 @@ def main(argv: Sequence[str] | None = None, *, std: StandardIO | None = None) ->
         std=std,
         plugin_root=namespace.plugin_root,
     )
-    return build_command(namespace).run(context)
+    command: Command[CommandContext] = build_command(namespace)
+    return command.run(context)

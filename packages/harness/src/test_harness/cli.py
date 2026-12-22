@@ -12,8 +12,9 @@ from itertools import chain, islice
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal, Protocol, runtime_checkable
 
+from python_idioms.console import StandardIO
+
 from test_harness.config import load_project_config
-from test_harness.console import StandardIO
 from test_harness.discovery import SuiteFiles, resolve_inside
 from test_harness.exception import CarryChangesError, InvalidConfigError, NotARepositoryError
 from test_harness.idioms.catalog import RuleCatalog

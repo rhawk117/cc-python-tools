@@ -16,12 +16,12 @@ Every command exits 2 when the rules file or one of its patterns is invalid.
 """
 
 import argparse
-import sys
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Self, TextIO, get_args
+from typing import TYPE_CHECKING, get_args
 
 from python_idioms.checker import CatalogVerification, IdiomChecker
+from python_idioms.console import StandardIO
 from python_idioms.errors import IdiomCheckError
 from python_idioms.reference import render_reference_table
 from python_idioms.reports import ReportFormat, create_report_writers
@@ -30,22 +30,6 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from python_idioms.reports import ReportWriter
-
-
-@dataclass(slots=True, kw_only=True, frozen=True)
-class StandardStreams:
-    stdout: TextIO
-    stderr: TextIO
-
-    @classmethod
-    def auto(cls) -> Self:
-        return cls(stdout=sys.stdout, stderr=sys.stderr)
-
-    def write_output(self, text: str) -> None:
-        self.stdout.write(text)
-
-    def write_error(self, text: str) -> None:
-        self.stderr.write(text)
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -70,7 +54,7 @@ class PluginLayout:
 class IdiomCommands:
     idiom_checker: IdiomChecker
     plugin_layout: PluginLayout
-    streams: StandardStreams
+    streams: StandardIO
     report_writers: dict[ReportFormat, ReportWriter] = field(default_factory=create_report_writers)
 
     def run_check(self, paths: Sequence[Path], report_format: ReportFormat) -> int:
@@ -89,7 +73,9 @@ class IdiomCommands:
             self_check_paths=self.plugin_layout.self_check_paths,
         )
         issues = verification.get_catalog_issues()
-        self.streams.write_error(''.join(f'{issue}\n' for issue in issues))
+        for issue in issues:
+            self.streams.write_error(str(issue))
+
         rule_count = len(self.idiom_checker.catalog.rules)
         self.streams.write_output(f'rules: {rule_count}\tissues: {len(issues)}\n')
         if issues:
@@ -124,7 +110,7 @@ def create_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def run_command(arguments: argparse.Namespace, streams: StandardStreams) -> int:
+def run_command(arguments: argparse.Namespace, streams: StandardIO) -> int:
     plugin_layout = PluginLayout(plugin_root=arguments.plugin_root)
     idiom_commands = IdiomCommands(
         idiom_checker=IdiomChecker.from_rules(arguments.rules),
@@ -141,13 +127,13 @@ def run_command(arguments: argparse.Namespace, streams: StandardStreams) -> int:
     return idiom_commands.run_check(arguments.paths, arguments.format)
 
 
-def main(argv: Sequence[str] | None = None, *, streams: StandardStreams | None = None) -> int:
-    streams = streams or StandardStreams.auto()
+def main(argv: Sequence[str] | None = None, *, streams: StandardIO | None = None) -> int:
+    streams = streams or StandardIO.auto()
     arguments = create_parser().parse_args(argv)
     try:
         exit_code = run_command(arguments, streams)
     except IdiomCheckError as error:
-        streams.write_error(f'{error}\n')
+        streams.write_error(str(error))
         return 2
 
     return exit_code

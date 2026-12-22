@@ -14,34 +14,35 @@ State lives in .python-agent-tools/ at the repository root. Exit codes: 0 done, 
 findings remain open (scan, verify), 2 the command could not run.
 """
 
-import argparse
-from dataclasses import fields
 from pathlib import Path
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
 
-from test_harness.config import load_project_config
-from test_harness.console import StandardIO
+from python_idioms.console import StandardIO
 
+from worker_orchestration.cli.command_line import (
+    ExitCode,
+    build_command,
+    build_report_options,
+    create_tool_parser,
+    open_checkout,
+)
 from worker_orchestration.cli.conventions_commands import (
+    TOOL_NAME,
     AddCommand,
     CommandContext,
-    ExitCode,
     LeaveCommand,
     PlanCommand,
     ReportCommand,
     ScanCommand,
     VerifyCommand,
 )
-from worker_orchestration.errors import OrchestrationError
 from worker_orchestration.findings.store import FindingsStore
-from worker_orchestration.workspace.repository import GitWorkspace
 
 if TYPE_CHECKING:
+    import argparse
     from collections.abc import Sequence
 
-    from worker_orchestration.cli.conventions_commands import (
-        Command,
-    )
+    from worker_orchestration.cli.command_line import Command
 
 
 def configure_scan(scan: argparse.ArgumentParser) -> None:
@@ -80,29 +81,9 @@ def configure_plan(plan: argparse.ArgumentParser) -> None:
     plan.set_defaults(command=PlanCommand)
 
 
-def build_shared_options() -> argparse.ArgumentParser:
-    shared = argparse.ArgumentParser(add_help=False)
-    shared.add_argument(
-        '--root', type=Path, default=Path.cwd(), help='any folder in the repository'
-    )
-    shared.add_argument(
-        '--format',
-        dest='output_format',
-        choices=('markdown', 'json'),
-        default='markdown',
-    )
-    return shared
-
-
 def build_parser() -> argparse.ArgumentParser:
-    shared = build_shared_options()
-    parser = argparse.ArgumentParser(
-        prog='conventions',
-        description=__doc__,
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        allow_abbrev=False,
-        suggest_on_error=True,
-    )
+    shared = build_report_options()
+    parser = create_tool_parser(TOOL_NAME, __doc__)
     commands = parser.add_subparsers(title='commands', required=True, metavar='COMMAND')
     configure_scan(commands.add_parser('scan', parents=[shared], help='find violations'))
     configure_add(commands.add_parser('add', parents=[shared], help='record a finding'))
@@ -115,31 +96,18 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def build_command(namespace: argparse.Namespace) -> Command:
-    command_type = namespace.command
-    arguments = {field.name: getattr(namespace, field.name) for field in fields(command_type)}
-    return cast('Command', command_type(**arguments))
-
-
 def main(argv: Sequence[str] | None = None, *, std: StandardIO | None = None) -> int:
     std = std or StandardIO.auto()
     namespace = build_parser().parse_args(argv)
-    workspace = GitWorkspace.discover(namespace.root.resolve())
-    if isinstance(workspace, OrchestrationError):
-        std.write_error(f'conventions: {workspace}')
-        return ExitCode.CANNOT_RUN
-
-    project = load_project_config(workspace.root)
-    if isinstance(project, Exception):
-        std.write_error(f'conventions: {project}')
-        return ExitCode.CANNOT_RUN
+    checkout = open_checkout(TOOL_NAME, namespace.root, std)
+    if isinstance(checkout, ExitCode):
+        return checkout
 
     context = CommandContext(
-        workspace=workspace,
-        state_folder=workspace.state_folder,
-        findings_store=FindingsStore.for_conventions(workspace.state_folder),
-        project=project,
+        checkout=checkout,
+        findings_store=FindingsStore.for_conventions(checkout.state_folder),
         output_format=namespace.output_format,
         std=std,
     )
-    return build_command(namespace).run(context)
+    command: Command[CommandContext] = build_command(namespace)
+    return command.run(context)

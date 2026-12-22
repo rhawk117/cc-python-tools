@@ -5,8 +5,8 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import pytest
+from python_idioms.console import StandardIO
 from test_harness.cli import ExitCode, main
-from test_harness.console import StandardIO
 from test_harness.idioms.catalog import RuleCatalog
 from test_harness.testing.repositories import SampleRepository
 

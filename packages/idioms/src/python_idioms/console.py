@@ -14,6 +14,9 @@ class StandardIO:
     def auto(cls) -> Self:
         return cls(stdout=sys.stdout, stderr=sys.stderr)
 
+    def write_output(self, text: str) -> None:
+        self.stdout.write(text)
+
     def write_line(self, text: str) -> None:
         self.stdout.write(f'{text}\n')
 
