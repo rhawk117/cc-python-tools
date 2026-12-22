@@ -1,0 +1,96 @@
+"""Reading and parsing Python sources without running them, keeping unreadable files as values."""
+
+import ast
+import tokenize
+from dataclasses import dataclass
+from itertools import chain
+from typing import TYPE_CHECKING
+
+from python_facts_mcp.project_root import PathOutsideProjectError
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+    from pathlib import Path
+
+    from python_facts_mcp.project_root import ProjectRoot
+
+
+@dataclass(frozen=True, slots=True)
+class SourceFile:
+    path: str
+    text: str
+
+    @property
+    def line_count(self) -> int:
+        return len(self.text.splitlines())
+
+    def line_range(self, start: int, end: int) -> tuple[str, ...]:
+        return tuple(self.text.splitlines()[start - 1 : end])
+
+
+@dataclass(frozen=True, slots=True)
+class ParsedModule:
+    source: SourceFile
+    tree: ast.Module
+
+
+@dataclass(frozen=True, slots=True)
+class UnreadableSource:
+    path: str
+    line: int | None
+    reason: str
+
+
+type ParseOutcome = ParsedModule | UnreadableSource
+
+
+@dataclass(frozen=True, slots=True)
+class LoadedSources:
+    modules: tuple[ParsedModule, ...]
+    unreadable: tuple[UnreadableSource, ...]
+
+
+def display_path(root: ProjectRoot, path: Path) -> str:
+    return path.relative_to(root.resolved).as_posix()
+
+
+def read_source(root: ProjectRoot, path: Path) -> SourceFile:
+    with tokenize.open(path) as stream:
+        return SourceFile(display_path(root, path), stream.read())
+
+
+def parse_source(source: SourceFile) -> ParseOutcome:
+    try:
+        tree = ast.parse(source.text, filename=source.path, type_comments=False)
+    except SyntaxError as error:
+        return UnreadableSource(source.path, error.lineno, error.msg)
+    return ParsedModule(source, tree)
+
+
+def load_source(root: ProjectRoot, path: Path) -> ParseOutcome:
+    try:
+        source = read_source(root, path)
+    except SyntaxError as error:
+        return UnreadableSource(display_path(root, path), error.lineno, error.msg)
+    except (OSError, UnicodeDecodeError) as error:
+        return UnreadableSource(display_path(root, path), None, str(error))
+    return parse_source(source)
+
+
+def load_requested(root: ProjectRoot, requested: str) -> tuple[ParseOutcome, ...]:
+    try:
+        target = root.resolve(requested)
+    except PathOutsideProjectError as error:
+        return (UnreadableSource(requested, None, str(error)),)
+    if not target.exists():
+        return (UnreadableSource(requested, None, f'{requested} does not exist'),)
+    if target.is_file() and target.suffix != '.py':
+        return (UnreadableSource(requested, None, f'{requested} is not a Python file'),)
+    return tuple(load_source(root, path) for path in root.python_files(requested))
+
+
+def load_sources(root: ProjectRoot, requested: Iterable[str]) -> LoadedSources:
+    outcomes = tuple(chain.from_iterable(load_requested(root, path) for path in requested))
+    modules = tuple(item for item in outcomes if isinstance(item, ParsedModule))
+    unreadable = tuple(item for item in outcomes if isinstance(item, UnreadableSource))
+    return LoadedSources(modules, unreadable)
