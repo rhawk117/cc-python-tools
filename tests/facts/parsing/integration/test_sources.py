@@ -40,6 +40,12 @@ class EncodingCase:
     content: bytes
 
 
+@dataclass(slots=True, kw_only=True, frozen=True)
+class LineCountCase:
+    text: str
+    count: int
+
+
 @pytest.fixture
 def project(tmp_path: Path) -> ProjectBuilder:
     return ProjectBuilder(root=tmp_path / 'project')
@@ -93,10 +99,29 @@ class TestSourceFile:
         RangeCase(start=2, end=3, expected=('second', 'third')),
         RangeCase(start=3, end=9, expected=('third',)),
     ))
+    line_count_files = st.sampled_from((
+        LineCountCase(text='', count=0),
+        LineCountCase(text='value = 1\n', count=1),
+        LineCountCase(text='value = 1\n\n', count=2),
+        LineCountCase(text='value = 1\x0c\nother = 2\n', count=2),
+        LineCountCase(text='value = 1\r\nother = 2\r\n', count=2),
+        LineCountCase(text='value = 1\rother = 2\r', count=2),
+    ))
 
     @given(case=ranges)
     def test_line_range_is_one_based_and_inclusive(self, *, case: RangeCase) -> None:
         assert self.SOURCE.line_range(case.start, case.end) == case.expected
+
+    @given(case=line_count_files)
+    def test_line_count_matches_the_parser_line_numbers(
+        self, tmp_path_factory: pytest.TempPathFactory, *, case: LineCountCase
+    ) -> None:
+        project = ProjectBuilder(root=tmp_path_factory.mktemp('project'))
+        write_bytes(project, 'pkg/module.py', case.text.encode('utf-8'))
+
+        loaded = load_sources(ProjectRoot(path=project.root), ['pkg'])
+
+        assert tuple(module.source.line_count for module in loaded.modules) == (case.count,)
 
 
 class TestLoadSources:

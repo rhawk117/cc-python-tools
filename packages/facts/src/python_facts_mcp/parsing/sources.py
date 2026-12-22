@@ -21,11 +21,17 @@ class SourceFile:
     text: str
 
     @property
+    def lines(self) -> tuple[str, ...]:
+        if not self.text:
+            return ()
+        return tuple(self.text.removesuffix('\n').split('\n'))
+
+    @property
     def line_count(self) -> int:
-        return len(self.text.splitlines())
+        return len(self.lines)
 
     def line_range(self, start: int, end: int) -> tuple[str, ...]:
-        return tuple(self.text.splitlines()[start - 1 : end])
+        return self.lines[start - 1 : end]
 
 
 @dataclass(frozen=True, slots=True)
