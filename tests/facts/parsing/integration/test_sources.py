@@ -64,12 +64,12 @@ def extract_named_pipe(root: Path, relative: str) -> None:
         reader.extractall(root, filter='tar')
 
 
-def unreadable_locations(loaded: LoadedSources) -> set[tuple[str, int | None]]:
-    return {(item.path, item.line) for item in loaded.unreadable}
+def unreadable_locations(loaded: LoadedSources) -> tuple[tuple[str, int | None], ...]:
+    return tuple((item.path, item.line) for item in loaded.unreadable)
 
 
-def parsed_paths(loaded: LoadedSources) -> set[str]:
-    return {module.source.path for module in loaded.modules}
+def parsed_paths(loaded: LoadedSources) -> tuple[str, ...]:
+    return tuple(module.source.path for module in loaded.modules)
 
 
 class TestParseSource:
@@ -132,8 +132,8 @@ class TestLoadSources:
 
         loaded = load_sources(ProjectRoot(path=project.root), ['pkg'])
 
-        assert parsed_paths(loaded) == {'pkg/good.py'}
-        assert unreadable_locations(loaded) == {('pkg/broken.py', None)}
+        assert parsed_paths(loaded) == ('pkg/good.py',)
+        assert unreadable_locations(loaded) == (('pkg/broken.py', None),)
 
     @pytest.mark.skipif(sys.platform == 'win32', reason='named pipes need a POSIX filesystem')
     def test_path_that_is_no_file_or_folder_is_unreadable(
@@ -143,10 +143,10 @@ class TestLoadSources:
 
         loaded = load_sources(root, ['pkg/pipe.py', 'pkg/good.py'])
 
-        assert parsed_paths(loaded) == {'pkg/good.py'}
-        assert unreadable_locations(loaded) == {('pkg/pipe.py', None)}
-        reasons = {item.reason for item in loaded.unreadable}
-        assert reasons == {'pkg/pipe.py is neither a file nor a folder'}
+        assert parsed_paths(loaded) == ('pkg/good.py',)
+        assert unreadable_locations(loaded) == (('pkg/pipe.py', None),)
+        reasons = tuple(item.reason for item in loaded.unreadable)
+        assert reasons == ('pkg/pipe.py is neither a file nor a folder',)
 
     def test_partitions_parsed_and_unreadable_files(self, project: ProjectBuilder) -> None:
         project.write('pkg/good.py', 'value = 1\n')
@@ -158,9 +158,21 @@ class TestLoadSources:
 
         loaded = load_sources(ProjectRoot(path=project.root), ['pkg'])
 
-        unreadable = {item.path for item in loaded.unreadable}
-        assert parsed_paths(loaded) == {'pkg/good.py', 'pkg/latin.py'}
-        assert unreadable == {'pkg/bad.py', 'pkg/raw.py'}
+        unreadable = tuple(item.path for item in loaded.unreadable)
+        assert parsed_paths(loaded) == ('pkg/good.py', 'pkg/latin.py')
+        assert unreadable == ('pkg/bad.py', 'pkg/raw.py')
+
+    def test_source_nested_too_deeply_is_unreadable_and_others_are_parsed(
+        self, project: ProjectBuilder
+    ) -> None:
+        project.write('pkg/good.py', 'value = 1\n')
+        project.write('pkg/deep.py', 'x = a' + '.b' * 100_000 + '\n')
+
+        loaded = load_sources(ProjectRoot(path=project.root), ['pkg'])
+
+        unreadable = tuple((item.path, item.line, item.reason) for item in loaded.unreadable)
+        assert parsed_paths(loaded) == ('pkg/good.py',)
+        assert unreadable == (('pkg/deep.py', None, 'source is nested too deeply to parse'),)
 
     def test_honours_the_encoding_cookie(self, project: ProjectBuilder) -> None:
         write_bytes(
@@ -180,7 +192,7 @@ class TestLoadSources:
 
         loaded = load_sources(ProjectRoot(path=project.root), ['pkg/module.py'])
 
-        assert unreadable_locations(loaded) == {('pkg/module.py', None)}
+        assert unreadable_locations(loaded) == (('pkg/module.py', None),)
 
     def test_dangling_link_is_reported_as_unreadable(self, project: ProjectBuilder) -> None:
         project.write('pkg/__init__.py')
@@ -188,13 +200,13 @@ class TestLoadSources:
 
         loaded = load_sources(ProjectRoot(path=project.root), ['pkg/module.py'])
 
-        assert unreadable_locations(loaded) == {('pkg/module.py', None)}
+        assert unreadable_locations(loaded) == (('pkg/module.py', None),)
 
     def test_missing_requested_path_is_reported_not_skipped(self, project: ProjectBuilder) -> None:
         loaded = load_sources(ProjectRoot(path=project.root), ['pkg/absent.py'])
 
         assert not loaded.modules
-        assert unreadable_locations(loaded) == {('pkg/absent.py', None)}
+        assert unreadable_locations(loaded) == (('pkg/absent.py', None),)
 
     def test_top_level_code_is_not_run(self, project: ProjectBuilder) -> None:
         marker = project.root.joinpath('ran.marker')

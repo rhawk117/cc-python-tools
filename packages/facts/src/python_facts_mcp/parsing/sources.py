@@ -43,6 +43,8 @@ class UnreadableSource:
 
 type ParseOutcome = ParsedModule | UnreadableSource
 
+NESTED_TOO_DEEP_REASON = 'source is nested too deeply to parse'
+
 
 @dataclass(frozen=True, slots=True)
 class LoadedSources:
@@ -66,6 +68,8 @@ def parse_source(source: SourceFile) -> ParseOutcome:
         return UnreadableSource(source.path, error.lineno, error.msg)
     except UnicodeError as error:
         return UnreadableSource(source.path, None, str(error))
+    except RecursionError, MemoryError:
+        return UnreadableSource(source.path, None, NESTED_TOO_DEEP_REASON)
     return ParsedModule(source, tree)
 
 
