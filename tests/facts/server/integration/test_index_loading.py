@@ -1,54 +1,71 @@
-"""How often one call of the facts server parses the files of the project."""
+"""A loaded project index answers a call without the project's Python files being read again."""
 
-from collections import Counter
-from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any
+from dataclasses import dataclass
+from types import MappingProxyType
+from typing import TYPE_CHECKING
 
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
-from python_facts_mcp.parsing import sources
+from python_facts_mcp.calls.mapping import CallsRequest, map_calls, map_indexed_calls
+from python_facts_mcp.diagnostics import describe_workspace
+from python_facts_mcp.imports import load_project_index
+from python_facts_mcp.project_root import ProjectRoot
 
-from tests.facts.support.server import CALLS_TOOL, SHOP, ProjectClient, build_project
+from tests.facts.support.server import SHOP, build_project
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Mapping
+
+    from pydantic import JsonValue
+    from python_facts_mcp.calls.projections import CallsReport, SymbolReferencesReport
+    from python_facts_mcp.imports import ProjectIndex
+
+PROJECT = MappingProxyType({
+    **SHOP,
+    'src/shop/extras.py': 'import vendored\n',
+    'src/vendored/data.txt': '',
+})
+PATHS = ('src/shop/pricing.py',)
+SYMBOLS = (None, 'price')
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
-class CountingParser:
-    parse: Callable[[sources.SourceFile], sources.ParseOutcome]
-    parsed: Counter[str] = field(default_factory=Counter)
-
-    def parse_source(self, source: sources.SourceFile) -> sources.ParseOutcome:
-        self.parsed[source.path] += 1
-        return self.parse(source)
+class OverwrittenProject:
+    root: ProjectRoot
+    index: ProjectIndex
+    reports: Mapping[str | None, CallsReport | SymbolReferencesReport]
+    workspace: dict[str, JsonValue]
 
 
 @pytest.fixture(scope='module')
-def counted_client(tmp_path_factory: pytest.TempPathFactory) -> ProjectClient:
-    root = build_project(tmp_path_factory.mktemp('counted'), SHOP)
-    return ProjectClient(declared=str(root))
+def overwritten(tmp_path_factory: pytest.TempPathFactory) -> OverwrittenProject:
+    root = ProjectRoot(path=build_project(tmp_path_factory.mktemp('overwritten'), PROJECT))
+    index = load_project_index(root)
+    reports = {
+        symbol: map_calls(root, CallsRequest(paths=PATHS, symbol=symbol)) for symbol in SYMBOLS
+    }
+    workspace = describe_workspace(root, index.graph)
+    build_project(root.path, {path: '' for path in PROJECT if path.endswith('.py')})
+    return OverwrittenProject(
+        root=root, index=index, reports=MappingProxyType(reports), workspace=workspace
+    )
 
 
-class TestMapCallsParsing:
-    symbols = st.sampled_from((None, 'price'))
-    details = st.sampled_from(('full', 'summary', 'counts'))
+class TestLoadedIndex:
+    symbols = st.sampled_from(SYMBOLS)
 
-    def count_parses(self, client: ProjectClient, arguments: dict[str, Any]) -> Counter[str]:
-        parser = CountingParser(parse=sources.parse_source)
-        with pytest.MonkeyPatch.context() as patched:
-            patched.setattr(sources, 'parse_source', parser.parse_source)
-            client.read(CALLS_TOOL, arguments)
-
-        return parser.parsed
-
-    @given(symbol=symbols, detail=details)
-    def test_one_call_parses_each_project_file_once(
-        self, counted_client: ProjectClient, *, symbol: str | None, detail: str
+    @given(symbol=symbols)
+    def test_call_map_comes_from_the_index(
+        self, overwritten: OverwrittenProject, *, symbol: str | None
     ) -> None:
-        arguments = {'paths': ['src/shop/pricing.py'], 'symbol': symbol, 'detail': detail}
+        request = CallsRequest(paths=PATHS, symbol=symbol)
 
-        parsed = self.count_parses(counted_client, arguments)
+        report = map_indexed_calls(overwritten.root, overwritten.index, request)
 
-        assert parsed == Counter(path for path in SHOP if path.endswith('.py'))
+        assert report == overwritten.reports[symbol]
+
+    def test_workspace_comes_from_the_graph(self, overwritten: OverwrittenProject) -> None:
+        workspace = describe_workspace(overwritten.root, overwritten.index.graph)
+
+        assert workspace == overwritten.workspace
