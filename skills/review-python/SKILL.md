@@ -1,0 +1,89 @@
+---
+name: review-python
+description: >-
+  Reviews Python for maintainability with checked citations: asks for the scope and the conventions to follow, runs the project check and the checkers, sends python-reader agents for facts and one python-reviewer, writes one report under .python-agent-tools/reviews/, calls it finished only after check_citations passes it, then asks which findings to fix and hands the picked ones to implement as a work plan. Edits no project code.
+when_to_use: >-
+  Use when asked to review Python for maintainability, design smells or convention drift, for a branch diff, a path or the whole project, or before a change is built. Also usable as the last stage of implement. Not for fixing code without picked findings and not for writing tests.
+argument-hint: "[--base REF | paths]"
+allowed-tools:
+  - Bash(conventions *)
+  - Bash(worker-plan *)
+  - Read
+  - Grep
+  - Glob
+  - AskUserQuestion
+  - Write
+  - mcp__plugin_python-agent-tools_python-facts-mcp__check_citations
+---
+
+# Review Python
+
+You make every judgment. The readers collect facts, the reviewer returns findings, and the tools number, plan and check them. Nothing is fixed until the user picks it.
+
+This skill edits no project code. It writes only three kinds of file, through Write: the report under `.python-agent-tools/reviews/`, the plan file `.python-agent-tools/plan.yaml`, and `.python-agent-tools/.gitignore` when it is missing. Write is for those files only. The skill sets no `disallowed-tools`, so this rule is stated here and holds for you.
+
+## Tools
+
+| Command | Does |
+| --- | --- |
+| `worker-plan project` | runs the project check; exit non-zero stops the skill |
+| `conventions scan [PATHS] [--base REF] --conventions CHOICE` | numbers the checker findings and fixes the record's scope; exit 1 means open findings, not a failure |
+| `conventions add --source review --path P --line N --rule NAME --message TEXT --evidence TEXT --severity error\|warning --write TEXT` | records a reviewer finding that holds |
+| `conventions report` | prints the record |
+| `conventions plan --pick EXPR` | writes `.python-agent-tools/plan.yaml` |
+| `worker-plan check` | validates the plan |
+
+Exit 2 from any command means it could not run: report its message and stop.
+
+## 1. Project check
+
+Run `worker-plan project`. When it exits non-zero, stop and give the user its message.
+
+## 2. Scope
+
+Take the scope from the request: `--base REF` for a branch diff, paths for a folder, nothing for the whole project. When the request names none, ask with AskUserQuestion: a branch diff (against the base branch, `main` when the user names none), a path, or the whole project.
+
+## 3. Conventions
+
+Use the `conventions` value that `.python-agent-tools/plan.yaml` records or the calling stage gives. When neither does, ask with AskUserQuestion, recommended first, one sentence each:
+
+- `plugin-where-silent`: the project's instruction files decide wherever they speak, and this plugin's python-design rules decide where they are silent.
+- `project`: only the project's instruction files decide; this plugin's rules are not applied.
+- `plugin`: this plugin's python-design rules decide.
+
+Find the contract file the same way: from the request, the plan's `contract_file`, or the user. When none of these names one, Glob `.python-agent-tools/contracts/*.md`; when that finds one, ask whether to judge against it, otherwise the contract is `none`.
+
+## 4. Scan
+
+Run `conventions scan [PATHS] [--base REF] --conventions CHOICE` before the first `add`, so the record knows the scope and which files are tests. Exit 1 only means findings are open.
+
+## 5. Readers
+
+Dispatch `python-agent-tools:python-reader` agents in parallel, one question each, written as `${CLAUDE_PLUGIN_ROOT}/skills/implement/references/reader-questions.md` says. Each question names a few files and asks for facts with `path:line`: what a module holds, which functions and types mix concerns, what a changed behaviour touches and who calls it, and logic repeated across files. Ask for facts, not verdicts. When the scope needs more than about thirty readers, tell the user the count and offer a narrower scope first.
+
+## 6. Review
+
+Dispatch one `python-agent-tools:python-reviewer` with the scope, the cited facts, the conventions choice and the contract path or `none`. Judge what it returns with `${CLAUDE_SKILL_DIR}/references/judging.md`.
+
+## 7. Record and write the report
+
+1. Open the cited line of each finding. Record each one that holds with `conventions add --source review`: `--rule` is the reviewer's rule, `--message` its why, `--evidence` the quoted line, `--write` its fix. Critical and high map to `--severity error`; medium and low to `--severity warning`. Drop the rest and say why in the report.
+2. Create `.python-agent-tools/.gitignore` with the single line `*` when it does not exist, then write `.python-agent-tools/reviews/<scope-slug>.md` from `${CLAUDE_SKILL_DIR}/assets/report.template.md`. Use a kebab-case slug of the scope. The report is a draft.
+3. Run `check_citations` with `path` set to the report. Correct or drop each citation it reports, rewrite the report, and run it again. The report is finished only when `passed` is true.
+
+## 8. Ask which to fix
+
+Run `conventions report` and show its output unchanged. Then ask with AskUserQuestion, naming the two groups apart: review findings (recorded in step 7) and checker findings (from the scan). Offer: review findings only, checker findings only, numbers or rule names the user types, or none. Warn that `all` picks both groups. When a pick would change a public signature, a dependency or tool config, say so, since its worker will block on it.
+
+## 9. Plan and build
+
+1. When nothing is picked, stop: no plan is written.
+2. `conventions plan --pick EXPR` with the user's answer as written.
+3. The plan does not record the choice or the contract. Read `.python-agent-tools/plan.yaml`, add `conventions:` with the chosen value and, when there is a contract, `contract_file:` with its path, and write the file back with Write.
+4. Run `worker-plan check` and fix each problem it names until it passes.
+5. Hand the plan to `python-agent-tools:implement`, which starts at its build stage. Do not dispatch workers from this skill.
+
+## Done when
+
+- the report passed `check_citations`, or it is named as a draft with the citations still failing;
+- the picks are asked, and the plan is written and checked, or nothing was picked.
