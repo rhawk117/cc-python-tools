@@ -48,14 +48,14 @@ Run `worker-plan start`. Then, wave by wave:
 
 1. For each slice in the wave, run `worker-plan brief SLICE` and hand its output unchanged to the slice's agent. Slices in one wave run in parallel.
 2. Handle each report as `${CLAUDE_PLUGIN_ROOT}/skills/agents/implementation-loop/references/worker-reports.md` describes, and run `worker-plan scope --slice SLICE` for every slice that reports `done`.
-3. Once the wave is in, dispatch one reader per slice of the next wave whose files or `reuse` names the last wave touched: "Do these names, signatures and behaviors still hold in the current code?", with the list from the brief. Correct the plan where they do not, and rerun `worker-plan check`.
+3. Once the wave is in, dispatch one reader per slice of the next wave whose files or `reuse` names the last wave touched: "Do these names, signatures and behaviors still hold in the current code?", with the list from the brief. Do not check this yourself in place of the reader. Correct the plan where they do not, and rerun `worker-plan check`.
 4. Start the next wave only when every slice it waits on is done. Slices that do not wait on a blocked slice carry on.
 
 ### Verify
 
 After the last wave, run the plan's `check_commands`: the formatter, linter and type checker commands over the files the plan touched, and the test command without paths, so the whole suite runs. Then run `worker-plan scope`. Run `idiom-check check PATHS` and `test-harness check TEST_PATHS` only when `conventions` is `plugin` or `plugin-where-silent`. A check kind the project lacks is named in the report and does not fail the run.
 
-While those run, dispatch readers in parallel:
+While those run, dispatch readers in parallel. They make these checks, not you:
 
 - one per slice: "For each of these statements, which line implements it and which test asserts it?", with the slice's `behavior` split into statements. A statement with no line, or no test, is a gap.
 - one per name whose signature or meaning changed: "Does any caller, document or config file still use the old form?"

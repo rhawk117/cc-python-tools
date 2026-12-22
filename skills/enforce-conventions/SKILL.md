@@ -66,9 +66,9 @@ Run `conventions scan [PATHS] [--base REF] --conventions CHOICE`, and read every
 Then dispatch `python-agent-tools:snake-eyes` in parallel, one question per dispatch, written as `${CLAUDE_PLUGIN_ROOT}/skills/agents/implementation-loop/references/reader-questions.md` describes. Two kinds go out together:
 
 - **Checker findings**, one reader per flagged file. Give it the flagged lines and, for each rule, the fact that decides it, from the "Leave when" column of `references/judging-findings.md`: "For each of these lines, what type is the value being sliced, where does it come from, and does the slice take a prefix, a suffix or a range?" Put files with one or two findings together, up to five files a reader. Skip rules that table says to fix always.
-- **Instruction conventions**, one reader per convention, and per fifteen or so files it governs: "List every place in these files that breaks this convention", with the sentence quoted, an example of code that breaks it and one that does not. Give it only files the scan says that instruction file governs.
+- **Instruction conventions**, one reader per convention, and per fifteen or so files it governs: "List every place in these files that breaks this convention", with the sentence quoted, an example of code that breaks it and one that does not. Give it only files the scan says that instruction file governs. A convention that syntax alone decides, such as keyword-only arguments or a file's length, takes one reader for all its files: tell it to find the lines with an `ast` script and open each hit.
 
-When that comes to more than about thirty readers, tell the user the count and offer a narrower scope first.
+The readers do this triage. Do not replace them with a script of your own or by reading the flagged code yourself. Count the readers before you dispatch any: when both kinds come to more than about thirty, tell the user the count and offer a narrower scope or fewer conventions first. Do not drop a kind, or change the method, to get under the count.
 
 Judge what comes back with `references/judging-findings.md`, opening the cited line before you record anything:
 

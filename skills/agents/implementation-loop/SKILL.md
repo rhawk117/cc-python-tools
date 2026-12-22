@@ -84,7 +84,7 @@ When `contract` was chosen, run it as `references/recipe.md` describes. A blocke
 
 Sections 3 and 4 run only when `build` or `tests` was chosen.
 
-Search for the names in the request to find the paths involved. Then dispatch `python-agent-tools:snake-eyes` in parallel, one question per dispatch, written as `references/reader-questions.md` describes. Cover each row the task touches:
+The readers do this reading, not you: `references/reader-questions.md` says which files you open yourself. Search for the names in the request to find the paths involved. Then dispatch `python-agent-tools:snake-eyes` in parallel, one question per dispatch, written as `references/reader-questions.md` describes. Cover each row the task touches:
 
 | Ask | The plan uses it for |
 | --- | --- |

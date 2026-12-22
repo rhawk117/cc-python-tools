@@ -6,6 +6,8 @@
 
 Send a reader whenever the answer needs a file you have not opened. Read a file yourself only when it is an instruction file, a file a report cites for a fact your plan rests on, or a single file short enough that a dispatch would take longer.
 
+Where a skill gives a reading step to readers, dispatch them. A script of your own, or reading the code yourself, does not replace them, even when it looks cheaper: its hits are leads, and go into a reader's question. When the round is larger than the skill allows, do what the skill says about the count; do not change the method to get under it. When you cannot follow a step as written, name the step and the reason before you do anything else instead.
+
 Dispatch every question you can already ask in one message, so they run in parallel, up to about ten at a time. Then send a second round for what the first left open. Two rounds are usually enough; a third means the question is still vague.
 
 ## Cutting the questions
@@ -16,7 +18,7 @@ Split by whatever keeps each reader inside a few files:
 | --- | --- |
 | what tests assert, which findings hold, what a class changes | file |
 | who calls, imports or implements a name | name |
-| which code breaks a convention | convention, and per fifteen or so governed files when there are more |
+| which code breaks a convention | convention, and per fifteen or so governed files when there are more; one reader for all the files when syntax alone decides the convention, told to find the lines with an `ast` script and open each hit |
 | whether a brief still matches the code | slice |
 
 Do not send two readers the same question over the same files. Do not send one reader a list of unrelated questions: it answers the first well and the rest from memory.
