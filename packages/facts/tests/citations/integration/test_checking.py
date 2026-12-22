@@ -64,6 +64,26 @@ def create_checker(project: ProjectBuilder) -> CitationChecker:
     return CitationChecker(root=ProjectRoot(path=project.root))
 
 
+@dataclass(slots=True, kw_only=True, frozen=True)
+class UndecodableFile:
+    path: str
+    content: bytes
+
+
+@dataclass(slots=True, kw_only=True, frozen=True)
+class RecordingHarness:
+    root: ProjectRoot
+    reader: RecordingReader
+    checker: CitationChecker
+
+
+UNDECODABLE_FILES = (
+    UndecodableFile(path='src/shop/latin.py', content=b'name = 1\nlabel = "caf\xe9"\n'),
+    UndecodableFile(path='src/shop/unknown.py', content=b'# coding: no-such-codec\nname = 1\n'),
+    UndecodableFile(path='src/shop/rot13.py', content=b'# coding: rot13\nname = 1\n'),
+)
+
+
 def count_problems(report: CitationReport) -> Counter[CitationProblem]:
     return Counter(failure.problem for failure in report.failures)
 
@@ -71,6 +91,20 @@ def count_problems(report: CitationReport) -> Counter[CitationProblem]:
 @pytest.fixture
 def shop(tmp_path: Path) -> ProjectBuilder:
     return create_shop(tmp_path)
+
+
+@pytest.fixture(scope='module')
+def shared_checker(tmp_path_factory: pytest.TempPathFactory) -> CitationChecker:
+    return create_checker(create_shop(tmp_path_factory.mktemp('shop')))
+
+
+@pytest.fixture(scope='module')
+def undecodable_checker(tmp_path_factory: pytest.TempPathFactory) -> CitationChecker:
+    shop = create_shop(tmp_path_factory.mktemp('undecodable'))
+    for undecodable in UNDECODABLE_FILES:
+        shop.root.joinpath(undecodable.path).write_bytes(undecodable.content)
+
+    return create_checker(shop)
 
 
 class TestQuoteMatches:
@@ -107,24 +141,25 @@ class TestCheckText:
         FailingCase(citation='/etc/outside.py:1 `class`', problem='outside_workspace'),
     ))
 
+    @pytest.fixture
+    def one_character_checker(self, shop: ProjectBuilder) -> CitationChecker:
+        options = CitationOptions(minimum_quote_characters=1)
+        return CitationChecker(root=ProjectRoot(path=shop.root), options=options)
+
     @given(citation=holding_citations)
     def test_citation_that_holds_passes(
-        self, tmp_path_factory: pytest.TempPathFactory, *, citation: str
+        self, shared_checker: CitationChecker, *, citation: str
     ) -> None:
-        checker = create_checker(create_shop(tmp_path_factory.mktemp('shop')))
-
-        report = checker.check_text(citation, 'review.md')
+        report = shared_checker.check_text(citation, 'review.md')
 
         assert report.checked == 1
         assert report.passed
 
     @given(case=failing_cases)
     def test_failing_citation_is_listed_with_its_reason(
-        self, tmp_path_factory: pytest.TempPathFactory, *, case: FailingCase
+        self, shared_checker: CitationChecker, *, case: FailingCase
     ) -> None:
-        checker = create_checker(create_shop(tmp_path_factory.mktemp('shop')))
-
-        report = checker.check_text(case.citation, 'review.md')
+        report = shared_checker.check_text(case.citation, 'review.md')
 
         assert count_problems(report) == Counter([case.problem])
         assert not report.passed
@@ -159,54 +194,55 @@ class TestCheckText:
             'passed': True,
         }
 
-    def test_minimum_quote_length_comes_from_the_options(self, shop: ProjectBuilder) -> None:
-        options = CitationOptions(minimum_quote_characters=1)
-        checker = CitationChecker(root=ProjectRoot(path=shop.root), options=options)
-
-        report = checker.check_text('src/shop/orders.py:6 `:`', 'review.md')
+    def test_minimum_quote_length_comes_from_the_options(
+        self, one_character_checker: CitationChecker
+    ) -> None:
+        report = one_character_checker.check_text('src/shop/orders.py:6 `:`', 'review.md')
 
         assert report.passed
 
 
 class TestCitedFile:
-    undecodable_contents = st.sampled_from((
-        b'name = 1\nlabel = "caf\xe9"\n',
-        b'# coding: no-such-codec\nname = 1\n',
-        b'# coding: rot13\nname = 1\n',
-    ))
+    undecodable_files = st.sampled_from(UNDECODABLE_FILES)
 
     @pytest.fixture
     def shop_with_link(self, shop: ProjectBuilder) -> ProjectBuilder:
         shop.root.joinpath('src/shop/link.py').symlink_to(shop.root.parent.joinpath('outside.py'))
         return shop
 
-    def test_outside_file_is_not_read(self, shop_with_link: ProjectBuilder) -> None:
-        reader = RecordingReader()
+    @pytest.fixture
+    def recording_harness(self, shop_with_link: ProjectBuilder) -> RecordingHarness:
         root = ProjectRoot(path=shop_with_link.root)
+        reader = RecordingReader()
         checker = CitationChecker(root=root, source_reader=reader)
+        return RecordingHarness(root=root, reader=reader, checker=checker)
+
+    @pytest.fixture
+    def shop_with_folder(self, shop: ProjectBuilder) -> ProjectBuilder:
+        shop.root.joinpath('src/shop/folder.py').mkdir()
+        return shop
+
+    def test_outside_file_is_not_read(self, recording_harness: RecordingHarness) -> None:
         text = '../outside.py:1 `class`\nsrc/shop/link.py:1 `class`\nsrc/shop/orders.py:2 `pass`'
 
-        report = checker.check_text(text, 'review.md')
+        report = recording_harness.checker.check_text(text, 'review.md')
 
         assert count_problems(report) == Counter({'outside_workspace': 2})
-        [read_path] = reader.paths
-        assert read_path == root.resolve('src/shop/orders.py')
+        [read_path] = recording_harness.reader.paths
+        assert read_path == recording_harness.root.resolve('src/shop/orders.py')
 
-    def test_folder_is_a_missing_file(self, shop: ProjectBuilder) -> None:
-        shop.root.joinpath('src/shop/folder.py').mkdir()
+    def test_folder_is_a_missing_file(self, shop_with_folder: ProjectBuilder) -> None:
+        checker = create_checker(shop_with_folder)
 
-        report = create_checker(shop).check_text('src/shop/folder.py:1 `class`', 'review.md')
+        report = checker.check_text('src/shop/folder.py:1 `class`', 'review.md')
 
         assert count_problems(report) == Counter(['missing_file'])
 
-    @given(content=undecodable_contents)
+    @given(undecodable=undecodable_files)
     def test_undecodable_file_is_a_problem_not_a_crash(
-        self, tmp_path_factory: pytest.TempPathFactory, *, content: bytes
+        self, undecodable_checker: CitationChecker, *, undecodable: UndecodableFile
     ) -> None:
-        shop = create_shop(tmp_path_factory.mktemp('shop'))
-        shop.root.joinpath('src/shop/latin.py').write_bytes(content)
-
-        report = create_checker(shop).check_text('src/shop/latin.py:1 `name`', 'review.md')
+        report = undecodable_checker.check_text(f'{undecodable.path}:1 `name`', 'review.md')
 
         assert count_problems(report) == Counter(['unreadable_file'])
 

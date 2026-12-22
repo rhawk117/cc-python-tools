@@ -116,8 +116,8 @@ def replace_app(project: TargetedProject, text: str) -> TargetedProject:
     return replace(project, scopes={**project.scopes, ref.name: scope})
 
 
-def find_app_uses(project: TargetedProject) -> Counter[Reference]:
-    [usage] = find_symbol_usages(project, 'pkg.disk.load')
+def find_app_uses(project: TargetedProject, text: str) -> Counter[Reference]:
+    [usage] = find_symbol_usages(replace_app(project, text), 'pkg.disk.load')
     found = (item for item in usage.references if item.path == 'pkg/app.py')
     return Counter(item for item in found if item.context != 'import')
 
@@ -223,9 +223,10 @@ class TestImportAliases:
         self, shared: TargetedProject, *, alias: str, statement: tuple[str, str]
     ) -> None:
         imported, called = (part.format(alias) for part in statement)
-        project = replace_app(shared, f'{imported}\n{called}\n')
 
-        assert find_app_uses(project) == Counter([at('pkg/app.py', 2, 'call')])
+        uses = find_app_uses(shared, f'{imported}\n{called}\n')
+
+        assert uses == Counter([at('pkg/app.py', 2, 'call')])
 
 
 class TestShadowedImports:
@@ -258,9 +259,8 @@ class TestShadowedImports:
         self, shared: TargetedProject, *, case: tuple[str, tuple[int, ...]]
     ) -> None:
         body, lines = case
-        project = replace_app(shared, f'from pkg.disk import load\n{body}')
 
-        uses = find_app_uses(project)
+        uses = find_app_uses(shared, f'from pkg.disk import load\n{body}')
 
         assert Counter(item.line for item in uses.elements()) == Counter(lines)
 

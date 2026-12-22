@@ -40,8 +40,8 @@ def find_facts(source: str, detectors: tuple[NodeDetector, ...]) -> tuple[Fact, 
     return tuple(run_detectors(ast.parse(source), detectors))
 
 
-def kinds_and_lines(facts: tuple[Fact, ...]) -> tuple[tuple[str, int], ...]:
-    return tuple(sorted((fact.detail.kind, fact.line) for fact in facts))
+def kinds_and_lines(facts: tuple[Fact, ...]) -> Counter[tuple[str, int]]:
+    return Counter((fact.detail.kind, fact.line) for fact in facts)
 
 
 class TestExceptionDetectors:
@@ -119,7 +119,7 @@ class TestExceptionDetectors:
     def test_each_kind_fires_on_its_shape_only(self, *, case: KindCase) -> None:
         facts = find_facts(case.source, create_exception_detectors())
 
-        assert kinds_and_lines(facts) == tuple(sorted(case.expected))
+        assert kinds_and_lines(facts) == Counter(case.expected)
 
     @given(case=detail_cases)
     def test_details_describe_the_handlers(self, *, case: DetailCase) -> None:
@@ -158,4 +158,4 @@ class TestAsyncCallDetectors:
     def test_each_kind_fires_on_its_shape_only(self, *, case: KindCase) -> None:
         facts = find_facts(case.source, create_async_call_detectors())
 
-        assert kinds_and_lines(facts) == tuple(sorted(case.expected))
+        assert kinds_and_lines(facts) == Counter(case.expected)

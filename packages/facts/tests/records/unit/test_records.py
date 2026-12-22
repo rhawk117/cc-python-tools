@@ -2,6 +2,7 @@
 
 from collections import Counter
 from itertools import pairwise
+from types import MappingProxyType
 from typing import get_args
 
 from hypothesis import given
@@ -15,51 +16,6 @@ from python_facts_mcp.facts.shape_records import (
 )
 from python_facts_mcp.parsing.sources import UnparsableSource
 
-FIELDS_BY_KIND = {
-    'else_branch': {'statement'},
-    'while_true': set(),
-    'break_in_loop': set(),
-    'return_in_loop': set(),
-    'match_statement': set(),
-    'del_statement': set(),
-    'try_block': {'handlers', 'statements_in_try', 'caught'},
-    'exception_base_handler': {'caught'},
-    'raise_without_cause': set(),
-    'staticmethod': set(),
-    'classmethod': {'returns_cls_call'},
-    'private_class': set(),
-    'dataclass': {'frozen', 'slots', 'kw_only'},
-    'protocol': set(),
-    'runtime_checkable': set(),
-    'abc_base': set(),
-    'handwritten_init': {'statements', 'exception_class'},
-    'post_init': {'statements'},
-    'classvar': {'in_dataclass'},
-    'operator_overload': {'operator'},
-    'function_shape': {
-        'parameters',
-        'positional',
-        'statements',
-        'max_depth',
-        'is_async',
-        'returns_annotated',
-    },
-    'mutable_default': set(),
-    'mutable_module_global': {'name'},
-    'global_statement': set(),
-    'module_level_call': {'call'},
-    'sys_path_mutation': set(),
-    'os_environ': set(),
-    'lambda_in_collection': set(),
-    'inline_annotated': set(),
-    'future_annotations': set(),
-    'any_annotation': set(),
-    'typealias_annotation': set(),
-    'comment': {'text'},
-    'docstring': {'owner'},
-    'asyncio_gather': set(),
-    'asyncio_to_thread': set(),
-}
 DETAIL_TYPES = get_args(FactDetail.__value__)
 
 details = st.one_of([st.builds(detail_type) for detail_type in DETAIL_TYPES])
@@ -74,15 +30,59 @@ reports = st.builds(
 
 
 class TestFactDetail:
+    fields_by_kind = MappingProxyType({
+        'else_branch': frozenset({'statement'}),
+        'while_true': frozenset(),
+        'break_in_loop': frozenset(),
+        'return_in_loop': frozenset(),
+        'match_statement': frozenset(),
+        'del_statement': frozenset(),
+        'try_block': frozenset({'handlers', 'statements_in_try', 'caught'}),
+        'exception_base_handler': frozenset({'caught'}),
+        'raise_without_cause': frozenset(),
+        'staticmethod': frozenset(),
+        'classmethod': frozenset({'returns_cls_call'}),
+        'private_class': frozenset(),
+        'dataclass': frozenset({'frozen', 'slots', 'kw_only'}),
+        'protocol': frozenset(),
+        'runtime_checkable': frozenset(),
+        'abc_base': frozenset(),
+        'handwritten_init': frozenset({'statements', 'exception_class'}),
+        'post_init': frozenset({'statements'}),
+        'classvar': frozenset({'in_dataclass'}),
+        'operator_overload': frozenset({'operator'}),
+        'function_shape': frozenset({
+            'parameters',
+            'positional',
+            'statements',
+            'max_depth',
+            'is_async',
+            'returns_annotated',
+        }),
+        'mutable_default': frozenset(),
+        'mutable_module_global': frozenset({'name'}),
+        'global_statement': frozenset(),
+        'module_level_call': frozenset({'call'}),
+        'sys_path_mutation': frozenset(),
+        'os_environ': frozenset(),
+        'lambda_in_collection': frozenset(),
+        'inline_annotated': frozenset(),
+        'future_annotations': frozenset(),
+        'any_annotation': frozenset(),
+        'typealias_annotation': frozenset(),
+        'comment': frozenset({'text'}),
+        'docstring': frozenset({'owner'}),
+        'asyncio_gather': frozenset(),
+        'asyncio_to_thread': frozenset(),
+    })
+
     def test_every_kind_has_one_record_with_its_field_names(self) -> None:
         declared = Counter(
             (item.model_fields['kind'].default, frozenset(item.model_fields) - {'kind'})
             for item in DETAIL_TYPES
         )
 
-        assert declared == Counter(
-            (kind, frozenset(names)) for kind, names in FIELDS_BY_KIND.items()
-        )
+        assert declared == Counter(self.fields_by_kind.items())
 
     def test_every_record_is_frozen(self) -> None:
         mutable = {item for item in DETAIL_TYPES if not item.model_config.get('frozen')}

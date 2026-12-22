@@ -181,22 +181,30 @@ class TestEdges:
 class TestRelativeImports:
     depths = st.integers(min_value=1, max_value=4)
 
+    def find_importer_dependencies(
+        self, factory: pytest.TempPathFactory, packages: tuple[str, ...], level: int
+    ) -> set[str]:
+        depth = len(packages)
+        files = {'/'.join((*packages[: size + 1], '__init__.py')): '' for size in range(depth)}
+        files['/'.join((*packages, 'importer.py'))] = f'from {"." * level}target import value\n'
+        for size in range(depth + 1):
+            files['/'.join((*packages[:size], 'target.py'))] = 'value = 1\n'
+
+        graph = index_project(factory, files).graph
+        return set(graph.dependencies_of('.'.join((*packages, 'importer'))))
+
     @given(depth=depths, level=depths)
     @example(depth=2, level=4).via('two levels above the top-level package')
     def test_relative_import_reaches_only_modules_it_names(
         self, tmp_path_factory: pytest.TempPathFactory, *, depth: int, level: int
     ) -> None:
         packages = tuple(f'p{index}' for index in range(depth))
-        files = {'/'.join((*packages[: size + 1], '__init__.py')): '' for size in range(depth)}
-        files['/'.join((*packages, 'importer.py'))] = f'from {"." * level}target import value\n'
-        for size in range(depth + 1):
-            files['/'.join((*packages[:size], 'target.py'))] = 'value = 1\n'
 
-        graph = index_project(tmp_path_factory, files).graph
+        found = self.find_importer_dependencies(tmp_path_factory, packages, level)
 
         kept = depth - level + 1
         expected = {'.'.join((*packages[:kept], 'target'))} if kept >= 1 else set()
-        assert set(graph.dependencies_of('.'.join((*packages, 'importer')))) == expected
+        assert found == expected
 
     def test_root_level_module_reaches_its_sibling(
         self, tmp_path_factory: pytest.TempPathFactory
@@ -273,19 +281,20 @@ class TestLoadProjectIndex:
 
 
 class TestUnindexedPackages:
-    def test_imported_folder_without_indexed_modules_is_reported(
-        self, tmp_path_factory: pytest.TempPathFactory
-    ) -> None:
-        builder = ProjectBuilder(root=tmp_path_factory.mktemp('project'))
-        project_root = write_project(
-            builder,
-            {
-                'packages/member/pyproject.toml': '',
-                'packages/member/src/member/module.py': 'import native\nimport fastapi\n',
-                'packages/member/src/native/library.pyi': '',
-            },
-        )
+    files = MappingProxyType({
+        'packages/member/pyproject.toml': '',
+        'packages/member/src/member/module.py': 'import native\nimport fastapi\n',
+        'packages/member/src/native/library.pyi': '',
+    })
 
+    @pytest.fixture
+    def project_root(self, tmp_path_factory: pytest.TempPathFactory) -> ProjectRoot:
+        builder = ProjectBuilder(root=tmp_path_factory.mktemp('project'))
+        return write_project(builder, self.files)
+
+    def test_imported_folder_without_indexed_modules_is_reported(
+        self, project_root: ProjectRoot
+    ) -> None:
         found = unindexed_packages_for(project_root, load_project_index(project_root).graph)
 
         assert set(found) == {

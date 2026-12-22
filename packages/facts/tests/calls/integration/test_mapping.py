@@ -58,6 +58,10 @@ class TestMapCalls:
     def shop(self, tmp_path: Path) -> ProjectRoot:
         return build_project(tmp_path, SHOP)
 
+    @pytest.fixture
+    def tested_shop_project(self, tmp_path: Path) -> ProjectRoot:
+        return build_project(tmp_path, self.tested_shop)
+
     def test_full_result_is_the_calls_report_as_json(self, shop: ProjectRoot) -> None:
         document = render(shop, self.modules_request, Detail.FULL)
 
@@ -84,10 +88,10 @@ class TestMapCalls:
         assert imported == {'path': 'src/shop/cli.py', 'line': 1, 'context': 'import'}
         assert called == {'path': 'src/shop/cli.py', 'line': 5, 'context': 'call'}
 
-    def test_test_files_importing_a_module_are_listed(self, tmp_path: Path) -> None:
-        root = build_project(tmp_path, self.tested_shop)
-
-        calls = render(root, self.modules_request, Detail.FULL)['result']
+    def test_test_files_importing_a_module_are_listed(
+        self, tested_shop_project: ProjectRoot
+    ) -> None:
+        calls = render(tested_shop_project, self.modules_request, Detail.FULL)['result']
 
         [module] = calls['modules']
         [test_path] = module['metrics']['test_paths']
@@ -175,12 +179,14 @@ class TestSummarySymbolLimit:
         ]),
     })
 
-    def test_summary_keeps_the_most_referenced_symbols_up_to_the_limit(
-        self, tmp_path: Path
-    ) -> None:
-        root = build_project(tmp_path, self.files)
+    @pytest.fixture
+    def symbols_project(self, tmp_path: Path) -> ProjectRoot:
+        return build_project(tmp_path, self.files)
 
-        document = render(root, CallsRequest(paths=('src/pkg',)), Detail.SUMMARY)
+    def test_summary_keeps_the_most_referenced_symbols_up_to_the_limit(
+        self, symbols_project: ProjectRoot
+    ) -> None:
+        document = render(symbols_project, CallsRequest(paths=('src/pkg',)), Detail.SUMMARY)
 
         top_symbols = document['result']['top_referenced_symbols']
         assert document['detail'] == 'summary'
@@ -211,6 +217,10 @@ class TestEqualModuleNames:
     def workspace(self, tmp_path: Path) -> ProjectRoot:
         return build_project(tmp_path, self.files)
 
+    @pytest.fixture
+    def shop(self, tmp_path: Path) -> ProjectRoot:
+        return build_project(tmp_path, SHOP)
+
     def test_summary_names_the_left_out_and_the_kept_module(self, workspace: ProjectRoot) -> None:
         request = CallsRequest(paths=('packages/first',))
 
@@ -230,11 +240,10 @@ class TestEqualModuleNames:
 
         assert result['defined_in_left_out'] == 1
 
-    def test_project_without_equal_names_gains_no_field(self, tmp_path: Path) -> None:
-        root = build_project(tmp_path, SHOP)
+    def test_project_without_equal_names_gains_no_field(self, shop: ProjectRoot) -> None:
         request = CallsRequest(paths=('src/shop',), symbol='price')
 
-        result = render(root, request, Detail.FULL)['result']
+        result = render(shop, request, Detail.FULL)['result']
 
         assert set(result) == {'name', 'symbols', 'unparsable'}
 

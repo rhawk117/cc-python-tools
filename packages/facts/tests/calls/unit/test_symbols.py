@@ -95,7 +95,7 @@ class TestTopLevelSymbols:
     ) -> None:
         [usage] = find_symbol_usages(star_project, 'pkg.disk.load')
 
-        assert list(usage.references) == [
-            Reference(path='pkg/direct.py', line=1, context='import'),
-            Reference(path='pkg/direct.py', line=3, context='call'),
-        ]
+        imported, called = usage.references
+
+        assert imported == Reference(path='pkg/direct.py', line=1, context='import')
+        assert called == Reference(path='pkg/direct.py', line=3, context='call')

@@ -20,6 +20,7 @@ from python_facts_mcp.parsing.sources import (
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
     from pathlib import Path
 
     from python_facts_mcp.parsing.sources import (
@@ -47,7 +48,7 @@ class LineCountCase:
 
 @pytest.fixture
 def project(tmp_path: Path) -> ProjectBuilder:
-    return ProjectBuilder(root=tmp_path / 'project')
+    return ProjectBuilder(root=tmp_path.joinpath('project'))
 
 
 def write_bytes(project: ProjectBuilder, relative: str, content: bytes) -> Path:
@@ -55,6 +56,15 @@ def write_bytes(project: ProjectBuilder, relative: str, content: bytes) -> Path:
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(content)
     return target
+
+
+def create_project(
+    tmp_path_factory: pytest.TempPathFactory, files: Mapping[str, bytes]
+) -> ProjectBuilder:
+    project = ProjectBuilder(root=tmp_path_factory.mktemp('project'))
+    for relative, content in files.items():
+        write_bytes(project, relative, content)
+    return project
 
 
 def extract_named_pipe(root: Path, relative: str) -> None:
@@ -115,8 +125,8 @@ class TestSourceFile:
     def test_line_count_matches_the_parser_line_numbers(
         self, tmp_path_factory: pytest.TempPathFactory, *, case: LineCountCase
     ) -> None:
-        project = ProjectBuilder(root=tmp_path_factory.mktemp('project'))
-        write_bytes(project, 'pkg/module.py', case.text.encode('utf-8'))
+        files = {'pkg/module.py': case.text.encode('utf-8')}
+        project = create_project(tmp_path_factory, files)
 
         loaded = load_sources(ProjectRoot(path=project.root), ['pkg'])
 
@@ -124,6 +134,8 @@ class TestSourceFile:
 
 
 class TestLoadSources:
+    LATIN_SOURCE = '# -*- coding: latin-1 -*-\nname = "café"\n'.encode('latin-1')
+    MARKER = 'ran.marker'
     undecodable_files = st.sampled_from((
         EncodingCase(content=b'name = "caf\xe9"\n'),
         EncodingCase(content=b'first = 1\nsecond = 2\nname = "caf\xe9"\n'),
@@ -140,9 +152,30 @@ class TestLoadSources:
     ))
 
     @pytest.fixture
-    def project_with_pipe(self, project: ProjectBuilder) -> ProjectBuilder:
+    def mixed_project(self, project: ProjectBuilder) -> ProjectBuilder:
         project.write('pkg/good.py', 'value = 1\n')
-        extract_named_pipe(project.root, 'pkg/pipe.py')
+        project.write('pkg/bad.py', 'def broken(:\n')
+        write_bytes(project, 'pkg/latin.py', self.LATIN_SOURCE)
+        write_bytes(project, 'pkg/raw.py', 'name = "café"\n'.encode('latin-1'))
+        return project
+
+    @pytest.fixture
+    def project_with_deep_source(self, project: ProjectBuilder) -> ProjectBuilder:
+        project.write('pkg/good.py', 'value = 1\n')
+        project.write('pkg/deep.py', 'x = a' + '.b' * 100_000 + '\n')
+        return project
+
+    @pytest.fixture
+    def latin_project(self, project: ProjectBuilder) -> ProjectBuilder:
+        write_bytes(project, 'pkg/latin.py', self.LATIN_SOURCE)
+        return project
+
+    @pytest.fixture
+    def project_with_effect(self, project: ProjectBuilder) -> ProjectBuilder:
+        marker = project.root.joinpath(self.MARKER)
+        project.write(
+            'pkg/effect.py', f'from pathlib import Path\n\nPath({str(marker)!r}).touch()\n'
+        )
         return project
 
     @pytest.mark.regression
@@ -150,14 +183,70 @@ class TestLoadSources:
     def test_broken_codec_is_unreadable_and_others_are_parsed(
         self, tmp_path_factory: pytest.TempPathFactory, *, case: EncodingCase
     ) -> None:
-        project = ProjectBuilder(root=tmp_path_factory.mktemp('project'))
-        project.write('pkg/good.py', 'value = 1\n')
-        write_bytes(project, 'pkg/broken.py', case.content)
+        files = {'pkg/good.py': b'value = 1\n', 'pkg/broken.py': case.content}
+        project = create_project(tmp_path_factory, files)
 
         loaded = load_sources(ProjectRoot(path=project.root), ['pkg'])
 
         assert parsed_paths(loaded) == ('pkg/good.py',)
         assert unreadable_locations(loaded) == (('pkg/broken.py', None),)
+
+    def test_partitions_parsed_and_unreadable_files(self, mixed_project: ProjectBuilder) -> None:
+        loaded = load_sources(ProjectRoot(path=mixed_project.root), ['pkg'])
+
+        first_parsed, second_parsed = parsed_paths(loaded)
+        first_unreadable, second_unreadable = (item.path for item in loaded.unreadable)
+        assert first_parsed == 'pkg/good.py'
+        assert second_parsed == 'pkg/latin.py'
+        assert first_unreadable == 'pkg/bad.py'
+        assert second_unreadable == 'pkg/raw.py'
+
+    def test_source_nested_too_deeply_is_unreadable_and_others_are_parsed(
+        self, project_with_deep_source: ProjectBuilder
+    ) -> None:
+        loaded = load_sources(ProjectRoot(path=project_with_deep_source.root), ['pkg'])
+
+        unreadable = tuple((item.path, item.line, item.reason) for item in loaded.unreadable)
+        assert parsed_paths(loaded) == ('pkg/good.py',)
+        assert unreadable == (('pkg/deep.py', None, 'source is nested too deeply to parse'),)
+
+    def test_honours_the_encoding_cookie(self, latin_project: ProjectBuilder) -> None:
+        loaded = load_sources(ProjectRoot(path=latin_project.root), ['pkg/latin.py'])
+
+        assert 'café' in loaded.modules[0].source.text
+
+    @given(case=undecodable_files)
+    def test_undecodable_file_is_unreadable_without_a_line(
+        self, tmp_path_factory: pytest.TempPathFactory, *, case: EncodingCase
+    ) -> None:
+        project = create_project(tmp_path_factory, {'pkg/module.py': case.content})
+
+        loaded = load_sources(ProjectRoot(path=project.root), ['pkg/module.py'])
+
+        assert unreadable_locations(loaded) == (('pkg/module.py', None),)
+
+    def test_top_level_code_is_not_run(self, project_with_effect: ProjectBuilder) -> None:
+        marker = project_with_effect.root.joinpath(self.MARKER)
+
+        loaded = load_sources(ProjectRoot(path=project_with_effect.root), ['pkg/effect.py'])
+
+        assert not marker.exists()
+        assert len(loaded.modules) == 1
+
+
+class TestLoadRequestedPaths:
+    @pytest.fixture
+    def project_with_pipe(self, project: ProjectBuilder) -> ProjectBuilder:
+        project.write('pkg/good.py', 'value = 1\n')
+        extract_named_pipe(project.root, 'pkg/pipe.py')
+        return project
+
+    @pytest.fixture
+    def project_with_dangling_link(self, project: ProjectBuilder) -> ProjectBuilder:
+        project.write('pkg/__init__.py')
+        link = project.root.joinpath('pkg/module.py')
+        link.symlink_to(project.root.joinpath('pkg/missing.py'))
+        return project
 
     @pytest.mark.skipif(sys.platform == 'win32', reason='named pipes need a POSIX filesystem')
     def test_path_that_is_no_file_or_folder_is_unreadable(
@@ -172,57 +261,12 @@ class TestLoadSources:
         reasons = tuple(item.reason for item in loaded.unreadable)
         assert reasons == ('pkg/pipe.py is neither a file nor a folder',)
 
-    def test_partitions_parsed_and_unreadable_files(self, project: ProjectBuilder) -> None:
-        project.write('pkg/good.py', 'value = 1\n')
-        project.write('pkg/bad.py', 'def broken(:\n')
-        write_bytes(
-            project, 'pkg/latin.py', '# -*- coding: latin-1 -*-\nname = "café"\n'.encode('latin-1')
-        )
-        write_bytes(project, 'pkg/raw.py', 'name = "café"\n'.encode('latin-1'))
-
-        loaded = load_sources(ProjectRoot(path=project.root), ['pkg'])
-
-        unreadable = tuple(item.path for item in loaded.unreadable)
-        assert parsed_paths(loaded) == ('pkg/good.py', 'pkg/latin.py')
-        assert unreadable == ('pkg/bad.py', 'pkg/raw.py')
-
-    def test_source_nested_too_deeply_is_unreadable_and_others_are_parsed(
-        self, project: ProjectBuilder
+    def test_dangling_link_is_reported_as_unreadable(
+        self, project_with_dangling_link: ProjectBuilder
     ) -> None:
-        project.write('pkg/good.py', 'value = 1\n')
-        project.write('pkg/deep.py', 'x = a' + '.b' * 100_000 + '\n')
+        root = ProjectRoot(path=project_with_dangling_link.root)
 
-        loaded = load_sources(ProjectRoot(path=project.root), ['pkg'])
-
-        unreadable = tuple((item.path, item.line, item.reason) for item in loaded.unreadable)
-        assert parsed_paths(loaded) == ('pkg/good.py',)
-        assert unreadable == (('pkg/deep.py', None, 'source is nested too deeply to parse'),)
-
-    def test_honours_the_encoding_cookie(self, project: ProjectBuilder) -> None:
-        write_bytes(
-            project, 'pkg/latin.py', '# -*- coding: latin-1 -*-\nname = "café"\n'.encode('latin-1')
-        )
-
-        loaded = load_sources(ProjectRoot(path=project.root), ['pkg/latin.py'])
-
-        assert 'café' in loaded.modules[0].source.text
-
-    @given(case=undecodable_files)
-    def test_undecodable_file_is_unreadable_without_a_line(
-        self, tmp_path_factory: pytest.TempPathFactory, *, case: EncodingCase
-    ) -> None:
-        project = ProjectBuilder(root=tmp_path_factory.mktemp('project'))
-        write_bytes(project, 'pkg/module.py', case.content)
-
-        loaded = load_sources(ProjectRoot(path=project.root), ['pkg/module.py'])
-
-        assert unreadable_locations(loaded) == (('pkg/module.py', None),)
-
-    def test_dangling_link_is_reported_as_unreadable(self, project: ProjectBuilder) -> None:
-        project.write('pkg/__init__.py')
-        project.root.joinpath('pkg/module.py').symlink_to(project.root.joinpath('pkg/missing.py'))
-
-        loaded = load_sources(ProjectRoot(path=project.root), ['pkg/module.py'])
+        loaded = load_sources(root, ['pkg/module.py'])
 
         assert unreadable_locations(loaded) == (('pkg/module.py', None),)
 
@@ -231,14 +275,3 @@ class TestLoadSources:
 
         assert not loaded.modules
         assert unreadable_locations(loaded) == (('pkg/absent.py', None),)
-
-    def test_top_level_code_is_not_run(self, project: ProjectBuilder) -> None:
-        marker = project.root.joinpath('ran.marker')
-        project.write(
-            'pkg/effect.py', f'from pathlib import Path\n\nPath({str(marker)!r}).touch()\n'
-        )
-
-        loaded = load_sources(ProjectRoot(path=project.root), ['pkg/effect.py'])
-
-        assert not marker.exists()
-        assert len(loaded.modules) == 1

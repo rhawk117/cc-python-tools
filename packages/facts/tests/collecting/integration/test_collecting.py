@@ -17,6 +17,8 @@ from python_facts_mcp.result_size import MINIMUM_BUDGET, Detail, OutputOptions
 if TYPE_CHECKING:
     from pathlib import Path
 
+    from python_facts_mcp.parsing.sources import LoadedSources
+
 EVERY_COLLECTOR = textwrap.dedent("""\
     '''Docstring.'''
 
@@ -70,6 +72,10 @@ def create_project(root: Path, files: dict[str, str]) -> ProjectRoot:
     return ProjectRoot(path=root)
 
 
+def create_collector_project(root: Path, paths: set[str]) -> ProjectRoot:
+    return create_project(root, dict.fromkeys(paths, EVERY_COLLECTOR))
+
+
 def list_paths(root: ProjectRoot, *paths: str) -> dict[str, dict[int, str]]:
     report = collect_facts(root, FactsRequest(paths=paths))
     return {
@@ -88,7 +94,9 @@ def render_document(root: ProjectRoot, options: OutputOptions) -> dict[str, Any]
 
 
 class TestCollectFacts:
-    names = st.sets(st.sampled_from(('a', 'b', 'c', 'deep/d')), min_size=1)
+    module_paths = st.sets(
+        st.sampled_from(('pkg/a.py', 'pkg/b.py', 'pkg/c.py', 'pkg/deep/d.py')), min_size=1
+    )
 
     @pytest.fixture
     def shop(self, tmp_path: Path) -> ProjectRoot:
@@ -101,17 +109,20 @@ class TestCollectFacts:
         }
         return create_project(tmp_path, files)
 
-    @given(names=names)
+    @pytest.fixture
+    def index_without_build(self, shop: ProjectRoot) -> LoadedSources:
+        return load_sources(shop, ('.',))
+
+    @given(paths=module_paths)
     def test_folder_reports_every_collectors_facts_for_each_file(
-        self, tmp_path_factory: pytest.TempPathFactory, *, names: set[str]
+        self, tmp_path_factory: pytest.TempPathFactory, *, paths: set[str]
     ) -> None:
-        files = {f'pkg/{name}.py': EVERY_COLLECTOR for name in names}
-        root = create_project(tmp_path_factory.mktemp('project'), files)
+        root = create_collector_project(tmp_path_factory.mktemp('project'), paths)
 
         report = collect_facts(root, FactsRequest(paths=('pkg',)))
 
         kinds = {module.path: frozenset(module.counts) for module in report.modules}
-        assert kinds == dict.fromkeys(files, EXPECTED_KINDS)
+        assert kinds == dict.fromkeys(paths, EXPECTED_KINDS)
 
     def test_function_shapes_are_reported_on_request(self, shop: ProjectRoot) -> None:
         request = FactsRequest(paths=('shop/pricing.py',), with_function_shapes=True)
@@ -138,10 +149,12 @@ class TestCollectFacts:
             'unparsable': {0: 'build/broken.py'},
         }
 
-    def test_file_the_index_skips_is_still_read(self, shop: ProjectRoot) -> None:
+    def test_file_the_index_skips_is_still_read(
+        self, shop: ProjectRoot, index_without_build: LoadedSources
+    ) -> None:
         request = FactsRequest(paths=('.', 'build'))
 
-        report = collect_facts(shop, request, load_sources(shop, ('.',)))
+        report = collect_facts(shop, request, index_without_build)
 
         assert report == collect_facts(shop, request)
 
@@ -155,11 +168,15 @@ class TestCollectFacts:
             'message': 'gone.py does not exist',
         }
 
-    def test_module_nested_too_deeply_is_unparsable(self, tmp_path: Path) -> None:
-        deep = 'total = ' + ' + '.join('1' * 3000)
-        root = create_project(tmp_path, {'deep.py': deep})
 
-        report = collect_facts(root, FactsRequest(paths=('deep.py',)))
+class TestCollectDeeplyNestedModule:
+    @pytest.fixture
+    def deep_project(self, tmp_path: Path) -> ProjectRoot:
+        deep = 'total = ' + ' + '.join('1' * 3000)
+        return create_project(tmp_path, {'deep.py': deep})
+
+    def test_module_nested_too_deeply_is_unparsable(self, deep_project: ProjectRoot) -> None:
+        report = collect_facts(deep_project, FactsRequest(paths=('deep.py',)))
 
         [source] = report.unparsable
         assert source.message == 'nested too deeply to walk'
