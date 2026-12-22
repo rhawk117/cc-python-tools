@@ -1,13 +1,12 @@
 from typing import TYPE_CHECKING
 
+import pytest
 from hypothesis import example, given
 from hypothesis import strategies as st
 from worker_orchestration.findings.instructions import InstructionCatalog
 
 if TYPE_CHECKING:
     from pathlib import Path
-
-    import pytest
 
 SCANNED_PATHS = ('src/shop/cart.py', 'src/shop/api/routes.py', 'tests/test_cart.py')
 ROUTES_FOLDER_FILES = ('CLAUDE.md', 'CLAUDE.local.md', 'AGENTS.md', '.claude/CLAUDE.md')
@@ -95,11 +94,17 @@ class TestCopilotInstructions:
 
 
 class TestRepeatedInstructionPaths:
-    def test_a_file_under_the_claude_folder_keeps_the_root_file_for_the_rest(
-        self, tmp_path: Path
-    ) -> None:
+    scanned_paths = ('src/a.py', '.claude/hooks/h.py')
+
+    @pytest.fixture
+    def claude_folder_root(self, tmp_path: Path) -> Path:
         tmp_path.joinpath('.claude').mkdir()
         tmp_path.joinpath('.claude', 'CLAUDE.md').write_text('Use uv.\n')
-        scanned_paths = ('src/a.py', '.claude/hooks/h.py')
-        governed = InstructionCatalog(root=tmp_path).map_governed_paths(scanned_paths)
-        assert set(governed['.claude/CLAUDE.md']) == set(scanned_paths)
+        return tmp_path
+
+    def test_a_file_under_the_claude_folder_keeps_the_root_file_for_the_rest(
+        self, claude_folder_root: Path
+    ) -> None:
+        catalog = InstructionCatalog(root=claude_folder_root)
+        governed = catalog.map_governed_paths(self.scanned_paths)
+        assert set(governed['.claude/CLAUDE.md']) == set(self.scanned_paths)

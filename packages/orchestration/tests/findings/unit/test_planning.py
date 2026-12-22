@@ -2,6 +2,7 @@ from collections import Counter
 from typing import TYPE_CHECKING
 
 import msgspec
+import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 from worker_orchestration.findings.domain import FindingDraft
@@ -23,14 +24,13 @@ TRACKED_PATHS = frozenset({
     'src/other/pkg/b.py',
     'tests/unit/test_a.py',
 })
-TEST_SOURCES = {'tests/unit/test_a.py': 'from pkg.a import read_upload\n'}
 
 
 def create_planner(record: FindingsRecord) -> FixPlanner:
     return FixPlanner(
         record=record,
         module_locator=ModuleLocator(tracked_paths=TRACKED_PATHS, test_paths=record.test_paths),
-        test_sources=TEST_SOURCES,
+        test_sources={'tests/unit/test_a.py': 'from pkg.a import read_upload\n'},
     )
 
 
@@ -126,15 +126,16 @@ class TestDoneWhen:
 
 
 class TestModuleLocator:
-    def test_an_import_resolves_to_its_tracked_module(self) -> None:
-        locator = ModuleLocator(tracked_paths=TRACKED_PATHS, test_paths=frozenset())
+    @pytest.fixture
+    def locator(self) -> ModuleLocator:
+        return ModuleLocator(tracked_paths=TRACKED_PATHS, test_paths=frozenset())
+
+    def test_an_import_resolves_to_its_tracked_module(self, locator: ModuleLocator) -> None:
         module = locator.locate_module('from pkg.a import read_upload\n')
         assert module == 'src/pkg/a.py'
 
-    def test_an_ambiguous_import_resolves_to_nothing(self) -> None:
-        locator = ModuleLocator(tracked_paths=TRACKED_PATHS, test_paths=frozenset())
+    def test_an_ambiguous_import_resolves_to_nothing(self, locator: ModuleLocator) -> None:
         assert locator.locate_module('import pkg.b\n') is None
 
-    def test_a_test_that_does_not_parse_resolves_to_nothing(self) -> None:
-        locator = ModuleLocator(tracked_paths=TRACKED_PATHS, test_paths=frozenset())
+    def test_a_test_that_does_not_parse_resolves_to_nothing(self, locator: ModuleLocator) -> None:
         assert locator.locate_module('def test_broken(:\n') is None

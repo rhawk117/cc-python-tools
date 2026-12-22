@@ -26,7 +26,7 @@ CODEC_TESTS = (
 )
 ENCODE_CASE = 'tests.unit.shop.test_codec::test_encode[a]'
 DECODE_TEST = 'tests.unit.shop.test_codec::test_decode'
-WORTH_REPORT = {
+WORTH_REPORT = msgspec.json.encode({
     'mutants': 2,
     'killed': 2,
     'timed_out': 0,
@@ -40,7 +40,7 @@ WORTH_REPORT = {
         {'label': 'line 2: return None', 'killed_by': [ENCODE_CASE, DECODE_TEST]},
         {'label': 'line 6: int -> str', 'killed_by': [DECODE_TEST]},
     ],
-}
+})
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -63,7 +63,7 @@ class AuditRun:
 
     def write_worth(self) -> Path:
         worth_path = self.root.joinpath('worth.json')
-        worth_path.write_bytes(msgspec.json.encode(WORTH_REPORT))
+        worth_path.write_bytes(WORTH_REPORT)
         return worth_path
 
 
@@ -77,53 +77,53 @@ def audit(tmp_path: Path) -> AuditRun:
     return AuditRun(root=sample.root)
 
 
+@pytest.fixture
+def scanned(audit: AuditRun) -> AuditRun:
+    audit.run_command('scan')
+    return audit
+
+
 class TestScan:
     def test_a_scan_with_candidates_exits_one(self, audit: AuditRun) -> None:
         exit_code, _ = audit.run_command('scan')
         assert exit_code == ExitCode.CANDIDATES
 
-    def test_a_scan_finds_the_table_and_the_round_trip(self, audit: AuditRun) -> None:
-        audit.run_command('scan')
-        rules = {finding.rule for finding in audit.read_record().findings}
+    def test_a_scan_finds_the_table_and_the_round_trip(self, scanned: AuditRun) -> None:
+        rules = {finding.rule for finding in scanned.read_record().findings}
         assert rules == {'parametrize-table', 'round-trip'}
 
 
 class TestWorthAndPlan:
-    def test_worth_adds_the_test_no_fault_needs(self, audit: AuditRun) -> None:
-        audit.run_command('scan')
-        audit.run_command('worth', str(audit.write_worth()))
+    def test_worth_adds_the_test_no_fault_needs(self, scanned: AuditRun) -> None:
+        scanned.run_command('worth', str(scanned.write_worth()))
         dead = {
             finding.subjects
-            for finding in audit.read_record().findings
+            for finding in scanned.read_record().findings
             if finding.rule == 'dead-weight'
         }
         assert dead == {('test_encode',)}
 
-    def test_worth_twice_adds_nothing_new(self, audit: AuditRun) -> None:
-        audit.run_command('scan')
-        worth_path = str(audit.write_worth())
-        audit.run_command('worth', worth_path)
-        audit.run_command('worth', worth_path)
-        numbers = audit.read_record().numbers
+    def test_worth_twice_adds_nothing_new(self, scanned: AuditRun) -> None:
+        worth_path = str(scanned.write_worth())
+        scanned.run_command('worth', worth_path)
+        scanned.run_command('worth', worth_path)
+        numbers = scanned.read_record().numbers
         assert numbers == {1, 2, 3}
 
-    def test_a_missing_report_cannot_run(self, audit: AuditRun) -> None:
-        audit.run_command('scan')
-        exit_code, _ = audit.run_command('worth', 'missing.json')
+    def test_a_missing_report_cannot_run(self, scanned: AuditRun) -> None:
+        exit_code, _ = scanned.run_command('worth', 'missing.json')
         assert exit_code == ExitCode.CANNOT_RUN
 
-    def test_the_plan_leaves_the_table_rewrite_to_finish(self, audit: AuditRun) -> None:
-        audit.run_command('scan')
-        audit.run_command('plan', '--pick', 'parametrize-table')
-        [work_slice] = audit.read_plan().slices
+    def test_the_plan_leaves_the_table_rewrite_to_finish(self, scanned: AuditRun) -> None:
+        scanned.run_command('plan', '--pick', 'parametrize-table')
+        [work_slice] = scanned.read_plan().slices
         assert work_slice.behavior.startswith('FILL IN')
 
 
 class TestAdd:
     @pytest.mark.regression
-    def test_a_round_trip_with_one_subject_is_refused(self, audit: AuditRun) -> None:
-        audit.run_command('scan')
-        exit_code, _ = audit.run_command(
+    def test_a_round_trip_with_one_subject_is_refused(self, scanned: AuditRun) -> None:
+        exit_code, _ = scanned.run_command(
             'add',
             '--path',
             'src/shop/codec.py',
@@ -139,9 +139,8 @@ class TestAdd:
         assert exit_code == ExitCode.CANNOT_RUN
 
     @pytest.mark.regression
-    def test_a_test_rewrite_on_source_is_refused(self, audit: AuditRun) -> None:
-        audit.run_command('scan')
-        exit_code, _ = audit.run_command(
+    def test_a_test_rewrite_on_source_is_refused(self, scanned: AuditRun) -> None:
+        exit_code, _ = scanned.run_command(
             'add',
             '--path',
             'src/shop/codec.py',
@@ -156,9 +155,8 @@ class TestAdd:
         )
         assert exit_code == ExitCode.CANNOT_RUN
 
-    def test_a_property_on_source_plans_a_new_test_file(self, audit: AuditRun) -> None:
-        audit.run_command('scan')
-        audit.run_command(
+    def test_a_property_on_source_plans_a_new_test_file(self, scanned: AuditRun) -> None:
+        scanned.run_command(
             'add',
             '--path',
             'src/shop/codec.py',
@@ -171,7 +169,7 @@ class TestAdd:
             '--subject',
             'decode_order',
         )
-        audit.run_command('plan', '--pick', 'property')
-        [work_slice] = audit.read_plan().slices
+        scanned.run_command('plan', '--pick', 'property')
+        [work_slice] = scanned.read_plan().slices
         [test_file] = work_slice.files
         assert test_file == 'tests/unit/shop/test_codec_properties.py'

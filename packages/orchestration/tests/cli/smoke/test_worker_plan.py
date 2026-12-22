@@ -59,78 +59,98 @@ def plan_run(tmp_path: Path) -> PlanRun:
     return PlanRun(sample=sample, root=sample.root)
 
 
+@pytest.fixture
+def ordered_run(plan_run: PlanRun) -> PlanRun:
+    plan_run.write_plan(ORDERED_PLAN)
+    return plan_run
+
+
 class TestCheck:
-    def test_an_ordered_plan_runs_in_two_waves(self, plan_run: PlanRun) -> None:
-        plan_run.write_plan(ORDERED_PLAN)
+    @pytest.fixture
+    def keyed_run(self, plan_run: PlanRun) -> PlanRun:
+        plan_run.write_plan(BUILD_KEYS + ORDERED_PLAN)
+        return plan_run
+
+    @pytest.fixture
+    def contended_run(self, plan_run: PlanRun) -> PlanRun:
+        plan_run.write_plan(CONTENDED_PLAN)
+        return plan_run
+
+    @pytest.fixture
+    def unknown_key_run(self, plan_run: PlanRun) -> PlanRun:
+        plan_run.write_plan(ORDERED_PLAN.replace('goal:', 'goals:'))
+        return plan_run
+
+    def assert_check_exits(self, plan_run: PlanRun, expected: ExitCode) -> str:
         exit_code, output = plan_run.run_command('check')
-        assert exit_code == ExitCode.CLEAN
+        assert exit_code == expected
+        return output
+
+    def test_an_ordered_plan_runs_in_two_waves(self, ordered_run: PlanRun) -> None:
+        output = self.assert_check_exits(ordered_run, ExitCode.CLEAN)
         assert 'Wave 2' in output
 
-    def test_a_plan_without_the_build_keys_passes_with_warnings(self, plan_run: PlanRun) -> None:
-        plan_run.write_plan(ORDERED_PLAN)
-        exit_code, output = plan_run.run_command('check')
+    def test_a_plan_without_the_build_keys_passes_with_warnings(self, ordered_run: PlanRun) -> None:
+        output = self.assert_check_exits(ordered_run, ExitCode.CLEAN)
         warnings = [line for line in output.splitlines() if line.startswith('warning: ')]
-        assert exit_code == ExitCode.CLEAN
         assert {line.split()[-2] for line in warnings} == {
             'conventions',
             'check_commands',
             'stages',
         }
 
-    def test_a_plan_with_the_build_keys_gets_no_warning(self, plan_run: PlanRun) -> None:
-        plan_run.write_plan(BUILD_KEYS + ORDERED_PLAN)
-        exit_code, output = plan_run.run_command('check')
-        assert exit_code == ExitCode.CLEAN
+    def test_a_plan_with_the_build_keys_gets_no_warning(self, keyed_run: PlanRun) -> None:
+        output = self.assert_check_exits(keyed_run, ExitCode.CLEAN)
         assert 'warning:' not in output
 
-    def test_a_plan_with_problems_still_gets_warnings(self, plan_run: PlanRun) -> None:
-        plan_run.write_plan(CONTENDED_PLAN)
-        exit_code, output = plan_run.run_command('check')
-        assert exit_code == ExitCode.PROBLEMS
+    def test_a_plan_with_problems_still_gets_warnings(self, contended_run: PlanRun) -> None:
+        output = self.assert_check_exits(contended_run, ExitCode.PROBLEMS)
         assert 'records no check commands' in output
 
-    def test_contended_slices_are_problems(self, plan_run: PlanRun) -> None:
-        plan_run.write_plan(CONTENDED_PLAN)
-        exit_code, output = plan_run.run_command('check')
-        assert exit_code == ExitCode.PROBLEMS
+    def test_contended_slices_are_problems(self, contended_run: PlanRun) -> None:
+        output = self.assert_check_exits(contended_run, ExitCode.PROBLEMS)
         assert 'src/demo/urls.py' in output
 
-    def test_an_unknown_key_cannot_run(self, plan_run: PlanRun) -> None:
-        plan_run.write_plan(ORDERED_PLAN.replace('goal:', 'goals:'))
-        exit_code, _ = plan_run.run_command('check')
-        assert exit_code == ExitCode.CANNOT_RUN
+    def test_an_unknown_key_cannot_run(self, unknown_key_run: PlanRun) -> None:
+        self.assert_check_exits(unknown_key_run, ExitCode.CANNOT_RUN)
 
 
 class TestBriefAndScope:
-    def test_a_brief_names_the_slice_files(self, plan_run: PlanRun) -> None:
-        plan_run.write_plan(ORDERED_PLAN)
-        _, output = plan_run.run_command('brief', 'use-policy')
+    @pytest.fixture
+    def started_run(self, ordered_run: PlanRun) -> PlanRun:
+        ordered_run.run_command('start')
+        return ordered_run
+
+    @pytest.fixture
+    def changed_inside_run(self, started_run: PlanRun) -> PlanRun:
+        started_run.sample.write_files({'src/demo/urls.py': 'URLS = ("a",)\n'})
+        return started_run
+
+    @pytest.fixture
+    def changed_outside_run(self, started_run: PlanRun) -> PlanRun:
+        started_run.sample.write_files({'src/demo/extra.py': 'EXTRA = 1\n'})
+        return started_run
+
+    def test_a_brief_names_the_slice_files(self, ordered_run: PlanRun) -> None:
+        _, output = ordered_run.run_command('brief', 'use-policy')
         assert 'src/demo/urls.py' in output
 
-    def test_a_change_inside_the_plan_stays_in_scope(self, plan_run: PlanRun) -> None:
-        plan_run.write_plan(ORDERED_PLAN)
-        plan_run.run_command('start')
-        plan_run.sample.write_files({'src/demo/urls.py': 'URLS = ("a",)\n'})
-        exit_code, _ = plan_run.run_command('scope', '--slice', 'use-policy')
+    def test_a_change_inside_the_plan_stays_in_scope(self, changed_inside_run: PlanRun) -> None:
+        exit_code, _ = changed_inside_run.run_command('scope', '--slice', 'use-policy')
         assert exit_code == ExitCode.CLEAN
 
-    def test_a_change_outside_the_plan_strays(self, plan_run: PlanRun) -> None:
-        plan_run.write_plan(ORDERED_PLAN)
-        plan_run.run_command('start')
-        plan_run.sample.write_files({'src/demo/extra.py': 'EXTRA = 1\n'})
-        exit_code, output = plan_run.run_command('scope')
+    def test_a_change_outside_the_plan_strays(self, changed_outside_run: PlanRun) -> None:
+        exit_code, output = changed_outside_run.run_command('scope')
         assert exit_code == ExitCode.PROBLEMS
         assert 'src/demo/extra.py' in output
 
-    def test_scope_before_start_cannot_run(self, plan_run: PlanRun) -> None:
-        plan_run.write_plan(ORDERED_PLAN)
-        exit_code, _ = plan_run.run_command('scope')
+    def test_scope_before_start_cannot_run(self, ordered_run: PlanRun) -> None:
+        exit_code, _ = ordered_run.run_command('scope')
         assert exit_code == ExitCode.CANNOT_RUN
 
-    def test_a_brief_names_the_plugin_tools_folder(self, plan_run: PlanRun) -> None:
-        plan_run.write_plan(ORDERED_PLAN)
-        tools_folder = plan_run.root.joinpath('plugin', 'bin')
-        _, output = plan_run.run_command(
+    def test_a_brief_names_the_plugin_tools_folder(self, ordered_run: PlanRun) -> None:
+        tools_folder = ordered_run.root.joinpath('plugin', 'bin')
+        _, output = ordered_run.run_command(
             '--plugin-root', str(tools_folder.parent), 'brief', 'add-policy'
         )
         assert str(tools_folder) in output
@@ -227,6 +247,11 @@ class TestLockedProjectWins:
         member.joinpath('uv.lock').write_text('', encoding='utf-8')
         return member
 
+    @pytest.fixture
+    def unlocked_table_folder(self, tmp_path: Path) -> Path:
+        tmp_path.joinpath('pyproject.toml').write_text(self.member_table, encoding='utf-8')
+        return tmp_path
+
     def test_a_member_prints_what_the_workspace_root_prints(
         self, uv_project: Path, member: Path
     ) -> None:
@@ -241,13 +266,18 @@ class TestLockedProjectWins:
         _, output, _ = run_project(nested_project)
         assert f'project folder: {nested_project} (run the check commands there)' in output
 
-    def test_a_uv_table_counts_when_no_folder_is_locked(self, tmp_path: Path) -> None:
-        tmp_path.joinpath('pyproject.toml').write_text(self.member_table, encoding='utf-8')
-        exit_code, _, _ = run_project(tmp_path)
+    def test_a_uv_table_counts_when_no_folder_is_locked(self, unlocked_table_folder: Path) -> None:
+        exit_code, _, _ = run_project(unlocked_table_folder)
         assert exit_code == ExitCode.CLEAN
 
 
 class TestProject:
+    @pytest.fixture
+    def plain_folder(self, tmp_path: Path) -> Path:
+        folder = tmp_path.joinpath('plain')
+        folder.mkdir()
+        return folder
+
     def test_a_uv_project_lists_the_check_commands_it_has(self, uv_project: Path) -> None:
         exit_code, output, _ = run_project(uv_project)
         assert exit_code == ExitCode.CLEAN
@@ -255,10 +285,8 @@ class TestProject:
         assert 'uv run pytest -q' in output
         assert 'missing: type checker' in output
 
-    def test_a_folder_without_uv_cannot_run(self, tmp_path: Path) -> None:
-        folder = tmp_path.joinpath('plain')
-        folder.mkdir()
-        exit_code, _, error = run_project(folder)
+    def test_a_folder_without_uv_cannot_run(self, plain_folder: Path) -> None:
+        exit_code, _, error = run_project(plain_folder)
         assert exit_code == ExitCode.CANNOT_RUN
         assert 'only uv projects are supported' in error
         assert 'uv.toml' in error

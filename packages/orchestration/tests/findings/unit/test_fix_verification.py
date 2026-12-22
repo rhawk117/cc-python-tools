@@ -1,3 +1,5 @@
+from collections import Counter
+from itertools import pairwise
 from typing import TYPE_CHECKING
 
 import msgspec
@@ -71,9 +73,12 @@ class TestFixVerification:
             record=record.mark_picked(record.findings), rescanned=create_record([])
         )
         verification_report = verification.verify_fixes()
-        sorted_apart = (
-            verification_report.reread,
-            verification_report.fixed,
-            verification_report.remaining,
-        )
-        assert sorted_apart == (record.findings, (), ())
+        out_of_order = {
+            (earlier.number, later.number)
+            for earlier, later in pairwise(verification_report.reread)
+            if earlier.number >= later.number
+        }
+        assert Counter(verification_report.reread) == Counter(record.findings)
+        assert not out_of_order
+        assert not verification_report.fixed
+        assert not verification_report.remaining

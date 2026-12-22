@@ -1,6 +1,7 @@
 from collections import Counter
 from typing import TYPE_CHECKING
 
+import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 from worker_orchestration.findings.domain import FindingDraft
@@ -58,6 +59,10 @@ class TestUpgradePlanner:
         draft_candidate('state-machine', 'src/pkg/a.py', ('Cart', 'add', 'remove')),
     ))
 
+    @pytest.fixture
+    def round_trip_record(self) -> FindingsRecord:
+        return create_record([draft_candidate('round-trip', 'src/pkg/a.py', ('encode', 'decode'))])
+
     @given(names=test_names)
     def test_deletions_come_in_small_batches(self, *, names: list[str]) -> None:
         plan = plan_candidates(dead_weight_record(names))
@@ -87,18 +92,14 @@ class TestUpgradePlanner:
         agents = {item.name.partition('-')[0] for item in plan.slices}
         assert agents == {'rewrite'}
 
-    def test_claims_are_left_for_the_orchestrator(self) -> None:
-        record = create_record([
-            draft_candidate('round-trip', 'src/pkg/a.py', ('encode', 'decode'))
-        ])
-        issues = PlanPolicy(plan=plan_candidates(record)).get_plan_issues()
+    def test_claims_are_left_for_the_orchestrator(self, round_trip_record: FindingsRecord) -> None:
+        issues = PlanPolicy(plan=plan_candidates(round_trip_record)).get_plan_issues()
         assert {type(issue) for issue in issues} == {UnfinishedSliceError}
 
-    def test_a_new_property_lands_beside_the_tests_of_its_module(self) -> None:
-        record = create_record([
-            draft_candidate('round-trip', 'src/pkg/a.py', ('encode', 'decode'))
-        ])
-        [work_slice] = plan_candidates(record).slices
+    def test_a_new_property_lands_beside_the_tests_of_its_module(
+        self, round_trip_record: FindingsRecord
+    ) -> None:
+        [work_slice] = plan_candidates(round_trip_record).slices
         [test_file] = work_slice.files
         assert test_file == 'tests/unit/test_a_properties.py'
 

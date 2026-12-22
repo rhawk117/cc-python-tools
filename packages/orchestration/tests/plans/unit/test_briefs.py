@@ -1,3 +1,4 @@
+from itertools import product
 from typing import TYPE_CHECKING
 
 import msgspec
@@ -8,7 +9,9 @@ from worker_orchestration.plans.domain import WorkPlan
 from worker_orchestration.testing.plans import ordered_plans
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Iterable, Sequence
+
+    from worker_orchestration.plans.domain import WorkSlice
 
 check_commands = st.from_regex(r'uv run [a-z]{1,8}', fullmatch=True)
 contract_paths = st.from_regex(r'docs/[a-z]{1,8}\.md', fullmatch=True)
@@ -28,67 +31,45 @@ def plans_with_choices(draw: st.DrawFn) -> WorkPlan:
 
 
 class TestBriefWriter:
+    def find_unstated_texts(
+        self, plan: WorkPlan, expected: Iterable[tuple[WorkSlice, str]]
+    ) -> set[tuple[str, str]]:
+        brief_writer = BriefWriter(plan=plan)
+        return {
+            (work_slice.name, text)
+            for work_slice, text in expected
+            if text not in brief_writer.render_brief(work_slice)
+        }
+
     @given(plan=ordered_plans())
     def test_a_brief_names_every_file_of_its_slice(self, *, plan: WorkPlan) -> None:
-        brief_writer = BriefWriter(plan=plan)
-        unnamed = {
-            (work_slice.name, path)
-            for work_slice in plan.slices
-            for path in work_slice.files
-            if path not in brief_writer.render_brief(work_slice)
-        }
-        assert not unnamed
+        files = ((work_slice, path) for work_slice in plan.slices for path in work_slice.files)
+        assert not self.find_unstated_texts(plan, files)
 
     @given(plan=ordered_plans())
     def test_a_brief_states_how_to_tell_it_is_done(self, *, plan: WorkPlan) -> None:
-        brief_writer = BriefWriter(plan=plan)
-        missing = {
-            work_slice.name
-            for work_slice in plan.slices
-            if work_slice.done_when not in brief_writer.render_brief(work_slice)
-        }
-        assert not missing
+        checks = ((work_slice, work_slice.done_when) for work_slice in plan.slices)
+        assert not self.find_unstated_texts(plan, checks)
 
     @given(plan=plans_with_choices())
     def test_a_brief_states_the_convention_choice(self, *, plan: WorkPlan) -> None:
-        brief_writer = BriefWriter(plan=plan)
-        missing = {
-            work_slice.name
-            for work_slice in plan.slices
-            if f'Conventions: {plan.conventions}.' not in brief_writer.render_brief(work_slice)
-        }
-        assert not missing
+        choices = product(plan.slices, [f'Conventions: {plan.conventions}.'])
+        assert not self.find_unstated_texts(plan, choices)
 
     @given(plan=plans_with_choices())
     def test_a_brief_lists_every_check_command(self, *, plan: WorkPlan) -> None:
-        brief_writer = BriefWriter(plan=plan)
-        missing = {
-            (work_slice.name, command)
-            for work_slice in plan.slices
-            for command in plan.check_commands
-            if command not in brief_writer.render_brief(work_slice)
-        }
-        assert not missing
+        commands = product(plan.slices, plan.check_commands)
+        assert not self.find_unstated_texts(plan, commands)
 
     @given(plan=plans_with_choices())
     def test_a_brief_names_the_contract_file(self, *, plan: WorkPlan) -> None:
-        brief_writer = BriefWriter(plan=plan)
-        missing = {
-            work_slice.name
-            for work_slice in plan.slices
-            if f'Contract file: {plan.contract_file}.' not in brief_writer.render_brief(work_slice)
-        }
-        assert not missing
+        contracts = product(plan.slices, [f'Contract file: {plan.contract_file}.'])
+        assert not self.find_unstated_texts(plan, contracts)
 
     @given(plan=ordered_plans())
     def test_a_plan_without_a_recorded_choice_says_so(self, *, plan: WorkPlan) -> None:
-        brief_writer = BriefWriter(plan=plan)
-        silent = {
-            work_slice.name
-            for work_slice in plan.slices
-            if 'Conventions: no choice recorded.' not in brief_writer.render_brief(work_slice)
-        }
-        assert not silent
+        choices = product(plan.slices, ['Conventions: no choice recorded.'])
+        assert not self.find_unstated_texts(plan, choices)
 
 
 class TestPlanWithoutChoices:

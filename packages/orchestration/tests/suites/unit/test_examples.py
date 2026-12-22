@@ -1,5 +1,6 @@
 import ast
 import textwrap
+from typing import TYPE_CHECKING
 
 import pytest
 from hypothesis import given
@@ -11,6 +12,9 @@ from worker_orchestration.suites.examples import (
     SuiteModuleSurvey,
 )
 from worker_orchestration.suites.options import SuiteOptions
+
+if TYPE_CHECKING:
+    from worker_orchestration.findings.domain import FindingDraft
 
 callee_names = st.from_regex(r'fn_[a-z_]{0,8}', fullmatch=True)
 
@@ -28,55 +32,58 @@ def write_examples(callee: str, count: int) -> str:
 
 
 class TestCaseTables:
+    def find_table_subjects(self, source: str) -> set[tuple[str, ...]]:
+        finder = CaseTableFinder(survey=survey_source(source))
+        return {table.subjects for table in finder.find_parametrize_tables()}
+
     def test_a_parametrized_test_is_a_table(self) -> None:
-        survey = survey_source("""
+        subjects = self.find_table_subjects("""
             import pytest
 
             @pytest.mark.parametrize('value', [1, 2, 3])
             def test_value(value):
                 assert value
         """)
-        tables = CaseTableFinder(survey=survey).find_parametrize_tables()
-        assert {table.subjects for table in tables} == {('test_value',)}
+        assert subjects == {('test_value',)}
 
     def test_a_fixture_with_params_is_a_table(self) -> None:
-        survey = survey_source("""
+        subjects = self.find_table_subjects("""
             import pytest
 
             @pytest.fixture(params=['a', 'b'])
             def backend(request):
                 return request.param
         """)
-        tables = CaseTableFinder(survey=survey).find_parametrize_tables()
-        assert {table.subjects for table in tables} == {('backend',)}
+        assert subjects == {('backend',)}
 
     def test_a_given_test_is_not_a_table(self) -> None:
-        survey = survey_source("""
+        subjects = self.find_table_subjects("""
             from hypothesis import given, strategies as st
 
             @given(st.integers())
             def test_value(value):
                 assert value == value
         """)
-        assert not CaseTableFinder(survey=survey).find_parametrize_tables()
+        assert not subjects
 
 
 class TestExampleClusters:
+    def find_clusters(self, callee: str, count: int) -> list[FindingDraft]:
+        survey = survey_source(write_examples(callee, count))
+        return ExampleClusterFinder(survey=survey).find_example_clusters()
+
     @given(callee=callee_names, count=st.integers(SuiteOptions().example_cluster_size, 8))
     def test_enough_literal_examples_form_a_cluster(self, *, callee: str, count: int) -> None:
-        survey = survey_source(write_examples(callee, count))
-        clusters = ExampleClusterFinder(survey=survey).find_example_clusters()
+        clusters = self.find_clusters(callee, count)
         assert {cluster.matched for cluster in clusters} == {callee}
 
     @given(callee=callee_names, count=st.integers(0, SuiteOptions().example_cluster_size - 1))
     def test_too_few_examples_are_no_cluster(self, *, callee: str, count: int) -> None:
-        survey = survey_source(write_examples(callee, count))
-        assert not ExampleClusterFinder(survey=survey).find_example_clusters()
+        assert not self.find_clusters(callee, count)
 
     @given(callee=callee_names, count=st.integers(SuiteOptions().example_cluster_size, 8))
     def test_a_cluster_names_every_test_in_it(self, *, callee: str, count: int) -> None:
-        survey = survey_source(write_examples(callee, count))
-        [cluster] = ExampleClusterFinder(survey=survey).find_example_clusters()
+        [cluster] = self.find_clusters(callee, count)
         assert set(cluster.subjects) == {f'test_case_{index}' for index in range(count)}
 
 

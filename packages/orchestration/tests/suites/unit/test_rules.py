@@ -15,9 +15,10 @@ subject_names = st.from_regex(r'[a-z_]{1,8}', fullmatch=True)
 
 
 def create_policy(rule: str, subjects: list[str], *, on_tests: bool) -> CandidatePolicy:
+    path = TEST_PATH if on_tests else SOURCE_PATH
     return CandidatePolicy(
         rule=rule,
-        path=TEST_PATH if on_tests else SOURCE_PATH,
+        path=path,
         subjects=subjects,
         test_paths=frozenset({TEST_PATH}),
     )

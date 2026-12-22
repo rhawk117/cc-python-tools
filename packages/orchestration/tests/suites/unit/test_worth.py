@@ -48,6 +48,13 @@ def name_function(junit_name: str) -> str:
 
 
 class TestDeadWeight:
+    @pytest.fixture
+    def regression_ledger(self) -> WorthLedger:
+        return WorthLedger(
+            test_paths=frozenset({TEST_PATH}),
+            regression_tests=frozenset({NamedTest(path=TEST_PATH, name='test_idle')}),
+        )
+
     @pytest.mark.regression
     @given(killers=killer_sets)
     @example(
@@ -90,13 +97,9 @@ class TestDeadWeight:
         ])
         assert mark_dead([summary]) == {'test_a'}
 
-    def test_a_regression_test_is_kept(self) -> None:
-        ledger = WorthLedger(
-            test_paths=frozenset({TEST_PATH}),
-            regression_tests=frozenset({NamedTest(path=TEST_PATH, name='test_idle')}),
-        )
+    def test_a_regression_test_is_kept(self, regression_ledger: WorthLedger) -> None:
         summary = create_summary([], ['tests.unit.test_a::test_idle'])
-        assert not ledger.draft_dead_weight([summary])
+        assert not regression_ledger.draft_dead_weight([summary])
 
 
 class TestJunitNames:

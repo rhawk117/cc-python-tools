@@ -6,6 +6,7 @@ from hypothesis import strategies as st
 from worker_orchestration.plans.policy import (
     DuplicateSliceNameError,
     FileContentionError,
+    InvalidPlanError,
     MissingModuleError,
     PlanPolicy,
     UnknownDependencyError,
@@ -31,6 +32,11 @@ def create_test_slice(name: str, module: str) -> WorkSlice:
     return msgspec.structs.replace(test_slice, agent='hypothetically', module=module)
 
 
+def find_issues[IssueT: InvalidPlanError](plan: WorkPlan, kind: type[IssueT]) -> list[IssueT]:
+    issues = PlanPolicy(plan=plan).get_plan_issues()
+    return [issue for issue in issues if isinstance(issue, kind)]
+
+
 class TestPlanPolicy:
     @given(plan=ordered_plans())
     def test_ordered_slices_on_their_own_files_pass(self, *, plan: WorkPlan) -> None:
@@ -41,8 +47,7 @@ class TestPlanPolicy:
         self, *, names: list[str], shared_path: str
     ) -> None:
         plan = create_plan([create_slice(name, [shared_path]) for name in names])
-        issues = PlanPolicy(plan=plan).get_plan_issues()
-        contended = {issue.path for issue in issues if isinstance(issue, FileContentionError)}
+        contended = {issue.path for issue in find_issues(plan, FileContentionError)}
         assert contended == {shared_path}
 
     @given(names=slice_name_pairs, shared_path=source_paths)
@@ -61,8 +66,8 @@ class TestPlanPolicy:
             create_slice(name, [f'tests/unit/test_{name}.py']),
             agent='hypothetically',
         )
-        issues = PlanPolicy(plan=create_plan([test_slice])).get_plan_issues()
-        reported = {type(issue) for issue in issues}
+        plan = create_plan([test_slice])
+        reported = {type(issue) for issue in find_issues(plan, InvalidPlanError)}
         assert reported == {MissingModuleError}
 
     @given(names=slice_name_pairs, module=source_paths)
@@ -74,10 +79,7 @@ class TestPlanPolicy:
             create_slice(source_name, [module]),
             create_test_slice(test_name, module),
         ])
-        issues = PlanPolicy(plan=plan).get_plan_issues()
-        unordered = {
-            issue.source_slice for issue in issues if isinstance(issue, UnorderedTestSliceError)
-        }
+        unordered = {issue.source_slice for issue in find_issues(plan, UnorderedTestSliceError)}
         assert unordered == {source_name}
 
     @given(names=slice_name_pairs, module=source_paths)
@@ -97,10 +99,8 @@ class TestPlanPolicy:
         work_slice = msgspec.structs.replace(
             create_slice(name, [f'src/{name}.py']), after=(missing,)
         )
-        issues = PlanPolicy(plan=create_plan([work_slice])).get_plan_issues()
-        dependencies = {
-            issue.dependency for issue in issues if isinstance(issue, UnknownDependencyError)
-        }
+        plan = create_plan([work_slice])
+        dependencies = {issue.dependency for issue in find_issues(plan, UnknownDependencyError)}
         assert dependencies == {missing}
 
     @given(name=slice_names)
@@ -109,10 +109,7 @@ class TestPlanPolicy:
             create_slice(name, [f'src/{name}.py']),
             create_slice(name, [f'lib/{name}.py']),
         ])
-        issues = PlanPolicy(plan=plan).get_plan_issues()
-        duplicated = {
-            issue.slice_name for issue in issues if isinstance(issue, DuplicateSliceNameError)
-        }
+        duplicated = {issue.slice_name for issue in find_issues(plan, DuplicateSliceNameError)}
         assert duplicated == {name}
 
 
@@ -147,6 +144,5 @@ class TestSlicePaths:
     @given(name=slice_names, path=unsafe_paths)
     def test_a_path_outside_repository_form_is_reported(self, *, name: str, path: str) -> None:
         plan = create_plan([create_slice(name, [path])])
-        issues = PlanPolicy(plan=plan).get_plan_issues()
-        unsafe = {issue.path for issue in issues if isinstance(issue, UnsafeSlicePathError)}
+        unsafe = {issue.path for issue in find_issues(plan, UnsafeSlicePathError)}
         assert unsafe == {path}
