@@ -75,6 +75,16 @@ def summarize_tool_run(name: str, completed: CompletedTool) -> Finding:
     return Finding(check=name, status=status, detail=completed.tail)
 
 
+def kill_process_tree(process: asyncio.subprocess.Process) -> None:
+    if sys.platform == 'win32':
+        with suppress(ProcessLookupError):
+            process.kill()
+        return
+
+    with suppress(ProcessLookupError):
+        os.killpg(process.pid, signal.SIGKILL)
+
+
 async def run_process(command: Sequence[str], options: CheckOptions) -> CompletedTool:
     process = await asyncio.create_subprocess_exec(
         *command,
@@ -86,9 +96,7 @@ async def run_process(command: Sequence[str], options: CheckOptions) -> Complete
         async with asyncio.timeout(options.tool_timeout_seconds):
             stdout, stderr = await process.communicate()
     except TimeoutError, asyncio.CancelledError:
-        with suppress(ProcessLookupError):
-            os.killpg(process.pid, signal.SIGKILL)
-
+        kill_process_tree(process)
         await process.wait()
         raise
 
