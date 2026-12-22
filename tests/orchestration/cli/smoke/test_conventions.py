@@ -154,3 +154,24 @@ class TestAdd:
         )
         refused = (exit_code, '--instruction-file' in error)
         assert refused == (ExitCode.CANNOT_RUN, True)
+
+
+class TestScanConventionChoice:
+    def test_the_project_choice_reports_no_plugin_finding(
+        self, conventions: ConventionsRun
+    ) -> None:
+        exit_code, _ = conventions.run_command('scan', '--conventions', 'project')
+        sources = {finding.source for finding in conventions.read_record().findings}
+        assert (exit_code, sources) == (ExitCode.CLEAN, set())
+
+    def test_the_plugin_choice_reports_both_checkers(self, conventions: ConventionsRun) -> None:
+        exit_code, _ = conventions.run_command('scan', '--conventions', 'plugin')
+        sources = {finding.source for finding in conventions.read_record().findings}
+        assert (exit_code, sources) == (ExitCode.FINDINGS, {'python-idioms', 'test-idioms'})
+
+    def test_the_plugin_where_silent_choice_reports_both_checkers(
+        self, conventions: ConventionsRun
+    ) -> None:
+        exit_code, _ = conventions.run_command('scan', '--conventions', 'plugin-where-silent')
+        sources = {finding.source for finding in conventions.read_record().findings}
+        assert (exit_code, sources) == (ExitCode.FINDINGS, {'python-idioms', 'test-idioms'})

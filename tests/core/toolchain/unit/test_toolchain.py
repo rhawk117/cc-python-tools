@@ -1,3 +1,4 @@
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
 from hypothesis import given
@@ -20,6 +21,12 @@ NOTHING_CONFIGURED = Toolchain(
     type_checkers=(),
     test_runners=(),
 )
+
+
+@dataclass(slots=True, kw_only=True, frozen=True)
+class ConfigFileCase:
+    filename: str
+    expected: Toolchain
 
 
 def toml_array(names: tuple[str, ...]) -> str:
@@ -59,6 +66,59 @@ class TestReadToolchain:
     ))
     black_setups = st.sampled_from(('dependency', 'optional', 'group', 'table'))
     mypy_setups = st.sampled_from(('config', 'table', 'dependency', 'optional', 'group'))
+    config_file_cases = st.sampled_from((
+        ConfigFileCase(
+            filename='ruff.toml',
+            expected=replace(NOTHING_CONFIGURED, formatters=('ruff',), linters=('ruff',)),
+        ),
+        ConfigFileCase(
+            filename='.ruff.toml',
+            expected=replace(NOTHING_CONFIGURED, formatters=('ruff',), linters=('ruff',)),
+        ),
+        ConfigFileCase(
+            filename='ty.toml', expected=replace(NOTHING_CONFIGURED, type_checkers=('ty',))
+        ),
+        ConfigFileCase(
+            filename='pytest.toml', expected=replace(NOTHING_CONFIGURED, test_runners=('pytest',))
+        ),
+        ConfigFileCase(
+            filename='.pytest.toml', expected=replace(NOTHING_CONFIGURED, test_runners=('pytest',))
+        ),
+        ConfigFileCase(
+            filename='pytest.ini', expected=replace(NOTHING_CONFIGURED, test_runners=('pytest',))
+        ),
+        ConfigFileCase(
+            filename='.pytest.ini', expected=replace(NOTHING_CONFIGURED, test_runners=('pytest',))
+        ),
+        ConfigFileCase(
+            filename='mypy.ini', expected=replace(NOTHING_CONFIGURED, type_checkers=('mypy',))
+        ),
+        ConfigFileCase(
+            filename='.mypy.ini', expected=replace(NOTHING_CONFIGURED, type_checkers=('mypy',))
+        ),
+        ConfigFileCase(
+            filename='pyrightconfig.json',
+            expected=replace(NOTHING_CONFIGURED, type_checkers=('pyright',)),
+        ),
+        ConfigFileCase(
+            filename='.flake8', expected=replace(NOTHING_CONFIGURED, linters=('flake8',))
+        ),
+        ConfigFileCase(
+            filename='pylintrc', expected=replace(NOTHING_CONFIGURED, linters=('pylint',))
+        ),
+        ConfigFileCase(
+            filename='.pylintrc', expected=replace(NOTHING_CONFIGURED, linters=('pylint',))
+        ),
+        ConfigFileCase(
+            filename='pylintrc.toml', expected=replace(NOTHING_CONFIGURED, linters=('pylint',))
+        ),
+        ConfigFileCase(
+            filename='.pylintrc.toml', expected=replace(NOTHING_CONFIGURED, linters=('pylint',))
+        ),
+        ConfigFileCase(
+            filename='.style.yapf', expected=replace(NOTHING_CONFIGURED, formatters=('yapf',))
+        ),
+    ))
 
     def project_folder(self, factory: pytest.TempPathFactory, files: ProjectFiles) -> Path:
         folder = factory.mktemp('project')
@@ -111,3 +171,11 @@ class TestReadToolchain:
         )
 
         assert read_toolchain(folder) == black_and_mypy
+
+    @given(case=config_file_cases)
+    def test_a_config_file_names_its_tool(
+        self, tmp_path_factory: pytest.TempPathFactory, *, case: ConfigFileCase
+    ) -> None:
+        folder = self.project_folder(tmp_path_factory, ((case.filename, ''),))
+
+        assert read_toolchain(folder) == case.expected
