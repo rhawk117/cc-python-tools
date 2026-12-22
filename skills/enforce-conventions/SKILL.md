@@ -16,29 +16,41 @@ compatibility: Needs uv and git. Runs this plugin's conventions, worker-plan, id
 
 You hold the rules and make every judgment. The tools number findings, plan the fixes and recheck them; readers gather what each judgment needs; the workers make every edit. Nothing gets fixed until the user picks it.
 
+This skill edits no project code itself: you write only under `.python-agent-tools/`. The skill sets no `disallowed-tools`, so this rule is stated here and holds for you.
+
 ## Tools
 
 This plugin's `bin/` tools are on the Bash tool's PATH while the plugin is enabled: run them by name, from inside the repository. State goes to `.python-agent-tools/` at the repository root, which ignores itself in git.
 
 | Command | Does |
 | --- | --- |
-| `conventions scan [PATHS] [--base REF]` | runs both checkers, numbers the findings, maps instruction files to the files they govern; exit 1 means open findings |
-| `conventions add --path P --line N --rule NAME --message TEXT --instruction-file F [--write TEXT] [--severity error]` | records a finding you judged against an instruction file |
+| `conventions scan [PATHS] [--base REF] [--conventions {project,plugin,plugin-where-silent}]` | runs both checkers (`project` skips the plugin's rules), numbers the findings, maps instruction files to the files they govern; exit 1 means open findings |
+| `conventions add --path P --line N --rule NAME --message TEXT --instruction-file F [--write TEXT] [--severity error]` | records a finding you judged against an instruction file; `--source {instructions,review}` defaults to `instructions`, which this skill keeps, and `--evidence TEXT` says what shows the problem |
 | `conventions leave N... --reason TEXT` | sets findings aside; the reason shows in the report |
 | `conventions report [--format json]` | prints the record |
 | `conventions plan --pick EXPR` | writes `.python-agent-tools/plan.yaml`: one slice per file, routed to the right agent |
-| `worker-plan check`, `start`, `brief SLICE`, `scope [--slice SLICE]` | validates, baselines, briefs and scope-checks the plan |
+| `worker-plan project`, `check`, `start`, `brief SLICE`, `scope [--slice SLICE]` | prints the project's check commands; validates, baselines, briefs and scope-checks the plan |
 | `conventions verify` | rescans the picked findings' files: fixed, still reported, new, and what to reread |
 
 Exit 2 from any command means it could not run: report its message and stop.
 
-## 1. Settle the scope
+## 1. Check the project, settle the scope and the conventions
 
-Take it from the request: `--base main` (or the branch's base) for a branch, paths for a folder, nothing for the whole repository. When the request names none, ask with AskUserQuestion: branch diff, a path, or the whole repository. On a large repository, offer a path or the branch first: the scan is cheap, the triage is not.
+Run `worker-plan project` first. When it exits with an error, stop and give the user its message. Otherwise keep the check commands it prints and any `missing: KIND` line.
+
+Take the scope from the request: `--base main` (or the branch's base) for a branch, paths for a folder, nothing for the whole repository. Then ask with one AskUserQuestion call that holds:
+
+- **Scope**, only when the request names none: branch diff, a path, or the whole repository. On a large repository, offer a path or the branch first: the scan is cheap, the triage is not.
+- **Conventions**, recommended first, one sentence each:
+  - `plugin-where-silent`: the project's instruction files decide wherever they speak, and this plugin's python-design rules decide where they are silent.
+  - `project`: only the project's instruction files decide; this plugin's rules are not applied.
+  - `plugin`: this plugin's python-design rules decide.
+
+Never take the conventions answer from an earlier `plan.yaml`.
 
 ## 2. Scan, fan out, judge
 
-Run `conventions scan`, and read every instruction file it lists yourself, with the files it `@import`s. Note each convention the checkers do not already cover. When a convention contradicts a checker rule, another instruction file or the repository's ruff or ty config, stop and ask the user which wins, naming both sources.
+Run `conventions scan [PATHS] [--base REF] --conventions CHOICE`, and read every instruction file it lists yourself, with the files it `@import`s. Note each convention the checkers do not already cover. With `project`, check only the instruction files: the scan skips the plugin's rules. Where an instruction file and a checker rule conflict, the instruction file wins under `plugin-where-silent` and the plugin's rule wins under `plugin`, so do not ask about it. When two instruction files disagree, or one contradicts the repository's ruff or ty config, stop and ask the user which wins, naming both sources.
 
 Then dispatch `python-agent-tools:python-reader` in parallel, one question per dispatch, written as `${CLAUDE_PLUGIN_ROOT}/skills/implement/references/reader-questions.md` describes. Two kinds go out together:
 
@@ -54,31 +66,31 @@ Judge what comes back with `references/judging-findings.md`, opening the cited l
 
 ## 3. Report and ask
 
-Run `conventions report` and show its output unchanged. Name any open finding whose fix would change a public signature, a dependency or tool config, since its worker will block on it. Then ask with AskUserQuestion: every open finding (`all`), errors only (`errors`), numbers, ranges or rule names the user types, or none. When one rule dominates, offer a few files of it first, to see the fix before it lands everywhere.
+Run `conventions report` and show its output unchanged. Name any open finding whose fix would change a public signature, a dependency or tool config, since its worker will block on it. Then ask with AskUserQuestion: every open finding (`all`), errors only (`errors`), numbers, ranges or rule names the user types, or none. When one rule dominates, offer a few files of it first, to see the fix before it lands everywhere. The pick is the user's approval of the plan.
 
 ## 4. Plan
 
 1. `conventions plan --pick EXPR` with the user's answer as written.
-2. `worker-plan check`. Each problem names its slice:
+2. Add to `.python-agent-tools/plan.yaml` the keys that `conventions plan` does not write: `conventions`, the choice from step 1; `check_commands`, as `worker-plan project` printed them; and `stages: [build]`.
+3. `worker-plan check`. Each problem names its slice:
    - a test slice with no `module`: dispatch one `python-agent-tools:python-reader` per test file, "Which source modules does this file test, and which of them does each test call?", and set `module` from the answer; when it tests several, keep the module the findings are about.
    - anything else: fix `plan.yaml` by hand, keeping one slice per file.
-3. Rerun `check` until it prints the waves, then `worker-plan start` to record the baseline.
+4. Rerun `check` until it prints the waves.
 
 ## 5. Dispatch
 
-Run the waves in order; slices in one wave run in parallel. For each slice, run `worker-plan brief SLICE` and hand its output unchanged to the slice's agent, listed as `python-agent-tools:python-worker` or `python-agent-tools:property-test-writer`. When a report comes back, follow `${CLAUDE_PLUGIN_ROOT}/skills/implement/references/worker-reports.md`.
+Enter at build: follow `### Dispatch` under `## Enter at build` of `${CLAUDE_PLUGIN_ROOT}/skills/implement/references/recipe.md`.
 
 ## 6. Verify and report
 
 1. `conventions verify`. A finding still reported goes back to its slice's agent once, with the verify line added to the brief. A new finding in a touched file is the fix's own regression: treat it the same way.
 2. For the findings under "Recheck by reading", dispatch one reader per file: "Does each of these lines still break this convention?", with the convention quoted. Confirm each answer at the line.
-3. `worker-plan scope`. A file changed outside the plan is a worker that strayed: read the diff and keep or revert it with the user.
-4. Run the project's tests.
+3. Follow `### Verify` under `## Enter at build` of the same recipe file.
 
 Report in plain words:
 
 - **Fixed**: the picked findings, by file.
 - **Open**: anything still reported or blocked, with the question still to decide.
 - **Left**: findings set aside or not picked, with the reasons.
-- **Checks**: `verify`, `scope` and the test command, each with its summary line.
+- **Checks**: `conventions verify` and each check the recipe's verify ran, with its summary line, and any check kind the project lacks.
 - **Source bugs**: failing examples the test writer found, or none.

@@ -17,6 +17,8 @@ compatibility: Needs uv and git. Runs this plugin's suite-audit, test-harness an
 
 The workers see only their brief. Each changes one thing in one file and stops at the first thing it would have to guess, and test-rewriter is a Haiku model. So you work everything out first, in the plan: the claim, the strategy, the cases to pin, the tests to delete. The tools find and measure; readers report what the code and tests do; you judge; the workers type.
 
+This skill edits no code or tests itself: beyond the config and dependency the user approves in step 2, you write only under `.python-agent-tools/`. The skill sets no `disallowed-tools`, so this rule is stated here and holds for you.
+
 ## Tools
 
 This plugin's `bin/` tools are on the Bash tool's PATH while the plugin is enabled: run them by name, from inside the repository. State lives in `.python-agent-tools/` at its root, a folder that ignores itself in git.
@@ -31,16 +33,24 @@ This plugin's `bin/` tools are on the Bash tool's PATH while the plugin is enabl
 | `suite-audit leave N... --reason TEXT` | sets candidates aside |
 | `suite-audit report` | prints the candidates and the instruction files |
 | `suite-audit plan --pick EXPR` | writes `.python-agent-tools/plan.yaml` as tiny slices |
-| `worker-plan check`, `start`, `brief SLICE`, `scope [--slice SLICE]` | validates, baselines, briefs and scope-checks the plan |
+| `worker-plan project`, `check`, `start`, `brief SLICE`, `scope [--slice SLICE]` | prints the project's check commands; validates, baselines, briefs and scope-checks the plan |
 
 Exit 2 from any command means it could not run: report its message and stop.
 
 ## 1. Ask what is wrong
 
-Before reading any code, ask with AskUserQuestion, in one call, whatever the request has not already answered:
+Run `worker-plan project` first. When it exits with an error, stop and give the user its message. Otherwise keep the check commands it prints and any `missing: KIND` line.
+
+Then, before reading any code, ask with AskUserQuestion, in one call, whatever the request has not already answered:
 
 - **What is wrong with this suite?** Several may apply: slow, flaky, breaks on every refactor, misses real bugs. The user may type their own.
 - **How deep should I go?** Quick, Standard or Deep.
+- **Which conventions?** Recommended first, one sentence each:
+  - `plugin-where-silent`: the project's instruction files decide wherever they speak, and this plugin's python-design rules decide where they are silent.
+  - `project`: only the project's instruction files decide; this plugin's rules are not applied.
+  - `plugin`: this plugin's python-design rules decide.
+
+Never take the conventions answer from an earlier `plan.yaml`.
 
 Depth sets how much gets read and measured. It never skips the plan approval in step 6.
 
@@ -63,7 +73,7 @@ What they noticed tells you where to look first, and each item gets its own line
 
 1. Take the source package and its tests from the request; ask with AskUserQuestion when neither is named.
 2. Run the suite with `uv run pytest -q`. Mutation testing needs a green suite: when it is red, report the failures and stop.
-3. Run `test-harness check` on the tests. When the repository has no `.property-tests.yaml` and the suite's layout or Hypothesis profiles differ from the test-harness defaults, ask the user whether to add a config that matches the suite or to change the suite. Do this before planning: properties need profiles in the root `conftest.py`.
+3. Unless the conventions choice is `project`, which skips this item, run `test-harness check` on the tests. When the repository has no `.property-tests.yaml` and the suite's layout or Hypothesis profiles differ from the test-harness defaults, ask the user whether to add a config that matches the suite or to change the suite. Do this before planning: properties need profiles in the root `conftest.py`.
 4. When Hypothesis is not a dev dependency, ask the user to approve adding it. The workers never add dependencies.
 
 ## 3. Read the instruction files
@@ -72,6 +82,7 @@ Run `suite-audit scan PATHS` and read every instruction file its report lists, w
 
 - A convention that changes what a slice must write goes into that slice's behavior.
 - A convention that rules out a kind of change (keep parametrize tables, never delete tests, no new dev dependencies) sets those candidates aside with `leave`, naming the file in the reason.
+- Where an instruction file and the plugin's rules conflict, the instruction file wins under `plugin-where-silent` and the plugin's rules win under `plugin`, so do not ask about it.
 - When two instruction files disagree, or one disagrees with what the user asked for in step 1, ask the user which wins, naming both. Claude Code loads every governing CLAUDE.md and rule together, so neither overrides the other on its own.
 
 ## 4. Measure and read
@@ -109,7 +120,7 @@ At Quick, send only the rows for the files in scope and what they noticed. When 
 
 ## 5. Judge and ask
 
-Judge every candidate with `references/finding-properties.md`, starting with what the user noticed, and open the lines behind any claim you keep. Set aside with `leave` what does not hold, what holds but buys little (a table that is nearly the specification, a machine with one mutating method, a round trip over a domain too narrow to matter), and what the depth table does not look for, giving the depth as the reason. At Deep, and at any depth for what the user noticed, record what the scan cannot see, such as invariants, model comparisons and metamorphic relations, with `add --rule property`, its `--path` the source file and one `--subject` per function or class the property is about. `add` refuses a candidate that names the wrong number of subjects or the wrong kind of file, and says which.
+Judge every candidate with `references/finding-properties.md`, starting with what the user noticed, and open the lines behind any claim you keep. Set aside with `leave` what does not hold, what holds but buys little (a table that is nearly the specification, a machine with one mutating method, a round trip over a domain too narrow to matter), and what the depth table does not look for, giving the depth as the reason. With `project`, also set aside a candidate the project's test rules or existing patterns speak against. At Deep, and at any depth for what the user noticed, record what the scan cannot see, such as invariants, model comparisons and metamorphic relations, with `add --rule property`, its `--path` the source file and one `--subject` per function or class the property is about. `add` refuses a candidate that names the wrong number of subjects or the wrong kind of file, and says which.
 
 Before offering a dead test for deletion, dispatch one reader per file that holds any: "What does each of these tests check that no other test in these files checks?" Keep a test whose answer names a behavior, and measure any other module it turns out to exercise.
 
@@ -120,29 +131,25 @@ Run `suite-audit report` and show it unchanged. List the dead weight by test nam
 1. `suite-audit plan --pick EXPR`. A dead test that a picked rewrite replaces is left to the rewrite.
 2. Write every `FILL IN` in `.python-agent-tools/plan.yaml`, from the readers' facts and the instruction files, as `references/tiny-slices.md` describes.
 3. Split any slice that reference calls too big, and add a `python-worker` slice first for anything several slices share, such as a strategy module or a conftest fixture.
-4. `worker-plan check` until it prints the waves.
-5. Show the waves, and the deletions by name. Ask with AskUserQuestion to run it, adjust it, or stop. Approval covers the deletions.
-6. `worker-plan start`, then run the plan to the end without checking in, except for decisions only the user can make.
+4. Add to `plan.yaml` the keys that `suite-audit plan` does not write: `conventions`, the choice from step 1; `check_commands`, as `worker-plan project` printed them; and `stages`, which is `[tests]`, or `[build, tests]` when the plan has `python-worker` slices.
+5. `worker-plan check` until it prints the waves.
+6. Show the waves, and the deletions by name. Ask with AskUserQuestion to run it, adjust it, or stop. Approval covers the deletions.
+7. Once approved, run the plan to the end without checking in, except for decisions only the user can make.
 
 ## 7. Run the waves
 
-For each slice, run `worker-plan brief SLICE` and hand its output unchanged to its agent: `python-agent-tools:test-rewriter`, `python-agent-tools:property-test-writer` or `python-agent-tools:python-worker`. Slices on the same file wait on each other, so a wave never puts two workers on one file. After each slice:
-
-1. Rerun the commands its report lists under `## Checks`.
-2. `worker-plan scope --slice SLICE`.
-3. Read `git diff` of its file against the slice's behavior.
-
-Handle reports with `${CLAUDE_PLUGIN_ROOT}/skills/implement/references/worker-reports.md`. A slice blocked on an unclear claim is your writing to fix: rewrite the behavior and dispatch it again.
+Enter at build: follow `### Dispatch` under `## Enter at build` of `${CLAUDE_PLUGIN_ROOT}/skills/implement/references/recipe.md`. A slice blocked on an unclear claim is your writing to fix: rewrite the behavior and dispatch it again.
 
 ## 8. Measure again and report
 
 1. Rerun the mutation runs of step 4 for every module whose tests changed, saving `after-*.json` beside the before reports.
 2. Compare killed mutants per module. Fewer kills after the change means a rewrite or deletion dropped a claim. Find the slice from the survivors' lines and `git diff`, then dispatch it again with the survivor in the behavior.
-3. `uv run pytest -q` and `test-harness check` on the whole suite, then `worker-plan scope`. When they noticed slow tests, rerun `--durations=15` too.
+3. Follow `### Verify` under `## Enter at build` of the same recipe file. When they noticed slow tests, rerun `--durations=15` too.
 
 Report in plain words:
 
-- **Asked for**: the depth and what they noticed, as answered.
+- **Asked for**: the depth, what they noticed and the conventions choice, as answered.
+- **Checks**: each check the recipe's verify ran, with its summary line, and any check kind the project lacks.
 - **What you noticed**: each item from step 1, and what changed for it or why nothing did.
 - **Score**: killed mutants per module, before and after.
 - **Changed**: tables and clusters rewritten as properties, properties and machines added, tests deleted by name.
