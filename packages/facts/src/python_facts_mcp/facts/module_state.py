@@ -16,7 +16,7 @@ from python_facts_mcp.facts.module_records import (
 from python_facts_mcp.facts.report import Fact
 from python_facts_mcp.facts.shapes import is_in_body, is_mutable_value
 from python_facts_mcp.facts.traversal import symbol_of
-from python_facts_mcp.parsing.syntax import SCOPE_TYPES, dotted_name
+from python_facts_mcp.parsing.syntax import SCOPE_TYPES, dotted_name, subscript_base
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -75,7 +75,9 @@ def is_under_main_guard(node: ast.AST, ancestors: AncestorChain) -> bool:
 
 def expression_call(node: ast.AST) -> ast.Call | None:
     value = node.value if isinstance(node, ast.Expr) else None
-    return value if isinstance(value, ast.Call) else None
+    if isinstance(value, ast.Call):
+        return value
+    return None
 
 
 def rebound_targets(node: ast.AST) -> list[ast.expr]:
@@ -87,8 +89,7 @@ def rebound_targets(node: ast.AST) -> list[ast.expr]:
 
 
 def is_sys_path_reference(expression: ast.expr) -> bool:
-    target = expression.value if isinstance(expression, ast.Subscript) else expression
-    return dotted_name(target) == 'sys.path'
+    return dotted_name(subscript_base(expression)) == 'sys.path'
 
 
 def is_sys_path_method(callee: ast.expr) -> bool:

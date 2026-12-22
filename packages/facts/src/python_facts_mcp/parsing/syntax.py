@@ -14,7 +14,7 @@ DEFINITION_TYPES = (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
 SCOPE_TYPES = (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class ParameterCounts:
     parameters: int
     positional: int
@@ -25,7 +25,9 @@ def dotted_name(expression: ast.AST) -> str | None:
         return expression.id
     if isinstance(expression, ast.Attribute):
         owner = dotted_name(expression.value)
-        return None if owner is None else f'{owner}.{expression.attr}'
+        if owner is None:
+            return None
+        return f'{owner}.{expression.attr}'
     return None
 
 
@@ -37,8 +39,16 @@ def terminal_name(expression: ast.AST) -> str | None:
     return None
 
 
+def subscript_base(expression: ast.expr) -> ast.expr:
+    if isinstance(expression, ast.Subscript):
+        return expression.value
+    return expression
+
+
 def decorator_target(decorator: ast.expr) -> ast.expr:
-    return decorator.func if isinstance(decorator, ast.Call) else decorator
+    if isinstance(decorator, ast.Call):
+        return decorator.func
+    return decorator
 
 
 def find_decorator(node: ast.AST, name: str) -> ast.expr | None:
@@ -92,4 +102,4 @@ def count_parameters(function: FunctionDefinition, parent: ast.AST | None) -> Pa
     positional = count_positional(function, parent)
     variadic = sum(item is not None for item in (arguments.vararg, arguments.kwarg))
     keyword_only = len(arguments.kwonlyargs)
-    return ParameterCounts(positional + keyword_only + variadic, positional)
+    return ParameterCounts(parameters=positional + keyword_only + variadic, positional=positional)

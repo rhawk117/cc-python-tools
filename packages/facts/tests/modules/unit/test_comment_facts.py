@@ -63,7 +63,7 @@ class SymbolCase:
 
 def collect_text_facts(source: str) -> tuple[Fact, ...]:
     text = textwrap.dedent(source).lstrip()
-    module = ParsedModule(SourceFile('module.py', text), ast.parse(text))
+    module = ParsedModule(source=SourceFile(path='module.py', text=text), tree=ast.parse(text))
     comments = chain.from_iterable(
         collector.collect(module) for collector in create_comment_collectors()
     )

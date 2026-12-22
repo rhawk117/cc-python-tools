@@ -106,7 +106,10 @@ def select_targets(index: ProjectIndex, target_paths: frozenset[str]) -> Targete
     targets = tuple(scope for scope in ordered if scope.path in target_paths)
     reported = (
         *index.sources.unreadable,
-        *(UnreadableSource(module.source.path, None, TOO_DEEP_MESSAGE) for module in too_deep),
+        *(
+            UnreadableSource(path=module.source.path, line=None, reason=TOO_DEEP_MESSAGE)
+            for module in too_deep
+        ),
     )
     unreadable = tuple(item for item in reported if item.path in target_paths)
     return TargetedProject(scopes=scopes, targets=targets, unreadable=unreadable)

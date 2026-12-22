@@ -27,6 +27,7 @@ from python_facts_mcp.parsing.syntax import (
     count_statements,
     descendants_in_scope,
     find_decorator,
+    subscript_base,
     terminal_name,
 )
 
@@ -76,10 +77,6 @@ CONTAINER_DUNDERS = frozenset({
 OPERATOR_DUNDERS = ARITHMETIC_DUNDERS | COMPARISON_DUNDERS | CONTAINER_DUNDERS | {'__call__'}
 
 
-def subscript_base(expression: ast.expr) -> ast.expr:
-    return expression.value if isinstance(expression, ast.Subscript) else expression
-
-
 def base_names(class_def: ast.ClassDef) -> tuple[str, ...]:
     names = (terminal_name(subscript_base(base)) for base in class_def.bases)
     return tuple(filter(None, names))
@@ -88,7 +85,9 @@ def base_names(class_def: ast.ClassDef) -> tuple[str, ...]:
 def metaclass_name(class_def: ast.ClassDef) -> str | None:
     keywords = (item for item in class_def.keywords if item.arg == 'metaclass')
     metaclass = next(keywords, None)
-    return None if metaclass is None else terminal_name(metaclass.value)
+    if metaclass is None:
+        return None
+    return terminal_name(metaclass.value)
 
 
 def is_exception_class(class_def: ast.ClassDef) -> bool:

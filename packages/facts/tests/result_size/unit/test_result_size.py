@@ -2,6 +2,7 @@
 
 import json
 from dataclasses import dataclass, field
+from functools import partial
 from itertools import count
 from typing import TYPE_CHECKING, Any
 
@@ -24,6 +25,8 @@ from python_facts_mcp.result_size import (
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
+
     from pydantic import JsonValue
 
 FITS = 10
@@ -70,9 +73,9 @@ class EstimateCase:
     tokens: int
 
 
+@dataclass(slots=True, kw_only=True, frozen=True)
 class RisingEstimator:
-    def __init__(self) -> None:
-        self.estimates = count(1)
+    estimates: Iterator[int] = field(default_factory=partial(count, 1))
 
     def estimate_tokens(self, _text: str) -> int:
         return next(self.estimates)

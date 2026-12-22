@@ -110,7 +110,7 @@ class SelectionCase:
 
 def replace_app(project: TargetedProject, text: str) -> TargetedProject:
     ref = ModuleRef(name='pkg.app', path='pkg/app.py', is_test=False)
-    module = ParsedModule(SourceFile(ref.path, text), ast.parse(text))
+    module = ParsedModule(source=SourceFile(path=ref.path, text=text), tree=ast.parse(text))
     bindings = tuple(collect_bindings(ref, module.tree))
     scope = ModuleScope(name=ref.name, module=module, bindings=bindings, symbols=())
     return replace(project, scopes={**project.scopes, ref.name: scope})

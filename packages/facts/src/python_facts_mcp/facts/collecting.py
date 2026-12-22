@@ -99,7 +99,7 @@ def load_distinct_sources(
     distinct = order_distinct_sources(root, chain(loaded.modules, loaded.unreadable))
     modules = tuple(item for item in distinct if isinstance(item, ParsedModule))
     unreadable = tuple(item for item in distinct if not isinstance(item, ParsedModule))
-    return LoadedSources(modules, unreadable)
+    return LoadedSources(modules=modules, unreadable=unreadable)
 
 
 def collect_module_facts(module: ParsedModule, catalog: FactCatalog) -> ModuleFacts:

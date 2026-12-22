@@ -10,13 +10,13 @@ from pydantic import BaseModel
 from python_agent_tools_core.exception import PathOutsideProjectError
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Iterator
+    from collections.abc import Iterable, Iterator, Mapping
     from pathlib import Path
 
     from python_agent_tools_core.project_root import ProjectRoot
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class SourceFile:
     path: str
     text: str
@@ -35,13 +35,13 @@ class SourceFile:
         return self.lines[start - 1 : end]
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class ParsedModule:
     source: SourceFile
     tree: ast.Module
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class UnreadableSource:
     path: str
     line: int | None
@@ -64,7 +64,7 @@ NESTED_TOO_DEEP_REASON = 'source is nested too deeply to parse'
 TOO_DEEP_MESSAGE = 'nested too deeply to walk'
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class LoadedSources:
     modules: tuple[ParsedModule, ...]
     unreadable: tuple[UnreadableSource, ...]
@@ -75,7 +75,7 @@ class LoadedSources:
         return parsed | {source.path: source for source in self.unreadable}
 
 
-NOTHING_LOADED = LoadedSources((), ())
+NOTHING_LOADED = LoadedSources(modules=(), unreadable=())
 
 
 def display_path(root: ProjectRoot, path: Path) -> str:
@@ -84,28 +84,28 @@ def display_path(root: ProjectRoot, path: Path) -> str:
 
 def read_source(root: ProjectRoot, path: Path) -> SourceFile:
     with tokenize.open(path) as stream:
-        return SourceFile(display_path(root, path), stream.read())
+        return SourceFile(path=display_path(root, path), text=stream.read())
 
 
 def parse_source(source: SourceFile) -> ParseOutcome:
     try:
         tree = ast.parse(source.text, filename=source.path, type_comments=False)
     except SyntaxError as error:
-        return UnreadableSource(source.path, error.lineno, error.msg)
+        return UnreadableSource(path=source.path, line=error.lineno, reason=error.msg)
     except UnicodeError as error:
-        return UnreadableSource(source.path, None, str(error))
+        return UnreadableSource(path=source.path, line=None, reason=str(error))
     except RecursionError, MemoryError:
-        return UnreadableSource(source.path, None, NESTED_TOO_DEEP_REASON)
-    return ParsedModule(source, tree)
+        return UnreadableSource(path=source.path, line=None, reason=NESTED_TOO_DEEP_REASON)
+    return ParsedModule(source=source, tree=tree)
 
 
 def load_source(root: ProjectRoot, path: Path) -> ParseOutcome:
     try:
         source = read_source(root, path)
     except SyntaxError as error:
-        return UnreadableSource(display_path(root, path), error.lineno, error.msg)
+        return UnreadableSource(path=display_path(root, path), line=error.lineno, reason=error.msg)
     except (OSError, LookupError, UnicodeError) as error:
-        return UnreadableSource(display_path(root, path), None, str(error))
+        return UnreadableSource(path=display_path(root, path), line=None, reason=str(error))
     return parse_source(source)
 
 
@@ -113,14 +113,28 @@ def find_requested(root: ProjectRoot, requested: str) -> tuple[Path | Unreadable
     try:
         target = root.resolve(requested)
     except PathOutsideProjectError as error:
-        return (UnreadableSource(requested, None, str(error)),)
+        return (UnreadableSource(path=requested, line=None, reason=str(error)),)
     if not target.exists():
-        return (UnreadableSource(requested, None, f'{requested} does not exist'),)
+        return (UnreadableSource(path=requested, line=None, reason=f'{requested} does not exist'),)
     if not (target.is_file() or target.is_dir()):
-        return (UnreadableSource(requested, None, f'{requested} is neither a file nor a folder'),)
+        return (
+            UnreadableSource(
+                path=requested, line=None, reason=f'{requested} is neither a file nor a folder'
+            ),
+        )
     if target.is_file() and target.suffix != '.py':
-        return (UnreadableSource(requested, None, f'{requested} is not a Python file'),)
+        return (
+            UnreadableSource(path=requested, line=None, reason=f'{requested} is not a Python file'),
+        )
     return root.python_files(requested)
+
+
+def select_outcome(
+    item: Path | UnreadableSource, parsed: Mapping[Path, ParseOutcome]
+) -> ParseOutcome:
+    if isinstance(item, UnreadableSource):
+        return item
+    return parsed[item]
 
 
 def load_sources(
@@ -132,10 +146,10 @@ def load_sources(
     parsed = {
         path: known.get(display_path(root, path)) or load_source(root, path) for path in files
     }
-    outcomes = tuple(item if isinstance(item, UnreadableSource) else parsed[item] for item in found)
+    outcomes = tuple(select_outcome(item, parsed) for item in found)
     modules = tuple(item for item in outcomes if isinstance(item, ParsedModule))
     unreadable = tuple(item for item in outcomes if isinstance(item, UnreadableSource))
-    return LoadedSources(modules, unreadable)
+    return LoadedSources(modules=modules, unreadable=unreadable)
 
 
 def stream_modules(root: ProjectRoot) -> Iterator[ParsedModule]:
