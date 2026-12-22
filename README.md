@@ -24,11 +24,11 @@ given, then `project folder: FOLDER`, the check commands and the check kinds the
 
 `automate-task` also works in a folder with no project.
 
-Supported platforms: Linux and macOS. The hooks and the commands (`worker-plan`, `conventions`,
-`suite-audit`, `idiom-check` and `test-harness`) are started by POSIX shell scripts, so they do
-not run on Windows. The script checker and the scripts `automate-task` generates run through
-`uv run`, and this statement covers them too. The plugin was tested on Linux only; no run was
-made on macOS or on Windows.
+Supported platforms: Linux and macOS. The plugin was tested on Linux only; no run was made on
+macOS or on Windows. The hooks and the commands (`worker-plan`, `conventions`, `suite-audit`,
+`idiom-check` and `test-harness`) are started by POSIX shell scripts, so they do not run on
+Windows. The script checker and the scripts `automate-task` generates start through `uv run`
+instead. The checker has a branch for Windows, which was never run there.
 
 ## Install
 
