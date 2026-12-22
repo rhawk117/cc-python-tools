@@ -1,0 +1,220 @@
+"""Facts collected from every file under the requested paths, and their sized document."""
+
+import json
+import textwrap
+from types import MappingProxyType
+from typing import TYPE_CHECKING, Any
+
+import pytest
+from hypothesis import given
+from hypothesis import strategies as st
+from python_facts_mcp.facts.collecting import FactsRequest, collect_facts, render_facts_document
+from python_facts_mcp.project_root import ProjectRoot
+from python_facts_mcp.result_size import MINIMUM_BUDGET, Detail, OutputOptions
+
+from tests.facts.support.projects import ProjectBuilder
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+EVERY_COLLECTOR = textwrap.dedent("""\
+    '''Docstring.'''
+
+    import asyncio
+
+    CACHE = []  # comment
+
+
+    class Store:
+        @staticmethod
+        def load(items):
+            del items
+
+
+    async def run(value: Any):
+        try:
+            await asyncio.to_thread(print)
+        except Exception:
+            while True:
+                pass
+""")
+EXPECTED_KINDS = frozenset({
+    'any_annotation',
+    'asyncio_to_thread',
+    'comment',
+    'del_statement',
+    'docstring',
+    'exception_base_handler',
+    'mutable_module_global',
+    'staticmethod',
+    'try_block',
+    'while_true',
+})
+SHAPE_KINDS = frozenset({'function_shape', 'mutable_default'})
+LOADER = textwrap.dedent("""\
+    # loader
+    def load(items=[]):  # cache
+        '''Return the items.'''
+        return items
+
+
+    del load
+""")
+
+
+def create_project(root: Path, files: dict[str, str]) -> ProjectRoot:
+    builder = ProjectBuilder(root=root)
+    for relative, text in files.items():
+        builder.write(relative, text)
+
+    return ProjectRoot(path=root)
+
+
+def list_paths(root: ProjectRoot, *paths: str) -> dict[str, dict[int, str]]:
+    report = collect_facts(root, FactsRequest(paths=paths))
+    return {
+        'parsed': dict(enumerate(module.path for module in report.modules)),
+        'unparsable': dict(enumerate(source.path for source in report.unparsable)),
+    }
+
+
+def pick_level(document: dict[str, Any]) -> dict[str, Any]:
+    return {key: document[key] for key in ('detail', 'degraded', 'truncated')}
+
+
+def render_document(root: ProjectRoot, options: OutputOptions) -> dict[str, Any]:
+    return json.loads(render_facts_document(root, FactsRequest(paths=('pkg',)), options))
+
+
+class TestCollectFacts:
+    names = st.sets(st.sampled_from(('a', 'b', 'c', 'deep/d')), min_size=1)
+
+    @pytest.fixture
+    def shop(self, tmp_path: Path) -> ProjectRoot:
+        files = {
+            'shop/cli.py': '',
+            'shop/pricing.py': 'def price(items=[]):\n    return items\n',
+            'build/broken.py': 'class (:\n',
+            'build/generated.py': '# generated\n',
+        }
+        return create_project(tmp_path, files)
+
+    @given(names=names)
+    def test_folder_reports_every_collectors_facts_for_each_file(
+        self, tmp_path_factory: pytest.TempPathFactory, *, names: set[str]
+    ) -> None:
+        files = {f'pkg/{name}.py': EVERY_COLLECTOR for name in names}
+        root = create_project(tmp_path_factory.mktemp('project'), files)
+
+        report = collect_facts(root, FactsRequest(paths=('pkg',)))
+
+        kinds = {module.path: frozenset(module.counts) for module in report.modules}
+        assert kinds == dict.fromkeys(files, EXPECTED_KINDS)
+
+    def test_function_shapes_are_reported_on_request(self, shop: ProjectRoot) -> None:
+        request = FactsRequest(paths=('shop/pricing.py',), with_function_shapes=True)
+
+        module = collect_facts(shop, request).modules[0]
+
+        assert set(module.counts) == SHAPE_KINDS
+
+    def test_function_shapes_are_left_out_by_default(self, shop: ProjectRoot) -> None:
+        module = collect_facts(shop, FactsRequest(paths=('shop/pricing.py',))).modules[0]
+
+        assert SHAPE_KINDS.isdisjoint(module.counts)
+
+    def test_overlapping_paths_report_each_module_once(self, shop: ProjectRoot) -> None:
+        reported = list_paths(shop, 'shop/pricing.py', 'shop', './shop/cli.py')
+
+        assert reported['parsed'] == {0: 'shop/pricing.py', 1: 'shop/cli.py'}
+
+    def test_excluded_folder_named_beside_the_project_is_reported(self, shop: ProjectRoot) -> None:
+        reported = list_paths(shop, '.', 'build')
+
+        assert reported == {
+            'parsed': {0: 'shop/cli.py', 1: 'shop/pricing.py', 2: 'build/generated.py'},
+            'unparsable': {0: 'build/broken.py'},
+        }
+
+    def test_missing_path_is_reported_once_with_its_reason(self, shop: ProjectRoot) -> None:
+        report = collect_facts(shop, FactsRequest(paths=('gone.py', 'gone.py')))
+
+        [source] = report.unparsable
+        assert source.model_dump() == {
+            'path': 'gone.py',
+            'line': None,
+            'message': 'gone.py does not exist',
+        }
+
+    def test_module_nested_too_deeply_is_unparsable(self, tmp_path: Path) -> None:
+        deep = 'total = ' + ' + '.join('1' * 3000)
+        root = create_project(tmp_path, {'deep.py': deep})
+
+        report = collect_facts(root, FactsRequest(paths=('deep.py',)))
+
+        [source] = report.unparsable
+        assert source.message == 'nested too deeply to walk'
+
+
+class TestRenderFactsDocument:
+    loader_counts = MappingProxyType({
+        'modules': 2,
+        'lines': 7,
+        'facts': 4,
+        'fact_kinds': {'comment': 2, 'del_statement': 1, 'docstring': 1},
+        'unparsable': 0,
+    })
+
+    @pytest.fixture
+    def loader_project(self, tmp_path: Path) -> ProjectRoot:
+        return create_project(tmp_path, {'pkg/empty.py': '', 'pkg/loader.py': LOADER})
+
+    @pytest.fixture
+    def many_modules_project(self, tmp_path: Path) -> ProjectRoot:
+        files = {f'pkg/module_{index:02}.py': '' for index in range(21)}
+        return create_project(tmp_path, files)
+
+    def test_default_summary_has_ranked_modules_narrowing_and_counts(
+        self, loader_project: ProjectRoot
+    ) -> None:
+        document = render_document(loader_project, OutputOptions())
+
+        assert document['result'] == {
+            'counts': dict(self.loader_counts),
+            'modules': [
+                {'path': 'pkg/loader.py', 'lines': 7, 'facts': 4},
+                {'path': 'pkg/empty.py', 'lines': 0, 'facts': 0},
+            ],
+            'narrowing': {'paths': ['pkg'], 'detail': 'full', 'with_function_shapes': False},
+        }
+
+    def test_full_result_is_the_facts_report(self, loader_project: ProjectRoot) -> None:
+        document = render_document(loader_project, OutputOptions(detail=Detail.FULL))
+
+        report = collect_facts(loader_project, FactsRequest(paths=('pkg',)))
+        assert document['result'] == report.model_dump(mode='json')
+
+    def test_counts_fit_the_minimum_budget(self, loader_project: ProjectRoot) -> None:
+        options = OutputOptions(detail=Detail.COUNTS, budget=MINIMUM_BUDGET)
+
+        document = render_document(loader_project, options)
+
+        assert document['result'] == dict(self.loader_counts)
+
+    def test_omitted_modules_mark_the_summary_truncated(
+        self, many_modules_project: ProjectRoot
+    ) -> None:
+        document = render_document(many_modules_project, OutputOptions())
+
+        listed = {module['path'] for module in document['result']['modules']}
+        assert listed == {f'pkg/module_{index:02}.py' for index in range(20)}
+        assert pick_level(document) == {'detail': 'summary', 'degraded': False, 'truncated': True}
+
+    def test_result_over_the_limit_comes_back_at_a_lower_level(
+        self, many_modules_project: ProjectRoot
+    ) -> None:
+        options = OutputOptions(detail=Detail.FULL, budget=MINIMUM_BUDGET)
+
+        document = render_document(many_modules_project, options)
+
+        assert pick_level(document) == {'detail': 'counts', 'degraded': True, 'truncated': True}
