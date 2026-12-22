@@ -1,5 +1,6 @@
-"""Finds the suite's Python files: walks from the root, skipping pruned folder names as it
-descends, and keeps files whose path relative to the root matches an include pattern.
+"""Finds the suite's Python files: walks from the root, skipping what the prune patterns and
+the .gitignore files ignore, and keeps files whose path relative to the root matches an
+include pattern.
 
 Explicit targets must exist inside the root; anything else is reported, never skipped.
 """
@@ -7,6 +8,8 @@ Explicit targets must exist inside the root; anything else is reported, never sk
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
+
+from python_agent_tools_core.gitignore import ProjectWalker
 
 from test_harness.exception import MissingTargetError, OutsideRootError
 
@@ -29,10 +32,8 @@ class SuiteFiles:
     paths: SuitePaths
 
     def iter_files(self, start: Path | None = None) -> Iterator[Path]:
-        for folder, folder_names, file_names in (start or self.root).walk():
-            folder_names[:] = [name for name in folder_names if name not in self.paths.prune]
-            candidates = (folder.joinpath(name) for name in file_names)
-            yield from filter(self.includes, candidates)
+        walker = ProjectWalker(root=self.root, default_patterns=self.paths.prune)
+        return filter(self.includes, walker.iter_files(start or self.root))
 
     def includes(self, path: Path) -> bool:
         return path.suffix == '.py' and self.paths.matches(path.relative_to(self.root))

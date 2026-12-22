@@ -7,11 +7,11 @@ from typing import TYPE_CHECKING
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
+from python_agent_tools_core.project_root import ProjectRoot
 from python_facts_mcp.calls.mapping import CallsRequest, map_calls, map_indexed_calls
 from python_facts_mcp.diagnostics import describe_workspace
 from python_facts_mcp.facts.collecting import FactsRequest, collect_facts
 from python_facts_mcp.imports import load_import_graph, load_project_index
-from python_facts_mcp.project_root import ProjectRoot
 from python_facts_mcp.testing.server import SHOP, build_project
 
 if TYPE_CHECKING:

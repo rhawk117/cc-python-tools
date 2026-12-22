@@ -2,8 +2,9 @@
 
 tests:
   include: ['tests/**/*.py', '**/test_*.py', '**/conftest.py']
-  # Folder names the walk never descends into.
-  prune: [.git, .venv, .hypothesis, .ruff_cache, __pycache__, node_modules]
+  # .gitignore patterns the walk skips on top of the project's .gitignore files, which can
+  # bring one back with a ! pattern.
+  prune: ['.*/', '__pycache__/']
 
 # Test modules must sit under a folder with one of these names. Empty: no check.
 tiers: [unit, integration, smoke, e2e]

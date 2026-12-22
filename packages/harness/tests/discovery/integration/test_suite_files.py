@@ -9,13 +9,15 @@ from test_harness.exception import MissingTargetError, OutsideRootError
 
 
 class TestSuiteWalk:
-    paths = SuitePaths()
+    paths = SuitePaths(prune=('.*/', 'node_modules'))
+    pruned_folders = frozenset({'.venv', 'node_modules', 'generated'})
     folders = st.sampled_from((
         'tests',
         'tests/unit',
         'src/app',
         '.venv/lib',
         'node_modules/x',
+        'tests/generated',
         '',
     ))
     file_names = st.sampled_from((
@@ -35,14 +37,15 @@ class TestSuiteWalk:
         return created
 
     def is_expected(self, relative: PurePosixPath) -> bool:
-        pruned = not self.paths.prune.isdisjoint(relative.parts)
+        pruned = not self.pruned_folders.isdisjoint(relative.parts)
         return relative.suffix == '.py' and self.paths.matches(relative) and not pruned
 
     @given(layout=layouts)
-    def test_walk_finds_included_files_outside_pruned_folders(
+    def test_walk_finds_included_files_outside_pruned_and_ignored_folders(
         self, tmp_path_factory: pytest.TempPathFactory, *, layout: set[tuple[str, str]]
     ) -> None:
         root = tmp_path_factory.mktemp('suite')
+        root.joinpath('.gitignore').write_text('generated/\n', encoding='utf-8')
         created = self.create_layout(root, layout)
         found = {
             PurePosixPath(path.relative_to(root).as_posix())

@@ -1,7 +1,7 @@
 """Checks Python files against the idiom catalog and the catalog against its examples.
 
-Hidden folders and `__pycache__` are skipped. A file that does not parse yields one
-syntax-error report instead of stopping the run.
+Hidden files and folders, `__pycache__` and whatever the project's .gitignore files ignore are
+skipped. A file that does not parse yields one syntax-error report instead of stopping the run.
 """
 
 import ast
@@ -10,6 +10,8 @@ from dataclasses import dataclass
 from itertools import chain
 from pathlib import Path
 from typing import TYPE_CHECKING, Self
+
+from python_agent_tools_core.gitignore import ProjectWalker
 
 from python_idioms.domain import load_catalog
 from python_idioms.errors import (
@@ -31,12 +33,7 @@ if TYPE_CHECKING:
     from python_idioms.reports import FindingReport
 
 BUNDLED_RULES_PATH = Path(__file__).resolve().with_name('idioms.yaml')
-IGNORED_PATH_PATTERNS = ('**/.*', '**/.*/**', '**/__pycache__/**')
-
-
-def is_ignored_path(source_path: Path, root: Path) -> bool:
-    relative_path = source_path.relative_to(root)
-    return any(map(relative_path.full_match, IGNORED_PATH_PATTERNS))
+SKIPPED_PATTERNS = ('.*', '__pycache__/')
 
 
 def read_lines(path: Path) -> list[str]:
@@ -51,7 +48,9 @@ def find_python_files(path: Path) -> list[Path]:
     if path.is_file():
         return [path]
 
-    return sorted(found for found in path.rglob('*.py') if not is_ignored_path(found, path))
+    folder = path.resolve()
+    files = ProjectWalker(root=folder, default_patterns=SKIPPED_PATTERNS).iter_files(folder)
+    return sorted(path.joinpath(file.relative_to(folder)) for file in files if file.suffix == '.py')
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)

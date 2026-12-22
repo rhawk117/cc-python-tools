@@ -7,6 +7,7 @@ loudly.
 from typing import TYPE_CHECKING, Annotated, Literal
 
 import msgspec
+from python_agent_tools_core.gitignore import DEFAULT_IGNORE_PATTERNS
 
 from test_harness.exception import InvalidConfigError
 from test_harness.structs import FrozenStruct
@@ -20,14 +21,7 @@ CommandLine = Annotated[tuple[str, ...], msgspec.Meta(min_length=1)]
 
 class SuitePaths(FrozenStruct, frozen=True):
     include: tuple[str, ...] = ('tests/**/*.py', '**/test_*.py', '**/conftest.py')
-    prune: frozenset[str] = frozenset({
-        '.git',
-        '.venv',
-        '.hypothesis',
-        '.ruff_cache',
-        '__pycache__',
-        'node_modules',
-    })
+    prune: tuple[str, ...] = DEFAULT_IGNORE_PATTERNS
 
     def matches(self, relative: PurePath) -> bool:
         return any(map(relative.full_match, self.include))

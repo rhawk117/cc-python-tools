@@ -38,11 +38,11 @@ from python_facts_mcp.result_size import render_sized_document
 if TYPE_CHECKING:
     from collections.abc import Iterable
 
+    from python_agent_tools_core.project_root import ProjectRoot
     from python_facts_mcp.calls.domain import ModuleScope, SymbolUsage, TargetedProject
     from python_facts_mcp.calls.references import ReferenceIndex
     from python_facts_mcp.imports import ImportGraph, ProjectIndex
     from python_facts_mcp.parsing.sources import UnparsableSource
-    from python_facts_mcp.project_root import ProjectRoot
     from python_facts_mcp.result_size import OutputOptions
 
 SUMMARY_MODULE_LIMIT = 20

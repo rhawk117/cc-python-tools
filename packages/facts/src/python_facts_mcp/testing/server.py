@@ -12,9 +12,9 @@ from mcp import Client
 from mcp.client.stdio import StdioServerParameters
 from mcp.types import TextContent
 from python_agent_tools_core.project import PROJECT_ROOT_VARIABLE
+from python_agent_tools_core.testing.projects import ProjectBuilder
 
 from python_facts_mcp.app import server
-from python_facts_mcp.testing.projects import ProjectBuilder
 
 if TYPE_CHECKING:
     from collections.abc import Mapping

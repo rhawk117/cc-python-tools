@@ -11,13 +11,13 @@ from typing import TYPE_CHECKING
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
+from python_agent_tools_core.project_root import ProjectRoot
+from python_agent_tools_core.testing.projects import ProjectBuilder
 from python_facts_mcp.calls.domain import ModuleScope, Reference, ReferenceContext
 from python_facts_mcp.calls.references import find_symbol_usages
 from python_facts_mcp.calls.symbols import select_targets
 from python_facts_mcp.imports import ModuleRef, collect_bindings, load_project_index
 from python_facts_mcp.parsing.sources import ParsedModule, SourceFile
-from python_facts_mcp.project_root import ProjectRoot
-from python_facts_mcp.testing.projects import ProjectBuilder
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -91,6 +91,7 @@ BROKEN = MappingProxyType({
     'src/shop/__init__.py': '',
     'src/shop/orders.py': 'def place() -> None: ...\n',
     'src/shop/broken.py': 'def broken(:\n',
+    '.gitignore': 'build/\n',
     'build/generated.py': 'VALUE = 1\n',
 })
 

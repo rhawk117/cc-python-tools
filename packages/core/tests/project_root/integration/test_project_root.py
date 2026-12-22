@@ -1,12 +1,13 @@
-"""Integration tests for keeping the facts tools' paths inside the project root."""
+"""Integration tests for keeping the tools' paths inside the project root."""
 
 from typing import TYPE_CHECKING
 
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
-from python_facts_mcp.project_root import PathOutsideProjectError, ProjectRoot
-from python_facts_mcp.testing.projects import ProjectBuilder
+from python_agent_tools_core.exception import PathOutsideProjectError
+from python_agent_tools_core.project_root import ProjectRoot
+from python_agent_tools_core.testing.projects import ProjectBuilder
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -63,16 +64,8 @@ class TestResolve:
 
 
 class TestPythonFiles:
-    skipped_folders = st.sampled_from((
-        '.hidden',
-        '.git',
-        '.venv',
-        '__pycache__',
-        'build',
-        'dist',
-        'node_modules',
-        'venv',
-    ))
+    skipped_folders = st.sampled_from(('.hidden', '.git', '.venv', '__pycache__'))
+    listed_folders = st.sampled_from(('build', 'dist', 'node_modules', 'venv'))
 
     def find_python_files(self, root: Path, path: str) -> set[Path]:
         return set(ProjectRoot(path=root).python_files(path))
@@ -87,7 +80,7 @@ class TestPythonFiles:
         assert found == {first.resolve(), second.resolve()}
 
     @given(folder=skipped_folders)
-    def test_hidden_and_ignored_folders_are_skipped(
+    def test_hidden_and_bytecode_folders_are_skipped(
         self, tmp_path_factory: pytest.TempPathFactory, *, folder: str
     ) -> None:
         project = ProjectBuilder(root=tmp_path_factory.mktemp('project'))
@@ -97,6 +90,21 @@ class TestPythonFiles:
         found = self.find_python_files(project.root, 'src')
 
         assert found == {visible.resolve()}
+
+    @given(folder=listed_folders)
+    def test_folder_is_skipped_only_when_the_gitignore_lists_it(
+        self, tmp_path_factory: pytest.TempPathFactory, *, folder: str
+    ) -> None:
+        project = ProjectBuilder(root=tmp_path_factory.mktemp('project'))
+        visible = project.write('src/a.py')
+        listed = project.write(f'src/{folder}/x.py')
+        before = self.find_python_files(project.root, 'src')
+        project.write('.gitignore', f'{folder}/\n')
+
+        after = self.find_python_files(project.root, 'src')
+
+        assert before == {visible.resolve(), listed.resolve()}
+        assert after == {visible.resolve()}
 
     def test_explicit_hidden_folder_is_still_read(self, project: ProjectBuilder) -> None:
         hidden = project.write('.hidden/x.py')

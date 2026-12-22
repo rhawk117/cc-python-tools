@@ -7,6 +7,8 @@ from typing import TYPE_CHECKING
 import pytest
 from hypothesis import example, given
 from hypothesis import strategies as st
+from python_agent_tools_core.project_root import ProjectRoot
+from python_agent_tools_core.testing.projects import ProjectBuilder
 from python_facts_mcp.imports import (
     ImportEdge,
     SourceLayout,
@@ -14,8 +16,6 @@ from python_facts_mcp.imports import (
     load_project_index,
     unindexed_packages_for,
 )
-from python_facts_mcp.project_root import ProjectRoot
-from python_facts_mcp.testing.projects import ProjectBuilder
 
 if TYPE_CHECKING:
     from collections.abc import Mapping

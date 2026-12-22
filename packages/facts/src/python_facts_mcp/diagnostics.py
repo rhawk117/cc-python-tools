@@ -11,9 +11,9 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from pydantic import JsonValue
+    from python_agent_tools_core.project_root import ProjectRoot
 
     from python_facts_mcp.imports import ImportGraph
-    from python_facts_mcp.project_root import ProjectRoot
 
 
 def list_member_source_roots(root: ProjectRoot) -> tuple[Path, ...]:

@@ -1,9 +1,9 @@
 """The Python files a command works on, and which of them are tests.
 
 A scope is the files changed since a revision, the files under the given paths, or the
-whole repository. Hidden folders and the project's pruned folder names are skipped. Test
-files are the ones the project's `.property-tests.yaml` include globs match, or the
-test-harness defaults without one.
+whole repository. Hidden folders, the project's prune patterns and whatever its .gitignore
+files ignore are skipped. Test files are the ones the project's `.property-tests.yaml`
+include globs match, or the test-harness defaults without one.
 """
 
 from dataclasses import dataclass
@@ -11,6 +11,7 @@ from itertools import chain
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from python_agent_tools_core.gitignore import DEFAULT_IGNORE_PATTERNS, ProjectWalker
 from test_harness.discovery import SuiteFiles
 
 from worker_orchestration.errors import MissingPathError, OutsideRepositoryError
@@ -41,17 +42,14 @@ class PythonScope:
     def is_test_file(self, path: Path) -> bool:
         return self.suite_files.includes(path)
 
-    def is_visible_folder(self, name: str) -> bool:
-        return not name.startswith('.') and name not in self.project.tests.prune
+    @property
+    def walker(self) -> ProjectWalker:
+        patterns = (*DEFAULT_IGNORE_PATTERNS, *self.project.tests.prune)
+        return ProjectWalker(root=self.workspace.root, default_patterns=patterns)
 
     def iter_python_files(self, target: Path) -> Iterator[Path]:
-        if not target.is_dir():
-            yield from filter(is_python_file, [target])
-            return
-
-        for folder, folder_names, file_names in target.walk():
-            folder_names[:] = filter(self.is_visible_folder, sorted(folder_names))
-            yield from filter(is_python_file, map(folder.joinpath, file_names))
+        files = self.walker.iter_files(target) if target.is_dir() else iter((target,))
+        return filter(is_python_file, files)
 
     def resolve_scope(self, targets: Sequence[Path], base: str | None) -> list[Path] | ScopeProblem:
         if base is not None:

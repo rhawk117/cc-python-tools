@@ -5,10 +5,10 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
 import pytest
+from python_agent_tools_core.project_root import ProjectRoot
+from python_agent_tools_core.testing.projects import ProjectBuilder
 from python_facts_mcp.calls.mapping import CallsRequest, map_calls, render_calls_document
-from python_facts_mcp.project_root import ProjectRoot
 from python_facts_mcp.result_size import Detail, OutputOptions
-from python_facts_mcp.testing.projects import ProjectBuilder
 
 if TYPE_CHECKING:
     from collections.abc import Mapping

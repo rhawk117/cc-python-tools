@@ -8,11 +8,11 @@ from typing import TYPE_CHECKING, Any
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
+from python_agent_tools_core.project_root import ProjectRoot
+from python_agent_tools_core.testing.projects import ProjectBuilder
 from python_facts_mcp.facts.collecting import FactsRequest, collect_facts, render_facts_document
 from python_facts_mcp.parsing.sources import load_sources
-from python_facts_mcp.project_root import ProjectRoot
 from python_facts_mcp.result_size import MINIMUM_BUDGET, Detail, OutputOptions
-from python_facts_mcp.testing.projects import ProjectBuilder
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -95,6 +95,7 @@ class TestCollectFacts:
         files = {
             'shop/cli.py': '',
             'shop/pricing.py': 'def price(items=[]):\n    return items\n',
+            '.gitignore': 'build/\n',
             'build/broken.py': 'class (:\n',
             'build/generated.py': '# generated\n',
         }

@@ -3,6 +3,7 @@
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
+from python_agent_tools_core.exception import PathOutsideProjectError
 from python_facts_mcp.citations.domain import (
     CitationDocumentMissingError,
     CitationDocumentUnreadableError,
@@ -13,14 +14,13 @@ from python_facts_mcp.citations.domain import (
 from python_facts_mcp.citations.markdown import find_uncited_rows, parse_citations
 from python_facts_mcp.core.exception import DocumentChoiceError
 from python_facts_mcp.parsing.sources import SourceFile, display_path, read_source
-from python_facts_mcp.project_root import PathOutsideProjectError
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
     from pathlib import Path
 
+    from python_agent_tools_core.project_root import ProjectRoot
     from python_facts_mcp.citations.domain import Citation, CitationProblem
-    from python_facts_mcp.project_root import ProjectRoot
 
 INLINE_DOCUMENT_NAME = '<text>'
 

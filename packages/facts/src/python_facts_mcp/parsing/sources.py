@@ -7,13 +7,13 @@ from itertools import chain
 from typing import TYPE_CHECKING
 
 from pydantic import BaseModel
-from python_facts_mcp.project_root import PathOutsideProjectError
+from python_agent_tools_core.exception import PathOutsideProjectError
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator
     from pathlib import Path
 
-    from python_facts_mcp.project_root import ProjectRoot
+    from python_agent_tools_core.project_root import ProjectRoot
 
 
 @dataclass(frozen=True, slots=True)

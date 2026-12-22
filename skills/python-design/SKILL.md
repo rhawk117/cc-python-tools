@@ -45,7 +45,7 @@ Paths given when the skill was invoked: $ARGUMENTS. When there are any, run the 
    idiom-check check src/package/module.py tests/unit
    ```
 
-   It takes files or folders, skips hidden folders, and prints each finding as `path:line:col`, the rule, its intent, and the idiom to write instead. Exit code 1 means it found something. Add `--format json` to read the findings as one JSON array (path, line, column, end_line, end_column, rule, category, intent, matched, write, docs), or `--format markdown` for a report grouped by file with each finding's code and its rewrite.
+   It takes files or folders, skips hidden folders and what the project's `.gitignore` files ignore, and prints each finding as `path:line:col`, the rule, its intent, and the idiom to write instead. Exit code 1 means it found something. Add `--format json` to read the findings as one JSON array (path, line, column, end_line, end_column, rule, category, intent, matched, write, docs), or `--format markdown` for a report grouped by file with each finding's code and its rewrite.
 
 3. A finding is a lead, not a verdict. Rewrite it when the idiom says the same thing more plainly; leave it when the code means something else (a copy you need, an index the loop really uses).
 
