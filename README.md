@@ -16,7 +16,19 @@ servers for standard library documentation and facts about your code.
 worker-plan: only uv projects are supported: <root> has no uv.lock, uv.toml or [tool.uv] table; run `uv lock` there to create uv.lock
 ```
 
+`worker-plan project` starts at the folder it is given (the working folder by default, or the
+one `--root` names) and walks up through its parents. Inside a git repository the walk stops at
+the repository root. It takes the first folder with a `uv.lock`, or else the first with a
+`uv.toml` or a `[tool.uv]` table. It prints `git repository: yes` or `no` for the folder it was
+given, then `project folder: FOLDER`, the check commands and the check kinds the project lacks.
+
 `automate-task` also works in a folder with no project.
+
+Supported platforms: Linux and macOS. The hooks and the commands (`worker-plan`, `conventions`,
+`suite-audit`, `idiom-check` and `test-harness`) are started by POSIX shell scripts, so they do
+not run on Windows. The script checker and the scripts `automate-task` generates run through
+`uv run`, and this statement covers them too. The plugin was tested on Linux only; no run was
+made on macOS or on Windows.
 
 ## Install
 
@@ -61,16 +73,17 @@ next one (`automate-task` outside a project uses `plugin` without asking):
 
 | Hook | When it runs | What it does | Asks? |
 | --- | --- | --- | --- |
-| `suppressions` | Before a Write or Edit of a `.py` or `.pyi` file | Checks for an added `noqa`, `type: ignore` or `ty: ignore` | Yes |
-| `settings` | Before a Write or Edit of `pyproject.toml`, `ruff.toml`, `.ruff.toml`, `ty.toml` or `pytest.toml` | Checks for changed dependencies or uv, ruff, ty or pytest settings, and for TOML it cannot parse | Yes |
+| `suppressions` | Before a Write or Edit of a `.py` or `.pyi` file | Checks for an added suppression comment: `noqa` (also `ruff: noqa` and `flake8: noqa`, with optional codes), `type: ignore`, `ty: ignore`, `pyright: ignore` and `mypy: ignore` (with optional `[codes]`), `ruff: ignore`, `ruff: disable` and `ruff: file-ignore` (with `[codes]`), `pylint: disable=`, `pylint: disable-next=` and `pylint: skip-file`, `pyright: basic` or `pyright: RULE=false` (or `=none`), and `mypy: disable-error-code=` and `mypy: ignore-errors` | Yes |
+| `settings` | Before a Write or Edit of `pyproject.toml`, `uv.toml`, `ruff.toml`, `.ruff.toml`, `ty.toml`, `pytest.toml`, `.pytest.toml`, `pytest.ini` or `.pytest.ini`, in any folder | In `pyproject.toml`, checks changes to the dependencies, the dependency groups and the `uv`, `ruff`, `ty` and `pytest` tables; in the other files, any change. Also asks for a settings file it cannot parse (TOML, or INI for the `.ini` files) | Yes |
 | `shell` | Before a Bash command | Catches `uv add` and `uv remove`; in a uv project, tells Claude to use `uv run python` instead of bare `python` | For `uv add` and `uv remove` |
-| `format` | After a Write or Edit of a `.py` or `.pyi` file | Runs `ruff format` in a uv project that uses ruff | No |
+| `format` | After a Write or Edit of a `.py` or `.pyi` file inside the project folder (`CLAUDE_PROJECT_DIR`, else the working folder) | Runs `ruff format --force-exclude` with the `bin/ruff` of the nearest `.venv`, or of `UV_PROJECT_ENVIRONMENT` when it is set, in a uv project whose formatter is ruff. Skips the file when no such ruff exists, when another formatter is configured and ruff has no `format` table, or when ruff cannot start. It notes a formatted file and reports a failed run. It never syncs or locks | No |
 
 Limits to know about:
 
 - A hook that asks refuses the edit or command when nobody can answer, as in an unattended run.
 - The hooks start uv on every Write and Edit and on every Bash command, Python or not.
 - A missing uv turns the hooks off silently.
+- The hooks and the commands do not run on Windows; see Requirements for the supported platforms.
 
 ## Agents
 
