@@ -16,13 +16,21 @@ from typing import TYPE_CHECKING
 
 from python_agent_hooks.formatting import FormatHandler
 from python_agent_hooks.payload import parse_hook_input
+from python_agent_hooks.project_settings import ProjectSettingsHandler
+from python_agent_hooks.shell_commands import ShellHandler
+from python_agent_hooks.suppressions import SuppressionHandler
 
 if TYPE_CHECKING:
     from python_agent_hooks.payload import HookHandler
 
 
 def create_hook_handlers(project_dir: Path) -> dict[str, HookHandler]:
-    return {'format': FormatHandler(project_dir=project_dir)}
+    return {
+        'format': FormatHandler(project_dir=project_dir),
+        'suppressions': SuppressionHandler(),
+        'settings': ProjectSettingsHandler(),
+        'shell': ShellHandler(project_dir=project_dir),
+    }
 
 
 async def main() -> int:
@@ -33,7 +41,11 @@ async def main() -> int:
 
     project_dir = Path(os.environ.get('CLAUDE_PROJECT_DIR') or hook_input.cwd)
     handler = create_hook_handlers(project_dir).get(mode)
-    if handler and (answer := await handler.handle(hook_input)):
+    if handler is None:
+        sys.stderr.write(f'unknown hook mode: {mode!r}\n')
+        return 1
+
+    if answer := await handler.handle(hook_input):
         sys.stdout.write(json.dumps(answer.document))
 
     return 0
