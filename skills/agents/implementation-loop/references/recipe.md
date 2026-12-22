@@ -49,7 +49,20 @@ Run `worker-plan start`. Then, wave by wave:
 1. For each slice in the wave, run `worker-plan brief SLICE` and hand its output unchanged to the slice's agent. Slices in one wave run in parallel.
 2. Handle each report as `${CLAUDE_PLUGIN_ROOT}/skills/agents/implementation-loop/references/worker-reports.md` describes, and run `worker-plan scope --slice SLICE` for every slice that reports `done`.
 3. Once the wave is in, dispatch one reader per slice of the next wave whose files or `reuse` names the last wave touched: "Do these names, signatures and behaviors still hold in the current code?", with the list from the brief. Do not check this yourself in place of the reader. Correct the plan where they do not, and rerun `worker-plan check`.
-4. Start the next wave only when every slice it waits on is done. Slices that do not wait on a blocked slice carry on.
+4. Commit the wave, as `### Commit` below describes.
+5. Start the next wave only when every slice it waits on is done. Slices that do not wait on a blocked slice carry on.
+
+### Commit
+
+You commit; the workers do not. Commit each wave as soon as its slices report `done` and pass their checks, so that no run leaves one large uncommitted change. Commit the last wave after `### Verify` passes.
+
+1. Commit only while no worker is running, because a git hook that stashes or fixes files would change them under the worker.
+2. Follow the repository's instruction files on commits and branches. When they are silent, copy the style of `git log`. When they forbid committing, or the current branch is the default one, ask the user once before the first commit.
+3. Run `worker-plan scope` first, then stage the wave's files by name, never with `git add -A`. Leave out changes the plan did not make.
+4. When the repository configures git hooks that are not installed, run the hook tool on the staged files before committing. Fix what a hook reports; never pass `--no-verify`.
+5. Run `worker-plan start` again after each commit. The scope check compares with the state it recorded, so it reports every committed file as changed until then.
+
+Do not push unless the user asks.
 
 ### Verify
 

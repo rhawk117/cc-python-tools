@@ -104,4 +104,5 @@ Report in plain words:
 - **Open**: anything still reported or blocked, with the question still to decide.
 - **Left**: findings set aside or not picked, with the reasons.
 - **Checks**: `conventions verify` and each check the recipe's verify ran, with its summary line, and any check kind the project lacks.
+- **Commits**: each commit the recipe's commit step made, by subject.
 - **Source bugs**: failing examples the test writer found, or none.
