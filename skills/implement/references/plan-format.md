@@ -16,9 +16,22 @@
 | `slices[].reuse` | no | existing names to call or extend, with their files |
 | `slices[].findings` | no | convention findings to fix, one per line |
 | `slices[].after` | no | names of slices that must finish first |
+| `conventions` | no | top level: `project`, `plugin` or `plugin-where-silent`, the conventions this run follows; the recipe asks it each run |
+| `check_commands` | no | top level: the project's check commands, one shell command per entry, as `worker-plan project` printed them; the final verify runs them |
+| `stages` | no | top level: the stages the run agreed to, from `contract`, `build`, `tests` and `review` |
+| `contract_file` | no | top level: the contract file the contract stage wrote, such as `.python-agent-tools/contracts/NAME.md`; the slices' `behavior` follows its declarations |
+
+The implement recipe sets `conventions`, `check_commands` and `stages` and sets `contract_file` when the contract stage runs. `references/recipe.md` says which stage reads and writes which file.
 
 ```yaml
 goal: Store uploads in batches, one transaction per batch.
+conventions: project
+check_commands:
+  - uv run ruff check
+  - uv run ty check
+  - uv run pytest -q
+stages: [contract, build, tests]
+contract_file: .python-agent-tools/contracts/batch-store.md
 slices:
   - name: receipt-type
     agent: python-worker
