@@ -10,9 +10,6 @@ allowed-tools:
   - Grep
   - Glob
   - AskUserQuestion
-disallowed-tools:
-  - Edit
-  - NotebookEdit
 ---
 
 # Design contract
