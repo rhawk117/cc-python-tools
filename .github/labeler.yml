@@ -17,6 +17,8 @@ tests:
   - changed-files:
       - any-glob-to-any-file:
           - tests/**
+          - packages/*/tests/**
+          - packages/*/src/*/testing/**
           - "**/conftest.py"
           - "**/test_*.py"
           - pytest.toml

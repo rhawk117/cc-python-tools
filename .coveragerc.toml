@@ -2,7 +2,7 @@
 branch = true
 relative_files = true
 source = ["packages"]
-omit = ["*/test_*.py", "*/conftest.py"]
+omit = ["*/test_*.py", "*/conftest.py", "*/src/*/testing/*"]
 
 [report]
 include = ["packages/*/src/**/*.py"]

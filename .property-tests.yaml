@@ -1,7 +1,7 @@
 # test-harness configuration. See skills/pytest-hypothesis/assets/property-tests.yaml for every key.
 
 tests:
-  include: ['tests/**/*.py', 'conftest.py']
+  include: ['packages/*/tests/**/*.py', 'packages/*/src/*/testing/**/*.py', 'tests/**/*.py', 'conftest.py']
 
 tiers: [unit, integration, smoke, e2e]
 

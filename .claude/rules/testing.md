@@ -17,11 +17,11 @@ These rules add to the Python rules, which still apply in full. Tests are Hypoth
 - Bundle collaborators into a frozen dataclass fixture. Use `@pytest.mark.usefixtures` for fixtures the body never references.
 - Fake repositories over mocks. `monkeypatch` is a last resort for process state the code reads directly; inject the value instead, since `monkeypatch.chdir()` means the code should take a root path.
 - No side effects, no races, no inline imports of the code under test.
-- Builders, harnesses, suites and fakes are files in `tests/<pkg>/<concept>/`, imported by absolute path (`tests.core.<concept>.<module>`). A `conftest.py` holds fixtures only.
+- Builders, harnesses, suites and fakes are files in `packages/<pkg>/src/<import name>/testing/`, imported by their real name, from the same package or another one (`test_harness.testing.repositories`). Nothing imports from a package's `tests/`, and runtime code never imports `testing`. A `conftest.py` holds fixtures only.
 
 ## Tiers
 
-- Under `tests/core`, `tests/harness`, `tests/hooks`, `tests/idioms` and `tests/orchestration`, tests live in `tests/<tree>/<concept>/{unit,integration,smoke}/`. Under `tests/docs` and `tests/facts`, they live in `tests/<tree>/<concept>/{unit,integration,smoke,e2e}/`. The directory sets the tier. The root `conftest.py` marks each test from its directory, and a test module under any of these trees outside a tier directory fails collection. Never write a tier mark by hand under these trees. Other test trees keep explicit tier marks until they adopt this layout.
+- A package's tests live in `packages/<pkg>/tests/<concept>/{unit,integration,smoke}/`. `packages/docs` and `packages/facts` also have an `e2e` tier. The directory sets the tier. The root `conftest.py` marks each test from its directory, and a test module under any of these trees outside a tier directory fails collection. Never write a tier mark by hand under these trees. The plugin and repository tests in the root `tests/` keep explicit tier marks until they adopt this layout.
 - `unit` tests use fakes and memory. `integration` tests touch a database, real git, a child process or the filesystem. `smoke` tests run an entry point through real resources.
 
 ## Helpers
@@ -29,7 +29,7 @@ These rules add to the Python rules, which still apply in full. Tests are Hypoth
 - A repeated act-and-assert becomes a helper method on the class, named for the outcome it proves, so each test body reads as one scenario and one expectation.
 - A helper takes the scenario and the harness as arguments; building collaborators stays in fixtures or in a module-level factory the fixtures and helpers share.
 - A helper that only acts is named for what it returns and leaves the assert to the test (`find_storage_issue` below).
-- An assertion several modules make becomes `assert_<claim>` in `tests/<tree>/support/`, starting with `__tracebackhide__ = True`. The root `conftest.py` registers that package with `pytest.register_assert_rewrite`, and `.property-tests.yaml` lists it under `testkit_packages`.
+- An assertion several modules make becomes `assert_<claim>` in `packages/<pkg>/src/<import name>/testing/`, starting with `__tracebackhide__ = True`. The root `conftest.py` registers that package with `pytest.register_assert_rewrite`, and `.property-tests.yaml` lists it under `testkit_packages`.
 
 ```python
 @dataclass(slots=True, kw_only=True, frozen=True)

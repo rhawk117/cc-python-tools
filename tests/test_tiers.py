@@ -34,7 +34,7 @@ has_tier_directory = ROOT_CONFTEST_MODULE.has_tier_directory
 class TestGetTierTree:
     @pytest.mark.parametrize('tree', sorted(TIER_NAMES_BY_TREE))
     def test_path_under_a_tree_is_located_with_its_relative_parts(self, tree: str) -> None:
-        path = ROOT.joinpath('tests', tree, 'concept', 'unit', 'test_a.py')
+        path = ROOT.joinpath('packages', tree, 'tests', 'concept', 'unit', 'test_a.py')
 
         assert get_tier_tree(ROOT, path) == (tree, ('concept', 'unit', 'test_a.py'))
 
@@ -72,12 +72,12 @@ class TestHasTierDirectory:
         assert not has_tier_directory('hooks', ('concept', 'e2e', 'test_a.py'))
 
     def test_hooks_path_is_located_under_its_tree(self) -> None:
-        path = ROOT.joinpath('tests', 'hooks', 'concept', 'unit', 'test_a.py')
+        path = ROOT.joinpath('packages', 'hooks', 'tests', 'concept', 'unit', 'test_a.py')
 
         assert get_tier_tree(ROOT, path) == ('hooks', ('concept', 'unit', 'test_a.py'))
 
     def test_facts_path_is_located_under_its_tree(self) -> None:
-        path = ROOT.joinpath('tests', 'facts', 'concept', 'e2e', 'test_a.py')
+        path = ROOT.joinpath('packages', 'facts', 'tests', 'concept', 'e2e', 'test_a.py')
 
         assert get_tier_tree(ROOT, path) == ('facts', ('concept', 'e2e', 'test_a.py'))
 
@@ -97,7 +97,7 @@ class TestDocsTierCollection:
     def test_module_outside_a_tier_directory_fails_collection(
         self, project: pytest.Pytester
     ) -> None:
-        project.makepyfile(**{'tests/docs/concept/test_stray': TEST_BODY})
+        project.makepyfile(**{'packages/docs/tests/concept/test_stray': TEST_BODY})
 
         result = project.runpytest_subprocess()
 
@@ -108,7 +108,7 @@ class TestDocsTierCollection:
     def test_module_in_a_tier_directory_gets_the_tier_marker(
         self, project: pytest.Pytester, tier: str
     ) -> None:
-        project.makepyfile(**{f'tests/docs/concept/{tier}/test_tiered': TEST_BODY})
+        project.makepyfile(**{f'packages/docs/tests/concept/{tier}/test_tiered': TEST_BODY})
 
         result = project.runpytest_subprocess('-m', tier)
 
@@ -118,7 +118,7 @@ class TestDocsTierCollection:
     def test_module_outside_a_tier_directory_fails_collection_under_hooks(
         self, project: pytest.Pytester
     ) -> None:
-        project.makepyfile(**{'tests/hooks/concept/test_stray': TEST_BODY})
+        project.makepyfile(**{'packages/hooks/tests/concept/test_stray': TEST_BODY})
 
         result = project.runpytest_subprocess()
 
@@ -126,7 +126,7 @@ class TestDocsTierCollection:
         result.stdout.fnmatch_lines(['*pytest.UsageError*integration, smoke, unit*'])
 
     def test_e2e_module_under_facts_gets_the_e2e_marker(self, project: pytest.Pytester) -> None:
-        project.makepyfile(**{'tests/facts/concept/e2e/test_tiered': TEST_BODY})
+        project.makepyfile(**{'packages/facts/tests/concept/e2e/test_tiered': TEST_BODY})
 
         result = project.runpytest_subprocess('-m', 'e2e')
 

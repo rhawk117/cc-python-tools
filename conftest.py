@@ -34,7 +34,7 @@ TIER_NAMES_BY_TREE = {
 
 
 def get_relative_parts(root: Path, path: Path, tree: str) -> tuple[str, ...]:
-    return path.relative_to(root.joinpath('tests', tree), walk_up=True).parts
+    return path.relative_to(root.joinpath('packages', tree, 'tests'), walk_up=True).parts
 
 
 def get_tier_tree(root: Path, path: Path) -> tuple[str, tuple[str, ...]] | None:
@@ -64,7 +64,7 @@ def pytest_collect_file(file_path: Path, parent: pytest.Collector) -> None:
     tree = located[0]
     tiers = ', '.join(sorted(TIER_NAMES_BY_TREE[tree]))
     message = (
-        f'{file_path} is not under tests/{tree}/<concept>/<tier>/, '
+        f'{file_path} is not under packages/{tree}/tests/<concept>/<tier>/, '
         f'where the tier is one of the directories {tiers}'
     )
     raise pytest.UsageError(message)

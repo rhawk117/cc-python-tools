@@ -33,13 +33,13 @@ Claude Code changes major behaviour.
   (`mcp/server/mcpserver/context.py:120`) is a no-op when the caller sent no progress token
   (`report_progress` docstring, `mcp/server/session.py:429`). A client opts in by passing
   `progress_callback` to `Client.call_tool` (`mcp/client/client.py:761`); see
-  `tests/docs/server/e2e/test_progress.py`.
+  `packages/docs/tests/server/e2e/test_progress.py`.
 - **Confirmed:** `MCPServer.resource(uri)` registers a resource template when the URI holds
   `{params}` and a static resource otherwise (`mcp/server/mcpserver/server.py:788`, docstring).
   Its `security` argument sets the path-safety policy for extracted template parameters and
   defaults to the server's `resource_security`. `MCPServer.completion()`
   (`server.py:739`) registers the one `completion/complete` handler, called with
-  `(ref, argument, context)`. See `tests/docs/server/e2e/test_resources.py`.
+  `(ref, argument, context)`. See `packages/docs/tests/server/e2e/test_resources.py`.
 - **Confirmed:** `ToolAnnotations(read_only_hint=True, idempotent_hint=True, open_world_hint=True)`
   (`READ_ONLY_REMOTE`, `packages/docs/src/python_docs_mcp/app.py:41`) serializes as
   `readOnlyHint`, `idempotentHint` and `openWorldHint`. Checked on 2026-11-25 with
