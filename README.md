@@ -53,9 +53,9 @@ ask which conventions to follow. They ask on every run and never carry the answe
 next one (`automate-task` outside a project uses `plugin` without asking):
 
 - `plugin-where-silent`: your project's instruction files decide wherever they speak, and the
-  plugin's python-design rules decide where they are silent.
+  plugin's rules decide where they are silent.
 - `project`: only your project's instruction files decide; the plugin's rules are not applied.
-- `plugin`: the plugin's python-design rules decide.
+- `plugin`: the plugin's rules decide.
 
 ## Hooks
 
