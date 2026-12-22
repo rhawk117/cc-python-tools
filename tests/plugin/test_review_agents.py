@@ -6,14 +6,14 @@ from typing import TYPE_CHECKING
 import pytest
 from python_facts_mcp.app import server
 
-from plugin.conftest import PluginManifestFile
 from plugin.frontmatter import read_frontmatter
+from plugin.manifests import PluginManifestFile
 
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from plugin.conftest import PluginInventory
     from plugin.frontmatter import Frontmatter
+    from plugin.manifests import PluginInventory
 
 EDITING_TOOLS = frozenset({'Edit', 'Write', 'NotebookEdit'})
 READER_DISPATCH = 'Agent(python-agent-tools:snake-eyes)'

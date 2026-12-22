@@ -1,12 +1,18 @@
+import os
+import sys
+from dataclasses import dataclass
+from functools import partial
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import anyio
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
 if TYPE_CHECKING:
+    from subprocess import CompletedProcess
     from types import ModuleType
 
 TEST_BODY = 'def test_it() -> None:\n    assert True\n'
@@ -30,10 +36,24 @@ get_tier_tree = ROOT_CONFTEST_MODULE.get_tier_tree
 has_tier_directory = ROOT_CONFTEST_MODULE.has_tier_directory
 
 
+@dataclass(slots=True, kw_only=True, frozen=True)
+class StrayCase:
+    tree: str
+    tiers: str
+
+
+@dataclass(slots=True, kw_only=True, frozen=True)
+class TieredCase:
+    tree: str
+    tier: str
+
+
 @pytest.mark.unit
 class TestGetTierTree:
-    @pytest.mark.parametrize('tree', sorted(TIER_NAMES_BY_TREE))
-    def test_path_under_a_tree_is_located_with_its_relative_parts(self, tree: str) -> None:
+    trees = st.sampled_from(sorted(TIER_NAMES_BY_TREE))
+
+    @given(tree=trees)
+    def test_path_under_a_tree_is_located_with_its_relative_parts(self, *, tree: str) -> None:
         path = ROOT.joinpath('packages', tree, 'tests', 'concept', 'unit', 'test_a.py')
 
         assert get_tier_tree(ROOT, path) == (tree, ('concept', 'unit', 'test_a.py'))
@@ -44,8 +64,10 @@ class TestGetTierTree:
 
 @pytest.mark.unit
 class TestHasTierDirectory:
-    @pytest.mark.parametrize('tier', ['unit', 'integration', 'smoke'])
-    def test_core_tier_directory_is_recognised(self, tier: str) -> None:
+    core_tiers = st.sampled_from(('unit', 'integration', 'smoke'))
+
+    @given(tier=core_tiers)
+    def test_core_tier_directory_is_recognised(self, *, tier: str) -> None:
         assert has_tier_directory('core', ('concept', tier, 'test_a.py'))
 
     def test_e2e_belongs_to_docs_only(self) -> None:
@@ -84,51 +106,57 @@ class TestHasTierDirectory:
 
 @pytest.mark.integration
 class TestDocsTierCollection:
-    @pytest.fixture
-    def project(self, pytester: pytest.Pytester, request: pytest.FixtureRequest) -> pytest.Pytester:
-        root_conftest = request.config.rootpath.joinpath('conftest.py')
-        pytester.makeconftest(root_conftest.read_text('utf-8'))
-        pytester.makeini(
+    stray_cases = st.sampled_from((
+        StrayCase(tree='docs', tiers='e2e, integration, smoke, unit'),
+        StrayCase(tree='hooks', tiers='integration, smoke, unit'),
+    ))
+    tiered_cases = st.sampled_from((
+        TieredCase(tree='docs', tier='unit'),
+        TieredCase(tree='docs', tier='integration'),
+        TieredCase(tree='docs', tier='smoke'),
+        TieredCase(tree='docs', tier='e2e'),
+        TieredCase(tree='facts', tier='e2e'),
+    ))
+
+    def run_project(self, root: Path, module: str, *arguments: str) -> CompletedProcess[bytes]:
+        root.joinpath('conftest.py').write_text(ROOT_CONFTEST.read_text('utf-8'), 'utf-8')
+        root.joinpath('pytest.ini').write_text(
             '[pytest]\nmarkers =\n    unit: unit tier\n    integration: integration tier\n'
-            '    smoke: smoke tier\n    e2e: e2e tier\n'
+            '    smoke: smoke tier\n    e2e: e2e tier\n',
+            'utf-8',
         )
-        return pytester
+        module_path = root.joinpath(module)
+        module_path.parent.mkdir(parents=True)
+        module_path.write_text(TEST_BODY, 'utf-8')
+        environment = {
+            name: value for name, value in os.environ.items() if name != 'PYTEST_ADDOPTS'
+        }
+        command = (sys.executable, '-m', 'pytest', '-q', '-p', 'no:cacheprovider', *arguments)
+        return anyio.run(
+            partial(anyio.run_process, command, cwd=root, env=environment, check=False)
+        )
 
+    @given(case=stray_cases)
     def test_module_outside_a_tier_directory_fails_collection(
-        self, project: pytest.Pytester
+        self, tmp_path_factory: pytest.TempPathFactory, *, case: StrayCase
     ) -> None:
-        project.makepyfile(**{'packages/docs/tests/concept/test_stray': TEST_BODY})
+        root = tmp_path_factory.mktemp('stray')
 
-        result = project.runpytest_subprocess()
+        result = self.run_project(root, f'packages/{case.tree}/tests/concept/test_stray.py')
 
-        assert result.ret == pytest.ExitCode.INTERRUPTED
-        result.stdout.fnmatch_lines(['*pytest.UsageError*e2e, integration, smoke, unit*'])
+        assert result.returncode == pytest.ExitCode.INTERRUPTED
+        output = pytest.LineMatcher(result.stdout.decode().splitlines())
+        output.fnmatch_lines([f'*pytest.UsageError*{case.tiers}*'])
 
-    @pytest.mark.parametrize('tier', ['unit', 'integration', 'smoke', 'e2e'])
+    @given(case=tiered_cases)
     def test_module_in_a_tier_directory_gets_the_tier_marker(
-        self, project: pytest.Pytester, tier: str
+        self, tmp_path_factory: pytest.TempPathFactory, *, case: TieredCase
     ) -> None:
-        project.makepyfile(**{f'packages/docs/tests/concept/{tier}/test_tiered': TEST_BODY})
+        root = tmp_path_factory.mktemp('tiered')
+        module = f'packages/{case.tree}/tests/concept/{case.tier}/test_tiered.py'
 
-        result = project.runpytest_subprocess('-m', tier)
+        result = self.run_project(root, module, '-m', case.tier)
 
-        assert result.ret == pytest.ExitCode.OK
-        result.assert_outcomes(passed=1)
-
-    def test_module_outside_a_tier_directory_fails_collection_under_hooks(
-        self, project: pytest.Pytester
-    ) -> None:
-        project.makepyfile(**{'packages/hooks/tests/concept/test_stray': TEST_BODY})
-
-        result = project.runpytest_subprocess()
-
-        assert result.ret == pytest.ExitCode.INTERRUPTED
-        result.stdout.fnmatch_lines(['*pytest.UsageError*integration, smoke, unit*'])
-
-    def test_e2e_module_under_facts_gets_the_e2e_marker(self, project: pytest.Pytester) -> None:
-        project.makepyfile(**{'packages/facts/tests/concept/e2e/test_tiered': TEST_BODY})
-
-        result = project.runpytest_subprocess('-m', 'e2e')
-
-        assert result.ret == pytest.ExitCode.OK
-        result.assert_outcomes(passed=1)
+        assert result.returncode == pytest.ExitCode.OK
+        output = pytest.LineMatcher(result.stdout.decode().splitlines())
+        output.fnmatch_lines(['1 passed in *'])

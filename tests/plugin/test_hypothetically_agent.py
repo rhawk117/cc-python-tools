@@ -10,8 +10,8 @@ from plugin.frontmatter import find_variable_paths, read_frontmatter
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from plugin.conftest import PluginInventory
     from plugin.frontmatter import Frontmatter
+    from plugin.manifests import PluginInventory
 
 SKILL_NAME = 'property-based-testing'
 PLUGIN_ROOT_VARIABLE = 'CLAUDE_PLUGIN_ROOT'

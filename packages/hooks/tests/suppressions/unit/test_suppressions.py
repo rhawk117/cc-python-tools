@@ -17,14 +17,13 @@ from python_agent_hooks.payload import (
     parse_hook_input,
 )
 from python_agent_hooks.suppressions import SuppressionHandler, SuppressionPolicy
+from python_agent_tools_core.testing.projects import ProjectBuilder
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
     from pathlib import Path
 
     from python_agent_hooks.payload import HookAnswer
-
-pytestmark = pytest.mark.unit
 
 HASH = '#'
 NOQA_LINE = f'value = 1  {HASH} noqa: F401'
@@ -149,90 +148,119 @@ class TestSuppressionComments:
         assert self.find_answer(wide, narrow) is None
 
 
+def find_handler_answer(hook_input: HookInput) -> HookAnswer | None:
+    return asyncio.run(SuppressionHandler().handle(hook_input))
+
+
 class TestSuppressionHandler:
     handler = SuppressionHandler()
 
-    def answer(self, hook_input: HookInput) -> HookAnswer | None:
-        return asyncio.run(self.handler.handle(hook_input))
+    @pytest.fixture
+    def suppressed_module(self, tmp_path: Path) -> Path:
+        return ProjectBuilder(root=tmp_path).write('module.py', f'{NOQA_LINE}\n')
 
     def test_edit_that_adds_a_suppression_asks(self, tmp_path: Path) -> None:
-        hook_input = edit_input(path=str(tmp_path / 'module.py'), old='value = 1', new=NOQA_LINE)
-        assert self.answer(hook_input) == AskAnswer(reason=expected_reason(NOQA_LINE))
+        hook_input = edit_input(
+            path=str(tmp_path.joinpath('module.py')), old='value = 1', new=NOQA_LINE
+        )
+        assert find_handler_answer(hook_input) == AskAnswer(reason=expected_reason(NOQA_LINE))
 
     def test_new_file_with_a_suppression_asks(self, tmp_path: Path) -> None:
-        hook_input = write_input(path=str(tmp_path / 'new.py'), content=f'{TYPE_IGNORE_LINE}\n')
-        assert self.answer(hook_input) == AskAnswer(reason=expected_reason(TYPE_IGNORE_LINE))
+        hook_input = write_input(
+            path=str(tmp_path.joinpath('new.py')), content=f'{TYPE_IGNORE_LINE}\n'
+        )
+        assert find_handler_answer(hook_input) == AskAnswer(
+            reason=expected_reason(TYPE_IGNORE_LINE)
+        )
 
     def test_write_that_keeps_an_existing_suppression_is_not_reported(
         self,
-        tmp_path: Path,
+        suppressed_module: Path,
     ) -> None:
-        target = tmp_path / 'module.py'
-        target.write_text(f'{NOQA_LINE}\n', encoding='utf-8')
-        hook_input = write_input(path=str(target), content=f'value = 2\n{NOQA_LINE}\n')
-        assert self.answer(hook_input) is None
+        content = f'value = 2\n{NOQA_LINE}\n'
+        hook_input = write_input(path=str(suppressed_module), content=content)
+        assert find_handler_answer(hook_input) is None
 
     def test_write_of_an_empty_file_is_not_reported(self, tmp_path: Path) -> None:
-        hook_input = write_input(path=str(tmp_path / 'empty.py'), content='')
-        assert self.answer(hook_input) is None
+        hook_input = write_input(path=str(tmp_path.joinpath('empty.py')), content='')
+        assert find_handler_answer(hook_input) is None
 
     def test_non_python_file_is_not_checked(self, tmp_path: Path) -> None:
-        hook_input = write_input(path=str(tmp_path / 'notes.md'), content=f'{NOQA_LINE}\n')
-        assert self.answer(hook_input) is None
+        hook_input = write_input(path=str(tmp_path.joinpath('notes.md')), content=f'{NOQA_LINE}\n')
+        assert find_handler_answer(hook_input) is None
 
     def test_bash_input_is_not_checked(self, tmp_path: Path) -> None:
         hook_input = HookInput(
             tool_name='Bash',
-            file_path=str(tmp_path / 'module.py'),
+            file_path=str(tmp_path.joinpath('module.py')),
             command=NOQA_LINE,
         )
-        assert self.answer(hook_input) is None
+        assert find_handler_answer(hook_input) is None
 
     def test_handler_satisfies_the_hook_protocol(self) -> None:
         assert isinstance(self.handler, HookHandler)
 
 
 class TestEditOfAFileOnDisk:
-    handler = SuppressionHandler()
+    todo_line = f'value = 1  {HASH} TODO\n'
 
-    def answer(self, hook_input: HookInput) -> HookAnswer | None:
-        return asyncio.run(self.handler.handle(hook_input))
+    @pytest.fixture
+    def todo_module(self, tmp_path: Path) -> Path:
+        return ProjectBuilder(root=tmp_path).write('module.py', self.todo_line)
 
-    def test_edit_without_the_hash_in_its_strings_asks(self, tmp_path: Path) -> None:
-        target = tmp_path / 'module.py'
-        target.write_text(f'value = 1  {HASH} TODO\n', encoding='utf-8')
-        hook_input = edit_input(path=str(target), old='TODO', new='noqa: F401')
-        assert self.answer(hook_input) == AskAnswer(reason=expected_reason(NOQA_LINE))
+    @pytest.fixture
+    def twice_todo_module(self, tmp_path: Path) -> Path:
+        return ProjectBuilder(root=tmp_path).write('module.py', self.todo_line * 2)
 
-    def test_replace_all_reports_every_added_suppression(self, tmp_path: Path) -> None:
-        target = tmp_path / 'module.py'
-        target.write_text(f'value = 1  {HASH} TODO\n' * 2, encoding='utf-8')
+    @pytest.fixture
+    def plain_module(self, tmp_path: Path) -> Path:
+        return ProjectBuilder(root=tmp_path).write('module.py', 'value = 1\n')
+
+    @pytest.fixture
+    def binary_module(self, tmp_path: Path) -> Path:
+        target = ProjectBuilder(root=tmp_path).write('module.py')
+        target.write_bytes(b'\xff\n')
+        return target
+
+    @pytest.fixture
+    def folder_module(self, tmp_path: Path) -> Path:
+        target = tmp_path.joinpath('folder.py')
+        target.mkdir()
+        return target
+
+    def test_edit_without_the_hash_in_its_strings_asks(self, todo_module: Path) -> None:
+        hook_input = edit_input(path=str(todo_module), old='TODO', new='noqa: F401')
+        assert find_handler_answer(hook_input) == AskAnswer(reason=expected_reason(NOQA_LINE))
+
+    def test_replace_all_reports_every_added_suppression(self, twice_todo_module: Path) -> None:
         hook_input = HookInput(
             tool_name='Edit',
-            file_path=str(target),
+            file_path=str(twice_todo_module),
             old_string='TODO',
             new_string='noqa: F401',
             replace_all=True,
         )
-        assert self.answer(hook_input) == AskAnswer(reason=expected_reason(NOQA_LINE, NOQA_LINE))
+        assert find_handler_answer(hook_input) == AskAnswer(
+            reason=expected_reason(NOQA_LINE, NOQA_LINE)
+        )
 
-    def test_edit_whose_old_string_is_absent_compares_the_strings(self, tmp_path: Path) -> None:
-        target = tmp_path / 'module.py'
-        target.write_text('value = 1\n', encoding='utf-8')
-        hook_input = edit_input(path=str(target), old='missing', new=NOQA_LINE)
-        assert self.answer(hook_input) == AskAnswer(reason=expected_reason(NOQA_LINE))
+    def test_edit_whose_old_string_is_absent_compares_the_strings(self, plain_module: Path) -> None:
+        hook_input = edit_input(path=str(plain_module), old='missing', new=NOQA_LINE)
+        assert find_handler_answer(hook_input) == AskAnswer(reason=expected_reason(NOQA_LINE))
 
-    def test_edit_of_a_file_that_is_not_utf8_compares_the_strings(self, tmp_path: Path) -> None:
-        target = tmp_path / 'module.py'
-        target.write_bytes(b'\xff\n')
-        hook_input = edit_input(path=str(target), old='value = 1', new=NOQA_LINE)
-        assert self.answer(hook_input) == AskAnswer(reason=expected_reason(NOQA_LINE))
+    def test_edit_of_a_file_that_is_not_utf8_compares_the_strings(
+        self,
+        binary_module: Path,
+    ) -> None:
+        hook_input = edit_input(path=str(binary_module), old='value = 1', new=NOQA_LINE)
+        assert find_handler_answer(hook_input) == AskAnswer(reason=expected_reason(NOQA_LINE))
 
-    def test_write_over_a_path_that_cannot_be_read_does_not_raise(self, tmp_path: Path) -> None:
-        target = tmp_path / 'folder.py'
-        target.mkdir()
-        hook_input = write_input(path=str(target), content='value = 1\n')
-        assert self.answer(hook_input) is None
+    def test_write_over_a_path_that_cannot_be_read_does_not_raise(
+        self,
+        folder_module: Path,
+    ) -> None:
+        hook_input = write_input(path=str(folder_module), content='value = 1\n')
+        assert find_handler_answer(hook_input) is None
 
 
 class TestContextAnswer:

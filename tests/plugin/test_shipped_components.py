@@ -2,6 +2,7 @@
 
 import re
 from dataclasses import dataclass
+from types import MappingProxyType
 from typing import TYPE_CHECKING, Self, get_args
 
 import pytest
@@ -23,11 +24,11 @@ RUN_SETTINGS = frozenset({'model', 'effort', 'maxTurns'})
 MCP_TOOL_PREFIX = 'mcp__plugin_python-agent-tools_'
 DOCS_TOOL_PREFIX = f'{MCP_TOOL_PREFIX}python-docs-mcp__'
 FACTS_TOOL_PREFIX = f'{MCP_TOOL_PREFIX}python-facts-mcp__'
-TOOL_SKILLS = {
+TOOL_SKILLS = MappingProxyType({
     'collect_python_facts': 'python-agent-tools:python-facts',
     'map_python_calls': 'python-agent-tools:python-facts',
     'check_citations': 'python-agent-tools:check-citations',
-}
+})
 
 
 async def list_served_tools() -> set[str]:

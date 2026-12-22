@@ -9,6 +9,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from python_agent_tools_core.exception import PythonAgentToolsError
+from python_agent_tools_core.testing.projects import ProjectBuilder
+
 if TYPE_CHECKING:
     import pytest
 
@@ -37,7 +40,7 @@ class FormatOutcome:
 LEFT_UNTOUCHED = FormatOutcome(completed=QUIET_END, source_text=UNFORMATTED)
 
 
-class RuffNotFoundError(Exception):
+class RuffNotFoundError(PythonAgentToolsError):
     def __init__(self) -> None:
         super().__init__('ruff is not on PATH, so no test project can install it')
 
@@ -64,10 +67,7 @@ class HookProject:
     root: Path
 
     def write_source(self, name: str) -> Path:
-        source = self.root.joinpath(name)
-        source.parent.mkdir(parents=True, exist_ok=True)
-        source.write_text(UNFORMATTED, encoding='utf-8')
-        return source
+        return ProjectBuilder(root=self.root).write(name, UNFORMATTED)
 
     def run_hook(self, source: Path, search_path: str | None = None) -> CompletedHook:
         payload = {'tool_name': 'Write', 'tool_input': {'file_path': str(source)}}

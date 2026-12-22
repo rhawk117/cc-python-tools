@@ -66,7 +66,10 @@ def find_ruff_executable(project_dir: Path) -> Path | None:
         return None
 
     executable = environment.joinpath('bin', FORMATTER)
-    return executable if executable.is_file() else None
+    if not executable.is_file():
+        return None
+
+    return executable
 
 
 async def run_ruff_format(project_dir: Path, ruff: Path, path: Path) -> CompletedFormat | None:

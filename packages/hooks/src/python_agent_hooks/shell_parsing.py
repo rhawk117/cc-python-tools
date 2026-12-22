@@ -4,6 +4,7 @@ import re
 import shlex
 from dataclasses import dataclass, field
 from itertools import chain, takewhile
+from types import MappingProxyType
 from typing import TYPE_CHECKING
 
 from python_agent_tools_core.exception import PythonAgentToolsError
@@ -16,9 +17,9 @@ type SimpleCommand = tuple[str, ...]
 PUNCTUATION = '();<>|&'
 QUOTABLE = f'{PUNCTUATION}\n'
 STAND_INS = ''.join(map(chr, range(0xE000, 0xE000 + len(QUOTABLE))))
-MASK = str.maketrans(QUOTABLE, STAND_INS)
-UNMASK = str.maketrans(STAND_INS, QUOTABLE)
-PAREN_DEPTH = {'(': 1, ')': -1}
+MASK = MappingProxyType(str.maketrans(QUOTABLE, STAND_INS))
+UNMASK = MappingProxyType(str.maketrans(STAND_INS, QUOTABLE))
+PAREN_DEPTH = MappingProxyType({'(': 1, ')': -1})
 HEREDOC = re.compile(r"""(?<!<)<<-?[ \t]*(['"]?)(\w+)\1([^\n]*)\n(?:[^\n]*\n)*?\t*\2(?![^\n])""")
 CODE_LEXEME = re.compile(
     r"""(?P<ignored>\\\n|(?<![^\s;&|()<>])(?:#[^\n]*|\d+(?=[<>])))|(?P<literal>'[^']*'|\\.)"""

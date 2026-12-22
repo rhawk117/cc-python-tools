@@ -28,11 +28,17 @@ class Frontmatter:
 
 
 def read_scalar(node: yaml.Node) -> str:
-    return str(node.value) if isinstance(node, yaml.ScalarNode) else ''
+    if isinstance(node, yaml.ScalarNode):
+        return str(node.value)
+
+    return ''
 
 
 def read_items(node: yaml.Node) -> tuple[str, ...]:
-    return tuple(map(read_scalar, node.value)) if isinstance(node, yaml.SequenceNode) else ()
+    if isinstance(node, yaml.SequenceNode):
+        return tuple(map(read_scalar, node.value))
+
+    return ()
 
 
 def read_frontmatter(path: Path) -> Frontmatter:

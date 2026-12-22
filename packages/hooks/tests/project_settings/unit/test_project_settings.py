@@ -9,13 +9,12 @@ from hypothesis import strategies as st
 from python_agent_hooks.edits import TextChange
 from python_agent_hooks.payload import AskAnswer, HookHandler, HookInput
 from python_agent_hooks.project_settings import ProjectSettingsHandler, SettingsPolicy
+from python_agent_tools_core.testing.projects import ProjectBuilder
 
 if TYPE_CHECKING:
     from pathlib import Path
 
     from python_agent_hooks.payload import HookAnswer
-
-pytestmark = pytest.mark.unit
 
 PROJECT = '[project]\nname = "demo"\ndescription = "first"\ndependencies = ["requests"]\n'
 RUFF = '[lint]\nselect = ["E"]\n'
@@ -40,6 +39,16 @@ def edit_input(*, path: str, old: str, new: str) -> HookInput:
 
 def write_input(*, path: str, content: str) -> HookInput:
     return HookInput(tool_name='Write', file_path=path, content=content)
+
+
+@pytest.fixture
+def project(tmp_path: Path) -> ProjectBuilder:
+    return ProjectBuilder(root=tmp_path)
+
+
+@pytest.fixture
+def demo_pyproject(project: ProjectBuilder) -> Path:
+    return project.write('pyproject.toml', PROJECT)
 
 
 class TestSettingsPolicy:
@@ -142,40 +151,34 @@ class TestEveryRecognizedSettingsFile:
 
 
 class TestProjectSettingsHandler:
-    def test_edit_that_changes_a_dependency_asks(self, tmp_path: Path) -> None:
-        target = tmp_path / 'pyproject.toml'
-        target.write_text(PROJECT, encoding='utf-8')
-        hook_input = edit_input(path=str(target), old='"requests"', new='"httpx"')
+    def test_edit_that_changes_a_dependency_asks(self, demo_pyproject: Path) -> None:
+        hook_input = edit_input(path=str(demo_pyproject), old='"requests"', new='"httpx"')
         assert answer(hook_input) == AskAnswer(
             reason=expected_reason('pyproject.toml', 'project.dependencies'),
         )
 
-    def test_edit_that_changes_the_description_does_not_ask(self, tmp_path: Path) -> None:
-        target = tmp_path / 'pyproject.toml'
-        target.write_text(PROJECT, encoding='utf-8')
-        hook_input = edit_input(path=str(target), old='"first"', new='"second"')
+    def test_edit_that_changes_the_description_does_not_ask(self, demo_pyproject: Path) -> None:
+        hook_input = edit_input(path=str(demo_pyproject), old='"first"', new='"second"')
         assert answer(hook_input) is None
 
     def test_write_of_a_new_ruff_file_asks(self, tmp_path: Path) -> None:
-        hook_input = write_input(path=str(tmp_path / 'ruff.toml'), content=RUFF)
+        hook_input = write_input(path=str(tmp_path.joinpath('ruff.toml')), content=RUFF)
         assert answer(hook_input) == AskAnswer(
             reason=expected_reason('ruff.toml', 'lint.select'),
         )
 
-    def test_write_of_an_unparseable_project_file_asks(self, tmp_path: Path) -> None:
-        target = tmp_path / 'pyproject.toml'
-        target.write_text(PROJECT, encoding='utf-8')
-        hook_input = write_input(path=str(target), content='name = ')
+    def test_write_of_an_unparseable_project_file_asks(self, demo_pyproject: Path) -> None:
+        hook_input = write_input(path=str(demo_pyproject), content='name = ')
         assert answer(hook_input) == AskAnswer(
             reason='pyproject.toml cannot be parsed as TOML before or after this change',
         )
 
     def test_unwatched_file_is_not_checked(self, tmp_path: Path) -> None:
-        hook_input = write_input(path=str(tmp_path / 'README.md'), content=RUFF)
+        hook_input = write_input(path=str(tmp_path.joinpath('README.md')), content=RUFF)
         assert answer(hook_input) is None
 
     def test_bash_input_is_not_checked(self, tmp_path: Path) -> None:
-        hook_input = HookInput(tool_name='Bash', file_path=str(tmp_path / 'ruff.toml'))
+        hook_input = HookInput(tool_name='Bash', file_path=str(tmp_path.joinpath('ruff.toml')))
         assert answer(hook_input) is None
 
     def test_handler_satisfies_the_hook_protocol(self) -> None:
@@ -183,36 +186,42 @@ class TestProjectSettingsHandler:
 
 
 class TestFragmentsAndUnreadableFiles:
-    def test_edit_with_absent_old_string_stays_silent(self, tmp_path: Path) -> None:
-        target = tmp_path / 'pyproject.toml'
-        target.write_text(PROJECT, encoding='utf-8')
-        hook_input = edit_input(path=str(target), old='"absent"', new='[tool.ruff')
+    @pytest.fixture
+    def ruff_file(self, project: ProjectBuilder) -> Path:
+        return project.write('ruff.toml', RUFF)
+
+    @pytest.fixture
+    def unparseable_ruff_file(self, project: ProjectBuilder) -> Path:
+        return project.write('ruff.toml', 'select = [')
+
+    @pytest.fixture
+    def non_utf8_ruff_file(self, project: ProjectBuilder) -> Path:
+        target = project.write('ruff.toml')
+        target.write_bytes(b'\xff')
+        return target
+
+    def test_edit_with_absent_old_string_stays_silent(self, demo_pyproject: Path) -> None:
+        hook_input = edit_input(path=str(demo_pyproject), old='"absent"', new='[tool.ruff')
         assert answer(hook_input) is None
 
     def test_edit_of_a_missing_file_stays_silent(self, tmp_path: Path) -> None:
-        hook_input = edit_input(path=str(tmp_path / 'ruff.toml'), old='"E"', new='"F"')
+        hook_input = edit_input(path=str(tmp_path.joinpath('ruff.toml')), old='"E"', new='"F"')
         assert answer(hook_input) is None
 
-    def test_edit_with_an_unparseable_result_asks(self, tmp_path: Path) -> None:
-        target = tmp_path / 'ruff.toml'
-        target.write_text(RUFF, encoding='utf-8')
-        hook_input = edit_input(path=str(target), old='["E"]', new='[')
+    def test_edit_with_an_unparseable_result_asks(self, ruff_file: Path) -> None:
+        hook_input = edit_input(path=str(ruff_file), old='["E"]', new='[')
         assert answer(hook_input) == AskAnswer(
             reason='ruff.toml cannot be parsed as TOML before or after this change',
         )
 
-    def test_edit_of_an_unparseable_file_asks(self, tmp_path: Path) -> None:
-        target = tmp_path / 'ruff.toml'
-        target.write_text('select = [', encoding='utf-8')
-        hook_input = edit_input(path=str(target), old='select', new='ignore')
+    def test_edit_of_an_unparseable_file_asks(self, unparseable_ruff_file: Path) -> None:
+        hook_input = edit_input(path=str(unparseable_ruff_file), old='select', new='ignore')
         assert answer(hook_input) == AskAnswer(
             reason='ruff.toml cannot be parsed as TOML before or after this change',
         )
 
-    def test_write_over_a_file_that_is_not_utf8_asks(self, tmp_path: Path) -> None:
-        target = tmp_path / 'ruff.toml'
-        target.write_bytes(b'\xff')
-        hook_input = write_input(path=str(target), content='')
+    def test_write_over_a_file_that_is_not_utf8_asks(self, non_utf8_ruff_file: Path) -> None:
+        hook_input = write_input(path=str(non_utf8_ruff_file), content='')
         assert answer(hook_input) == AskAnswer(
             reason='ruff.toml cannot be parsed as TOML before or after this change',
         )

@@ -1,36 +1,39 @@
 """Pin the pip-squeak plugin agent to the tasteful-python skill it preloads."""
 
+from dataclasses import dataclass
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
 from plugin.frontmatter import find_variable_paths, read_frontmatter
 
 if TYPE_CHECKING:
-    from pathlib import Path
-
-    from plugin.conftest import PluginInventory
     from plugin.frontmatter import Frontmatter
+    from plugin.manifests import PluginInventory
 
+REPOSITORY_ROOT = Path(__file__).parents[2]
 SKILL_NAME = 'tasteful-python'
 PLUGIN_ROOT_VARIABLE = 'CLAUDE_PLUGIN_ROOT'
 SKILL_DIR_VARIABLE = 'CLAUDE_SKILL_DIR'
 
 
-def pip_squeak_setting_cases() -> pytest.MarkDecorator:
-    return pytest.mark.parametrize(
-        ('key', 'expected'),
-        [
-            pytest.param('name', 'pip-squeak', id='name'),
-            pytest.param('model', 'sonnet', id='model'),
-            pytest.param('effort', 'medium', id='effort'),
-        ],
-    )
+@dataclass(slots=True, kw_only=True, frozen=True)
+class SettingCase:
+    key: str
+    expected: str
 
 
 @pytest.mark.unit
 class TestPipSqueakAgent:
     agent_path = ('agents', 'pip-squeak.md')
+    setting_cases = st.sampled_from((
+        SettingCase(key='name', expected='pip-squeak'),
+        SettingCase(key='model', expected='sonnet'),
+        SettingCase(key='effort', expected='medium'),
+    ))
 
     @pytest.fixture
     def agent_file(self, repository_root: Path) -> Path:
@@ -45,9 +48,10 @@ class TestPipSqueakAgent:
         plugin_name = claude_plugin.manifest.required_key('name')
         return f'{plugin_name}:{SKILL_NAME}'
 
-    @pip_squeak_setting_cases()
-    def test_setting_is_pinned(self, frontmatter: Frontmatter, key: str, expected: str) -> None:
-        assert frontmatter.fields[key] == expected
+    @given(case=setting_cases)
+    def test_setting_is_pinned(self, *, case: SettingCase) -> None:
+        frontmatter = read_frontmatter(REPOSITORY_ROOT.joinpath(*self.agent_path))
+        assert frontmatter.fields[case.key] == case.expected
 
     def test_agent_preloads_the_plugin_skill(
         self, frontmatter: Frontmatter, plugin_skill_name: str

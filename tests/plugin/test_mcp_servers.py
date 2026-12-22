@@ -3,18 +3,21 @@ import json
 import os
 from dataclasses import dataclass
 from itertools import chain
+from pathlib import Path
 from string import Template
 from typing import TYPE_CHECKING, Any
 
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
+
+from plugin.manifests import PluginManifestFile
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
-    from pathlib import Path
-
-    from plugin.conftest import PluginInventory
 
 
+REPOSITORY_ROOT = Path(__file__).parents[2]
 FACTS_SERVER_NAME = 'python-facts-mcp'
 PROTOCOL_VERSION = '2025-11-25'
 REPLY_TIMEOUT_SECONDS = 120
@@ -25,24 +28,21 @@ type FileStamps = dict[str, tuple[int, int]]
 
 
 class TestMcpServerListing:
-    server_paths = (
+    server_paths = st.sampled_from((
         './mcp-servers/python-docs-mcp.json',
         './mcp-servers/python-facts-mcp.json',
-    )
+    ))
 
-    @pytest.mark.parametrize('server_path', server_paths)
-    def test_server_file_exists_on_disk(self, repository_root: Path, server_path: str) -> None:
-        assert repository_root.joinpath(server_path).is_file(), (
+    @given(server_path=server_paths)
+    def test_server_file_exists_on_disk(self, server_path: str) -> None:
+        assert REPOSITORY_ROOT.joinpath(server_path).is_file(), (
             f'The MCP server file {server_path} is missing on disk'
         )
 
-    @pytest.mark.parametrize('server_path', server_paths)
-    def test_manifest_lists_server_file(
-        self,
-        claude_plugin: PluginInventory,
-        server_path: str,
-    ) -> None:
-        listed = claude_plugin.manifest.required_key('mcpServers')
+    @given(server_path=server_paths)
+    def test_manifest_lists_server_file(self, server_path: str) -> None:
+        manifest_path = REPOSITORY_ROOT.joinpath('.claude-plugin', 'plugin.json')
+        listed = PluginManifestFile.read(manifest_path).required_key('mcpServers')
         assert isinstance(listed, list)
         assert server_path in listed, (
             f'The plugin manifest mcpServers array does not list {server_path}'

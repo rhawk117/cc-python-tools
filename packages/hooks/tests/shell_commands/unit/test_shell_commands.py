@@ -15,8 +15,6 @@ from python_agent_hooks.shell_parsing import parse_shell_commands
 if TYPE_CHECKING:
     from python_agent_hooks.payload import HookAnswer
 
-pytestmark = pytest.mark.unit
-
 UV_PYPROJECT = '[project]\nname = "app"\n\n[tool.uv]\n'
 PLAIN_PYPROJECT = '[project]\nname = "app"\n'
 NO_PROJECT = Path('/nonexistent-project-for-shell-hook')
@@ -168,6 +166,10 @@ class TestBarePythonNote:
         '',
     ))
 
+    @pytest.fixture
+    def plain_project(self, tmp_path: Path) -> Path:
+        return write_project(tmp_path, PLAIN_PYPROJECT)
+
     @pytest.mark.regression
     @example(command='python x.py').via('regression: bare python in a uv project')
     @given(command=noted_commands)
@@ -187,9 +189,8 @@ class TestBarePythonNote:
         assert isinstance(answer, ContextAnswer)
         assert 'uv run python' in answer.additional_context
 
-    def test_bare_python_outside_a_uv_project_gets_no_note(self, tmp_path: Path) -> None:
-        project = write_project(tmp_path, PLAIN_PYPROJECT)
-        assert answer_in(project, 'python x.py') is None
+    def test_bare_python_outside_a_uv_project_gets_no_note(self, plain_project: Path) -> None:
+        assert answer_in(plain_project, 'python x.py') is None
 
     def test_only_a_bash_call_is_answered(self, uv_project: Path) -> None:
         write_input = HookInput(tool_name='Write', command='uv add httpx')

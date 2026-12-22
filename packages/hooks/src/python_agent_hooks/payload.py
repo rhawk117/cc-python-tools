@@ -59,7 +59,10 @@ class HookHandler(Protocol):
 
 def read_texts(source: dict[object, object], names: tuple[str, ...]) -> dict[str, str] | None:
     texts = {name: text for name in names if isinstance(text := source.get(name, ''), str)}
-    return texts if len(texts) == len(names) else None
+    if len(texts) != len(names):
+        return None
+
+    return texts
 
 
 def parse_hook_input(payload: bytes) -> HookInput | None:
