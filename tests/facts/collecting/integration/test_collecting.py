@@ -126,13 +126,13 @@ class TestCollectFacts:
     def test_overlapping_paths_report_each_module_once(self, shop: ProjectRoot) -> None:
         reported = list_paths(shop, 'shop/pricing.py', 'shop', './shop/cli.py')
 
-        assert reported['parsed'] == {0: 'shop/pricing.py', 1: 'shop/cli.py'}
+        assert reported['parsed'] == {0: 'shop/cli.py', 1: 'shop/pricing.py'}
 
     def test_excluded_folder_named_beside_the_project_is_reported(self, shop: ProjectRoot) -> None:
         reported = list_paths(shop, '.', 'build')
 
         assert reported == {
-            'parsed': {0: 'shop/cli.py', 1: 'shop/pricing.py', 2: 'build/generated.py'},
+            'parsed': {0: 'build/generated.py', 1: 'shop/cli.py', 2: 'shop/pricing.py'},
             'unparsable': {0: 'build/broken.py'},
         }
 

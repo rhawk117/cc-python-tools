@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from itertools import chain
 from operator import attrgetter
+from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
 from python_facts_mcp.facts.annotations import create_annotation_detectors
@@ -70,19 +71,23 @@ def path_of(outcome: ParseOutcome) -> str:
     return outcome.path
 
 
-def drop_repeated_sources(
+def locate_outcome(outcome: ParseOutcome) -> PurePosixPath:
+    return PurePosixPath(path_of(outcome))
+
+
+def order_distinct_sources(
     root: ProjectRoot, outcomes: Iterable[ParseOutcome]
 ) -> tuple[ParseOutcome, ...]:
     distinct: dict[Path, ParseOutcome] = {}
     for outcome in outcomes:
         distinct.setdefault(root.resolved.joinpath(path_of(outcome)).resolve(), outcome)
 
-    return tuple(distinct.values())
+    return tuple(sorted(distinct.values(), key=locate_outcome))
 
 
 def load_distinct_sources(root: ProjectRoot, paths: Iterable[str]) -> LoadedSources:
     loaded = load_sources(root, paths)
-    distinct = drop_repeated_sources(root, chain(loaded.modules, loaded.unreadable))
+    distinct = order_distinct_sources(root, chain(loaded.modules, loaded.unreadable))
     modules = tuple(item for item in distinct if isinstance(item, ParsedModule))
     unreadable = tuple(item for item in distinct if not isinstance(item, ParsedModule))
     return LoadedSources(modules, unreadable)
