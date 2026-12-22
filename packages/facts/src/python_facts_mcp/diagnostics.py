@@ -4,7 +4,7 @@ from dataclasses import asdict
 from itertools import chain
 from typing import TYPE_CHECKING
 
-from python_facts_mcp.imports import SourceLayout, load_project_index, unindexed_packages_for
+from python_facts_mcp.imports import SourceLayout, unindexed_packages_for
 from python_facts_mcp.parsing.sources import display_path
 
 if TYPE_CHECKING:
@@ -12,6 +12,7 @@ if TYPE_CHECKING:
 
     from pydantic import JsonValue
 
+    from python_facts_mcp.imports import ImportGraph
     from python_facts_mcp.project_root import ProjectRoot
 
 
@@ -21,8 +22,7 @@ def list_member_source_roots(root: ProjectRoot) -> tuple[Path, ...]:
     return tuple(dict.fromkeys(chain.from_iterable(nested)))
 
 
-def describe_workspace(root: ProjectRoot) -> dict[str, JsonValue]:
-    graph = load_project_index(root).graph
+def describe_workspace(root: ProjectRoot, graph: ImportGraph) -> dict[str, JsonValue]:
     return {
         'source_roots': [display_path(root, path) for path in list_member_source_roots(root)],
         'fallback_diagnostics': [],

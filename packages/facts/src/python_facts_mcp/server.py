@@ -14,10 +14,11 @@ from python_agent_tools_core.exception import PythonAgentToolsError
 from python_agent_tools_core.project import PROJECT_ROOT_VARIABLE
 
 from python_facts_mcp import arguments
-from python_facts_mcp.calls.mapping import CallsRequest, render_calls_document
+from python_facts_mcp.calls.mapping import CallsRequest, map_indexed_calls, render_calls_report
 from python_facts_mcp.citations.checking import CitationChecker
 from python_facts_mcp.diagnostics import describe_workspace
 from python_facts_mcp.facts.collecting import FactsRequest, render_facts_document
+from python_facts_mcp.imports import load_project_index
 from python_facts_mcp.project_root import ProjectRoot
 from python_facts_mcp.result_size import OutputOptions
 
@@ -165,7 +166,8 @@ def collect_python_facts(  # noqa: PLR0913 - MCP builds the tool's arguments fro
             raise problem
 
         request = FactsRequest(paths=paths, with_function_shapes=with_function_shapes)
-        options = OutputOptions(detail=detail, budget=budget, workspace=describe_workspace(root))
+        workspace = describe_workspace(root, load_project_index(root).graph)
+        options = OutputOptions(detail=detail, budget=budget, workspace=workspace)
         return render_facts_document(root, request, options)
 
 
@@ -189,8 +191,10 @@ def map_python_calls(  # noqa: PLR0913 - MCP builds the tool's arguments from th
     with ToolErrorTranslator():
         root = project.open_root()
         request = CallsRequest(paths=paths, symbol=symbol)
-        options = OutputOptions(detail=detail, budget=budget, workspace=describe_workspace(root))
-        return render_calls_document(root, request, options)
+        index = load_project_index(root)
+        workspace = describe_workspace(root, index.graph)
+        options = OutputOptions(detail=detail, budget=budget, workspace=workspace)
+        return render_calls_report(map_indexed_calls(root, index, request), request, options)
 
 
 @server.tool(title='Check citations', annotations=READ_ONLY_LOCAL, structured_output=False)
@@ -209,5 +213,6 @@ def check_citations(
     with ToolErrorTranslator():
         root = project.open_root()
         report = check_document_or_text(root, path, text)
-        document = report.model_dump(mode='json') | {'workspace': describe_workspace(root)}
+        workspace = describe_workspace(root, load_project_index(root).graph)
+        document = report.model_dump(mode='json') | {'workspace': workspace}
         return json.dumps(document, separators=(',', ':'))

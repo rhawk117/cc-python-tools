@@ -147,7 +147,12 @@ def map_modules(
 
 
 def map_calls(root: ProjectRoot, request: CallsRequest) -> CallsReport | SymbolReferencesReport:
-    index = load_project_index(root)
+    return map_indexed_calls(root, load_project_index(root), request)
+
+
+def map_indexed_calls(
+    root: ProjectRoot, index: ProjectIndex, request: CallsRequest
+) -> CallsReport | SymbolReferencesReport:
     if problem := get_targets_problem(root, index, request.paths):
         raise problem
 
@@ -252,7 +257,12 @@ def view_references_report(report: SymbolReferencesReport, narrowing: Narrowing)
 
 
 def render_calls_document(root: ProjectRoot, request: CallsRequest, options: OutputOptions) -> str:
-    report = map_calls(root, request)
+    return render_calls_report(map_calls(root, request), request, options)
+
+
+def render_calls_report(
+    report: CallsReport | SymbolReferencesReport, request: CallsRequest, options: OutputOptions
+) -> str:
     narrowing = Narrowing(paths=request.paths, symbol=request.symbol)
     if isinstance(report, CallsReport):
         return render_sized_document(view_calls_report(report, narrowing), options)
