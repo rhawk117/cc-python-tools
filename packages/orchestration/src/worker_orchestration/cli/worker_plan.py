@@ -5,6 +5,7 @@ start     check the plan, record the working tree as the baseline, print the wav
 brief     print one slice's brief, ready to hand to its worker agent
 scope     list the files changed since start: in the slice, in other slices, and
           outside the plan
+project   print the project's detected tools and the check commands to put in a plan
 
 The plan defaults to .python-agent-tools/plan.yaml at the repository root. Exit codes:
 0 done, 1 the plan has problems or files changed outside it, 2 the command could not
@@ -18,10 +19,17 @@ from itertools import chain
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol, cast, runtime_checkable
 
+from python_agent_tools_core.toolchain import (
+    UV_LOCK_NAME,
+    UV_SETTINGS_NAME,
+    UV_TABLE,
+    read_toolchain,
+)
 from test_harness.console import StandardIO
 
 from worker_orchestration.errors import OrchestrationError
 from worker_orchestration.plans.briefs import BriefWriter
+from worker_orchestration.plans.check_commands import ProjectChecks, describe_project
 from worker_orchestration.plans.domain import WorkPlan, WorkSlice
 from worker_orchestration.plans.graph import DependencyCycleError, SliceGraph
 from worker_orchestration.plans.policy import PlanPolicy
@@ -176,6 +184,24 @@ class ScopeCommand:
         return ExitCode.PROBLEMS if scope_report.strayed else ExitCode.CLEAN
 
 
+@dataclass(slots=True, kw_only=True, frozen=True)
+class ProjectCommand:
+    root: Path
+
+    def run(self, std: StandardIO) -> ExitCode:
+        toolchain = read_toolchain(self.root)
+        if not toolchain.uv:
+            std.write_error(
+                f'worker-plan: only uv projects are supported: {self.root} has no '
+                f'{UV_LOCK_NAME}, {UV_SETTINGS_NAME} or [tool.{UV_TABLE}] table; '
+                'run `uv lock` there to create uv.lock'
+            )
+            return ExitCode.CANNOT_RUN
+
+        std.write_line(describe_project(ProjectChecks(toolchain=toolchain)))
+        return ExitCode.CLEAN
+
+
 def configure_brief(brief: argparse.ArgumentParser) -> None:
     brief.add_argument('slice_name', metavar='SLICE')
     brief.set_defaults(command=BriefCommand)
@@ -187,10 +213,11 @@ def configure_scope(scope: argparse.ArgumentParser) -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    shared = argparse.ArgumentParser(add_help=False)
-    shared.add_argument(
+    root_option = argparse.ArgumentParser(add_help=False)
+    root_option.add_argument(
         '--root', type=Path, default=Path.cwd(), help='any folder in the repository'
     )
+    shared = argparse.ArgumentParser(add_help=False, parents=[root_option])
     shared.add_argument('--plan', type=Path, help='default: .python-agent-tools/plan.yaml')
     parser = argparse.ArgumentParser(
         prog='worker-plan',
@@ -207,6 +234,10 @@ def build_parser() -> argparse.ArgumentParser:
     start.set_defaults(command=StartCommand)
     configure_brief(commands.add_parser('brief', parents=[shared], help='print a brief'))
     configure_scope(commands.add_parser('scope', parents=[shared], help='check scope'))
+    project = commands.add_parser(
+        'project', parents=[root_option], help='print the project tools and check commands'
+    )
+    project.set_defaults(command=ProjectCommand)
     return parser
 
 
@@ -219,6 +250,9 @@ def build_command(namespace: argparse.Namespace) -> Command:
 def main(argv: Sequence[str] | None = None, *, std: StandardIO | None = None) -> int:
     std = std or StandardIO.auto()
     namespace = build_parser().parse_args(argv)
+    if namespace.command is ProjectCommand:
+        return ProjectCommand(root=namespace.root.resolve()).run(std)
+
     workspace = GitWorkspace.discover(namespace.root.resolve())
     if isinstance(workspace, OrchestrationError):
         std.write_error(f'worker-plan: {workspace}')

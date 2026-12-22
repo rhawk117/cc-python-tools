@@ -107,3 +107,42 @@ class TestBriefAndScope:
             '--plugin-root', str(tools_folder.parent), 'brief', 'add-policy'
         )
         assert str(tools_folder) in output
+
+
+UV_PROJECT = """\
+[project]
+name = "app"
+version = "0.1.0"
+dependencies = ["ruff", "pytest"]
+"""
+
+
+def run_project(folder: Path) -> tuple[int, str, str]:
+    stdout = io.StringIO()
+    stderr = io.StringIO()
+    std = StandardIO(stdout=stdout, stderr=stderr)
+    exit_code = main(['project', '--root', str(folder)], std=std)
+    return exit_code, stdout.getvalue(), stderr.getvalue()
+
+
+class TestProject:
+    def test_a_uv_project_lists_the_check_commands_it_has(self, tmp_path: Path) -> None:
+        folder = tmp_path.joinpath('app')
+        folder.mkdir()
+        folder.joinpath('pyproject.toml').write_text(UV_PROJECT, encoding='utf-8')
+        folder.joinpath('uv.lock').write_text('', encoding='utf-8')
+        exit_code, output, _ = run_project(folder)
+        assert exit_code == ExitCode.CLEAN
+        assert 'uv run ruff check' in output
+        assert 'uv run pytest -q' in output
+        assert 'missing: type checker' in output
+
+    def test_a_folder_without_uv_cannot_run(self, tmp_path: Path) -> None:
+        folder = tmp_path.joinpath('plain')
+        folder.mkdir()
+        exit_code, _, error = run_project(folder)
+        assert exit_code == ExitCode.CANNOT_RUN
+        assert 'only uv projects are supported' in error
+        assert 'uv.toml' in error
+        assert '[tool.uv]' in error
+        assert 'uv lock' in error
