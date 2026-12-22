@@ -147,9 +147,9 @@ def absolute_from_module(importer: ModuleRef, node: ast.ImportFrom) -> str:
     if node.level == 0:
         return node.module or ''
     package = importer.package_parts
-    kept = len(package) - node.level + 1
-    if kept < 0:
+    if node.level > max(1, len(package)):
         return '.' * node.level + (node.module or '')
+    kept = len(package) - node.level + 1
     tail = (node.module,) if node.module else ()
     return '.'.join((*package[:kept], *tail))
 

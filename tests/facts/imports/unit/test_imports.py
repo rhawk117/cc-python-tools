@@ -196,7 +196,7 @@ class TestRelativeImports:
         graph = index_project(tmp_path_factory, files).graph
 
         kept = depth - level + 1
-        expected = {'.'.join((*packages[:kept], 'target'))} if kept >= 0 else set()
+        expected = {'.'.join((*packages[:kept], 'target'))} if kept >= 1 else set()
         assert set(graph.dependencies_of('.'.join((*packages, 'importer')))) == expected
 
     def test_root_level_module_reaches_its_sibling(
@@ -207,6 +207,15 @@ class TestRelativeImports:
         graph = index_project(tmp_path_factory, files).graph
 
         assert set(graph.dependencies_of('orders')) == {'pricing'}
+
+    def test_climb_above_top_level_package_gives_no_link(
+        self, tmp_path_factory: pytest.TempPathFactory
+    ) -> None:
+        files = {'pkg/__init__.py': '', 'pkg/mod.py': 'from .. import other\n', 'other.py': ''}
+
+        graph = index_project(tmp_path_factory, files).graph
+
+        assert set(graph.dependencies_of('pkg.mod')) == set()
 
 
 class TestBindings:
