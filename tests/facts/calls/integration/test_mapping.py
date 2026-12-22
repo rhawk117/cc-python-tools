@@ -190,3 +190,51 @@ class TestSummarySymbolLimit:
         assert len(top_symbols) == 20
         assert top_symbols[0]['name'] == 'zz_most_referenced'
         assert document['result']['counts']['symbol_categories']['external'] == len(self.names)
+
+
+class TestEqualModuleNames:
+    files = MappingProxyType({
+        'pyproject.toml': '[project]\nname = "workspace"\n',
+        'packages/first/pyproject.toml': '',
+        'packages/first/tests/test_shared.py': 'def first_helper() -> None: ...\n',
+        'packages/second/pyproject.toml': '',
+        'packages/second/tests/test_shared.py': 'def second_helper() -> None: ...\n',
+    })
+    left_out = MappingProxyType({
+        'path': 'packages/first/tests/test_shared.py',
+        'module': 'tests.test_shared',
+        'kept_path': 'packages/second/tests/test_shared.py',
+        'reason': 'another module has the same name',
+    })
+    symbol_request = CallsRequest(paths=('packages/first',), symbol='first_helper')
+
+    @pytest.fixture
+    def workspace(self, tmp_path: Path) -> ProjectRoot:
+        return build_project(tmp_path, self.files)
+
+    def test_summary_names_the_left_out_and_the_kept_module(self, workspace: ProjectRoot) -> None:
+        request = CallsRequest(paths=('packages/first',))
+
+        result = render(workspace, request, Detail.SUMMARY)['result']
+
+        assert result['left_out'] == [dict(self.left_out)]
+
+    def test_symbol_of_a_left_out_module_is_reported_as_left_out(
+        self, workspace: ProjectRoot
+    ) -> None:
+        result = render(workspace, self.symbol_request, Detail.SUMMARY)['result']
+
+        assert result['defined_in_left_out'] == [self.left_out['path']]
+
+    def test_counts_keep_the_left_out_definition(self, workspace: ProjectRoot) -> None:
+        result = render(workspace, self.symbol_request, Detail.COUNTS)['result']
+
+        assert result['defined_in_left_out'] == 1
+
+    def test_project_without_equal_names_gains_no_field(self, tmp_path: Path) -> None:
+        root = build_project(tmp_path, SHOP)
+        request = CallsRequest(paths=('src/shop',), symbol='price')
+
+        result = render(root, request, Detail.FULL)['result']
+
+        assert set(result) == {'name', 'symbols', 'unparsable'}

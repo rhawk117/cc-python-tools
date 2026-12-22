@@ -11,6 +11,7 @@ from python_facts_mcp.calls.domain import (
     SymbolKind,
     TargetedProject,
 )
+from python_facts_mcp.calls.projections import LeftOutModule
 from python_facts_mcp.parsing.sources import UnreadableSource
 from python_facts_mcp.parsing.syntax import DEFINITION_TYPES, FUNCTION_TYPES, dotted_name
 
@@ -115,3 +116,18 @@ def select_targets(index: ProjectIndex, target_paths: frozenset[str]) -> Targete
     )
     unreadable = tuple(item for item in reported if item.path in target_paths)
     return TargetedProject(scopes=scopes, targets=targets, unreadable=unreadable)
+
+
+def list_left_out(graph: ImportGraph) -> tuple[LeftOutModule, ...]:
+    return tuple(
+        LeftOutModule(path=ref.path, module=ref.name, kept_path=graph.modules[ref.name].path)
+        for ref in graph.left_out
+    )
+
+
+def list_left_out_definers(index: ProjectIndex, requested: str) -> tuple[str, ...]:
+    names = {ref.path: ref.name for ref in index.graph.left_out}
+    modules = (module for module in index.sources.modules if module.source.path in names)
+    defined = (top_level_symbols(module, names[module.source.path]) for module in modules)
+    matching = (item for item in chain.from_iterable(defined) if item.matches(requested))
+    return tuple(sorted({item.path for item in matching}))

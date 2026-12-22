@@ -62,6 +62,7 @@ class ImportGraph:
     modules: Mapping[str, ModuleRef]
     bindings: tuple[ImportBinding, ...]
     edges: tuple[ImportEdge, ...]
+    left_out: tuple[ModuleRef, ...]
 
     @property
     def internal_packages(self) -> frozenset[str]:
@@ -222,7 +223,10 @@ def build_import_graph(project_root: ProjectRoot, modules: Iterable[ParsedModule
     nested = (collect_bindings(ref, module.tree) for ref, module in zip(refs, parsed, strict=True))
     bindings = tuple(chain.from_iterable(nested))
     return ImportGraph(
-        modules=by_name, bindings=bindings, edges=edges_from_bindings(bindings, by_name)
+        modules=by_name,
+        bindings=bindings,
+        edges=edges_from_bindings(bindings, by_name),
+        left_out=tuple(ref for ref in refs if by_name[ref.name] is not ref),
     )
 
 

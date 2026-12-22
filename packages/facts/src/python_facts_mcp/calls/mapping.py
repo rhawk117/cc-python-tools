@@ -29,7 +29,7 @@ from python_facts_mcp.calls.references import (
     index_references,
     map_parents,
 )
-from python_facts_mcp.calls.symbols import select_targets
+from python_facts_mcp.calls.symbols import list_left_out, list_left_out_definers, select_targets
 from python_facts_mcp.facts.module_records import UnparsableSource
 from python_facts_mcp.imports import load_project_index
 from python_facts_mcp.parsing.sources import display_path
@@ -143,7 +143,8 @@ def map_modules(
 ) -> CallsReport:
     references = index_references(project.definitions, project.scopes.values())
     modules = (summarize_module(scope, references, graph) for scope in project.targets)
-    return CallsReport(modules=tuple(modules), unparsable=unparsable)
+    left_out = list_left_out(graph)
+    return CallsReport(modules=tuple(modules), unparsable=unparsable, left_out=left_out)
 
 
 def map_calls(root: ProjectRoot, request: CallsRequest) -> CallsReport | SymbolReferencesReport:
@@ -166,7 +167,11 @@ def map_indexed_calls(
 
     usages = find_symbol_usages(project, request.symbol)
     return SymbolReferencesReport(
-        name=request.symbol, symbols=tuple(map(record_usage, usages)), unparsable=unparsable
+        name=request.symbol,
+        symbols=tuple(map(record_usage, usages)),
+        unparsable=unparsable,
+        left_out=list_left_out(index.graph),
+        defined_in_left_out=list_left_out_definers(index, request.symbol),
     )
 
 
@@ -180,6 +185,7 @@ def count_calls(report: CallsReport) -> CallsCounts:
             'unreferenced': sum(len(module.unreferenced) for module in modules),
         },
         unparsable=len(report.unparsable),
+        left_out=len(report.left_out),
     )
 
 
@@ -188,6 +194,8 @@ def count_references(report: SymbolReferencesReport) -> ReferencesCounts:
         symbols=len(report.symbols),
         references=sum(symbol.reference_count for symbol in report.symbols),
         unparsable=len(report.unparsable),
+        left_out=len(report.left_out),
+        defined_in_left_out=len(report.defined_in_left_out),
     )
 
 
@@ -239,6 +247,7 @@ def view_calls_report(report: CallsReport, narrowing: Narrowing) -> CallMapViews
         modules=tuple(map(present_module, modules)),
         top_referenced_symbols=tuple(map(present_external_symbol, symbols)),
         narrowing=narrowing,
+        left_out=report.left_out,
     )
     truncated = len(report.modules) > SUMMARY_MODULE_LIMIT or len(external) > SUMMARY_SYMBOL_LIMIT
     return CallMapViews(report=report, summary=summary, counts=counts, truncated=truncated)
@@ -251,6 +260,8 @@ def view_references_report(report: SymbolReferencesReport, narrowing: Narrowing)
         counts=counts,
         top_referenced_symbols=tuple(map(present_symbol_usage, symbols)),
         narrowing=narrowing,
+        left_out=report.left_out,
+        defined_in_left_out=report.defined_in_left_out,
     )
     truncated = len(report.symbols) > SUMMARY_SYMBOL_LIMIT
     return CallMapViews(report=report, summary=summary, counts=counts, truncated=truncated)

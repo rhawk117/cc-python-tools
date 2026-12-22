@@ -2,9 +2,10 @@
 
 from collections import Counter
 from dataclasses import dataclass
+from operator import not_
 from typing import Literal
 
-from pydantic import BaseModel, computed_field
+from pydantic import BaseModel, Field, computed_field
 from python_facts_mcp.calls.domain import Reference, ReferenceContext, SymbolKind
 from python_facts_mcp.facts.module_records import UnparsableSource
 from python_facts_mcp.result_size import DetailView
@@ -93,27 +94,40 @@ class ModuleCalls(BaseModel, frozen=True):
     unreferenced: tuple[str, ...]
 
 
+class LeftOutModule(BaseModel, frozen=True):
+    path: str
+    module: str
+    kept_path: str
+    reason: str = 'another module has the same name'
+
+
 class CallsReport(BaseModel, frozen=True):
     modules: tuple[ModuleCalls, ...]
     unparsable: tuple[UnparsableSource, ...]
+    left_out: tuple[LeftOutModule, ...] = Field(default=(), exclude_if=not_)
 
 
 class SymbolReferencesReport(BaseModel, frozen=True):
     name: str
     symbols: tuple[SymbolUsageRecord, ...]
     unparsable: tuple[UnparsableSource, ...]
+    left_out: tuple[LeftOutModule, ...] = Field(default=(), exclude_if=not_)
+    defined_in_left_out: tuple[str, ...] = Field(default=(), exclude_if=not_)
 
 
 class CallsCounts(BaseModel, frozen=True):
     modules: int
     symbol_categories: dict[str, int]
     unparsable: int
+    left_out: int = Field(default=0, exclude_if=not_)
 
 
 class ReferencesCounts(BaseModel, frozen=True):
     symbols: int
     references: int
     unparsable: int
+    left_out: int = Field(default=0, exclude_if=not_)
+    defined_in_left_out: int = Field(default=0, exclude_if=not_)
 
 
 class RankedModule(BaseModel, frozen=True):
@@ -141,12 +155,15 @@ class CallsSummary(BaseModel, frozen=True):
     modules: tuple[RankedModule, ...]
     top_referenced_symbols: tuple[RankedSymbol, ...]
     narrowing: Narrowing
+    left_out: tuple[LeftOutModule, ...] = Field(default=(), exclude_if=not_)
 
 
 class ReferencesSummary(BaseModel, frozen=True):
     counts: ReferencesCounts
     top_referenced_symbols: tuple[RankedSymbol, ...]
     narrowing: Narrowing
+    left_out: tuple[LeftOutModule, ...] = Field(default=(), exclude_if=not_)
+    defined_in_left_out: tuple[str, ...] = Field(default=(), exclude_if=not_)
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
