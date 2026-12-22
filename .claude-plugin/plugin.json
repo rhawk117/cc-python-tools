@@ -10,7 +10,8 @@
     "name": "rhawk117"
   },
   "mcpServers": [
-    "./mcp-servers/python-docs-mcp.json"
+    "./mcp-servers/python-docs-mcp.json",
+    "./mcp-servers/python-facts-mcp.json"
   ],
   "keywords": [
     "python",

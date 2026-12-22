@@ -1,0 +1,21 @@
+{
+  "mcpServers": {
+    "python-facts-mcp": {
+      "command": "uv",
+      "args": [
+        "run",
+        "--locked",
+        "--no-dev",
+        "--package",
+        "python-facts-mcp",
+        "python",
+        "-m",
+        "python_facts_mcp"
+      ],
+      "env": {
+        "UV_PROJECT": "${CLAUDE_PLUGIN_ROOT}",
+        "UV_PROJECT_ENVIRONMENT": "${CLAUDE_PLUGIN_DATA}/python-facts-mcp-venv"
+      }
+    }
+  }
+}
