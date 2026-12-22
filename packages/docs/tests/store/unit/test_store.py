@@ -1,3 +1,4 @@
+from collections import Counter
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
@@ -64,16 +65,38 @@ class Collector:
             self.outcomes.append(error)
 
 
-def create_cache(
-    loader: RecordingLoader, fills: TaskGroup, clock: FakeClock, value_capacity: int = 64
-) -> CachedLoader[str, str]:
-    return CachedLoader(
-        values=TTLCache(maxsize=value_capacity, ttl=60, timer=clock.monotonic, getsizeof=len),
-        misses=TTLCache(maxsize=8, ttl=300, timer=clock.monotonic),
-        loader=loader,
-        fills=fills,
-        fill_timeout_seconds=0.5,
-    )
+@dataclass(slots=True, kw_only=True, frozen=True)
+class LoaderHarness:
+    loader: RecordingLoader
+    cache: CachedLoader[str, str]
+    collector: Collector
+
+
+@dataclass(slots=True, kw_only=True, frozen=True)
+class LoaderHarnessFactory:
+    fills: TaskGroup
+    clock: FakeClock
+
+    def create(
+        self, *, gated: bool = False, failure: Exception | None = None, value_capacity: int = 64
+    ) -> LoaderHarness:
+        loader = RecordingLoader(failure=failure)
+        if gated:
+            loader.gate = anyio.Event()
+        timer = self.clock.monotonic
+        cache: CachedLoader[str, str] = CachedLoader(
+            values=TTLCache(maxsize=value_capacity, ttl=60, timer=timer, getsizeof=len),
+            misses=TTLCache(maxsize=8, ttl=300, timer=timer),
+            loader=loader,
+            fills=self.fills,
+            fill_timeout_seconds=0.5,
+        )
+        return LoaderHarness(loader=loader, cache=cache, collector=Collector(cache=cache))
+
+
+@pytest.fixture
+def harnesses(fills: TaskGroup, clock: FakeClock) -> LoaderHarnessFactory:
+    return LoaderHarnessFactory(fills=fills, clock=clock)
 
 
 class TestCachedLoader:
@@ -83,103 +106,101 @@ class TestCachedLoader:
         except (RetrievalFailedError, VersionNotPublishedError) as error:
             return error
 
-    async def test_concurrent_callers_share_one_fill(
-        self, fills: TaskGroup, clock: FakeClock
-    ) -> None:
-        loader = RecordingLoader(gate=anyio.Event())
-        collector = Collector(cache=create_cache(loader, fills, clock))
+    async def test_concurrent_callers_share_one_fill(self, harnesses: LoaderHarnessFactory) -> None:
+        harness = harnesses.create(gated=True)
         async with anyio.create_task_group() as callers:
             for _ in range(5):
-                callers.start_soon(collector.collect)
-            await loader.started.wait()
-            loader.gate.set()
-        assert (collector.outcomes, loader.calls) == ([f'value:{KEY}'] * 5, 1)
+                callers.start_soon(harness.collector.collect)
+            await harness.loader.started.wait()
+            harness.loader.gate.set()
+        assert Counter(harness.collector.outcomes) == Counter({f'value:{KEY}': 5})
+        assert harness.loader.calls == 1
 
     async def test_an_abandoning_caller_does_not_cancel_the_fill(
-        self, fills: TaskGroup, clock: FakeClock
+        self, harnesses: LoaderHarnessFactory
     ) -> None:
-        loader = RecordingLoader(gate=anyio.Event())
-        cache = create_cache(loader, fills, clock)
+        harness = harnesses.create(gated=True)
         with anyio.move_on_after(0.01):
-            await cache.get(KEY)
-        loader.gate.set()
-        assert (await cache.get(KEY), loader.calls) == (f'value:{KEY}', 1)
+            await harness.cache.get(KEY)
+        harness.loader.gate.set()
+        value = await harness.cache.get(KEY)
+        assert value == f'value:{KEY}'
+        assert harness.loader.calls == 1
 
     async def test_a_cached_value_is_served_without_loading(
-        self, fills: TaskGroup, clock: FakeClock
+        self, harnesses: LoaderHarnessFactory
     ) -> None:
-        loader = RecordingLoader()
-        cache = create_cache(loader, fills, clock)
-        results = [await cache.get(KEY), await cache.get(KEY)]
-        assert (results, loader.calls) == ([f'value:{KEY}'] * 2, 1)
+        harness = harnesses.create()
+        first = await harness.cache.get(KEY)
+        second = await harness.cache.get(KEY)
+        assert first == f'value:{KEY}'
+        assert second == f'value:{KEY}'
+        assert harness.loader.calls == 1
 
     async def test_a_value_is_loaded_again_after_its_ttl(
-        self, fills: TaskGroup, clock: FakeClock
+        self, harnesses: LoaderHarnessFactory, clock: FakeClock
     ) -> None:
-        loader = RecordingLoader()
-        cache = create_cache(loader, fills, clock)
-        await cache.get(KEY)
+        harness = harnesses.create()
+        await harness.cache.get(KEY)
         clock.advance(61)
-        await cache.get(KEY)
-        assert loader.calls == 2
+        await harness.cache.get(KEY)
+        assert harness.loader.calls == 2
 
     async def test_a_permanent_miss_is_remembered_until_the_miss_ttl(
-        self, fills: TaskGroup, clock: FakeClock
+        self, harnesses: LoaderHarnessFactory, clock: FakeClock
     ) -> None:
         failure = VersionNotPublishedError('3.99')
-        loader = RecordingLoader(failure=failure)
-        cache = create_cache(loader, fills, clock)
-        inside = [await self.outcome(cache), await self.outcome(cache)]
-        calls_inside = loader.calls
+        harness = harnesses.create(failure=failure)
+        first = await self.outcome(harness.cache)
+        second = await self.outcome(harness.cache)
+        calls_inside = harness.loader.calls
         clock.advance(301)
-        await self.outcome(cache)
-        assert (
-            [type(error) for error in inside],
-            [str(error) for error in inside],
-            calls_inside,
-            loader.calls,
-        ) == ([VersionNotPublishedError] * 2, [str(failure)] * 2, 1, 2)
+        await self.outcome(harness.cache)
+        assert type(first) is VersionNotPublishedError
+        assert type(second) is VersionNotPublishedError
+        assert str(first) == str(failure)
+        assert str(second) == str(failure)
+        assert calls_inside == 1
+        assert harness.loader.calls == 2
 
-    async def test_a_transient_failure_is_retried(self, fills: TaskGroup, clock: FakeClock) -> None:
+    async def test_a_transient_failure_is_retried(self, harnesses: LoaderHarnessFactory) -> None:
         failure = RetrievalFailedError('https://x')
-        loader = RecordingLoader(failure=failure)
-        cache = create_cache(loader, fills, clock)
-        outcomes = [await self.outcome(cache), await self.outcome(cache)]
-        assert (
-            [type(error) for error in outcomes],
-            [str(error) for error in outcomes],
-            loader.calls,
-        ) == ([RetrievalFailedError] * 2, [str(failure)] * 2, 2)
+        harness = harnesses.create(failure=failure)
+        first = await self.outcome(harness.cache)
+        second = await self.outcome(harness.cache)
+        assert type(first) is RetrievalFailedError
+        assert type(second) is RetrievalFailedError
+        assert str(first) == str(failure)
+        assert str(second) == str(failure)
+        assert harness.loader.calls == 2
 
     async def test_a_non_documentation_error_fails_only_its_own_key(
-        self, fills: TaskGroup, clock: FakeClock
+        self, harnesses: LoaderHarnessFactory
     ) -> None:
         failure = RuntimeError('boom')
-        loader = RecordingLoader(failure=failure)
-        cache = create_cache(loader, fills, clock)
+        harness = harnesses.create(failure=failure)
         with pytest.raises(RuntimeError) as raised:
-            await cache.get(KEY)
-        loader.failure = None
-        assert (raised.value.__cause__, str(raised.value), await cache.get('other')) == (
-            failure,
-            str(failure),
-            'value:other',
-        )
+            await harness.cache.get(KEY)
+        harness.loader.failure = None
+        other = await harness.cache.get('other')
+        assert raised.value.__cause__ is failure
+        assert str(raised.value) == str(failure)
+        assert other == 'value:other'
 
     async def test_an_oversized_value_is_served_but_not_cached(
-        self, fills: TaskGroup, clock: FakeClock
+        self, harnesses: LoaderHarnessFactory
     ) -> None:
-        loader = RecordingLoader()
-        cache = create_cache(loader, fills, clock, value_capacity=4)
-        results = [await cache.get(KEY), await cache.get(KEY)]
-        assert (results, loader.calls) == ([f'value:{KEY}'] * 2, 2)
+        harness = harnesses.create(value_capacity=4)
+        first = await harness.cache.get(KEY)
+        second = await harness.cache.get(KEY)
+        assert first == f'value:{KEY}'
+        assert second == f'value:{KEY}'
+        assert harness.loader.calls == 2
 
-    async def test_a_fill_stops_at_its_own_deadline(
-        self, fills: TaskGroup, clock: FakeClock
-    ) -> None:
-        cache = create_cache(RecordingLoader(gate=anyio.Event()), fills, clock)
+    async def test_a_fill_stops_at_its_own_deadline(self, harnesses: LoaderHarnessFactory) -> None:
+        harness = harnesses.create(gated=True)
         with pytest.raises(FillTimeoutError):
-            await cache.get(KEY)
+            await harness.cache.get(KEY)
 
 
 class TestFailureIdentity:
@@ -191,44 +212,42 @@ class TestFailureIdentity:
         raise AssertionError
 
     async def test_waiters_on_a_failed_fill_receive_distinct_errors(
-        self, fills: TaskGroup, clock: FakeClock
+        self, harnesses: LoaderHarnessFactory
     ) -> None:
-        failure = RetrievalFailedError('https://x')
-        loader = RecordingLoader(gate=anyio.Event(), failure=failure)
-        collector = Collector(cache=create_cache(loader, fills, clock))
+        harness = harnesses.create(gated=True, failure=RetrievalFailedError('https://x'))
         async with anyio.create_task_group() as callers:
-            callers.start_soon(collector.collect)
-            callers.start_soon(collector.collect)
-            await loader.started.wait()
-            loader.gate.set()
-        first, second = collector.outcomes
-        assert (first is second, type(first), str(first), loader.calls) == (
-            False,
-            type(second),
-            str(second),
-            1,
-        )
+            callers.start_soon(harness.collector.collect)
+            callers.start_soon(harness.collector.collect)
+            await harness.loader.started.wait()
+            harness.loader.gate.set()
+        first, second = harness.collector.outcomes
+        assert first is not second
+        assert type(first) is type(second)
+        assert str(first) == str(second)
+        assert harness.loader.calls == 1
 
     async def test_calls_answered_from_the_misses_cache_receive_distinct_errors(
-        self, fills: TaskGroup, clock: FakeClock
+        self, harnesses: LoaderHarnessFactory
     ) -> None:
-        loader = RecordingLoader(failure=VersionNotPublishedError('3.99'))
-        cache = create_cache(loader, fills, clock)
-        await self.failure(cache)
-        first, second = await self.failure(cache), await self.failure(cache)
-        assert (first is second, type(first), str(first)) == (
-            False,
-            type(second),
-            str(second),
-        )
+        harness = harnesses.create(failure=VersionNotPublishedError('3.99'))
+        await self.failure(harness.cache)
+        first = await self.failure(harness.cache)
+        second = await self.failure(harness.cache)
+        assert first is not second
+        assert type(first) is type(second)
+        assert str(first) == str(second)
 
     async def test_a_note_added_to_one_clone_does_not_reach_the_original_or_other_clones(
-        self, fills: TaskGroup, clock: FakeClock
+        self, harnesses: LoaderHarnessFactory
     ) -> None:
         original = VersionNotPublishedError('3.99')
         original.add_note('original')
-        cache = create_cache(RecordingLoader(failure=original), fills, clock)
-        first, second = await self.failure(cache), await self.failure(cache)
+        harness = harnesses.create(failure=original)
+        first = await self.failure(harness.cache)
+        second = await self.failure(harness.cache)
         first.add_note('first')
-        assert (original.__notes__, second.__notes__) == (['original'], ['original'])
+        [original_note] = original.__notes__
+        [second_note] = second.__notes__
+        assert original_note == 'original'
+        assert second_note == 'original'
         assert first.__notes__ == ['original', 'first']

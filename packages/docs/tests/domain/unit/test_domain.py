@@ -1,4 +1,6 @@
 import pytest
+from hypothesis import example, given
+from hypothesis import strategies as st
 from python_agent_tools_core.exception import InvalidVersionError
 from python_agent_tools_core.version import PythonVersion, create_python_version
 from python_docs_mcp.core.exception import AmbiguousUrlError, ForeignUrlError, UnversionedUrlError
@@ -10,67 +12,33 @@ from python_docs_mcp.schemas.domain_types import (
 )
 
 
-def valid_version_cases() -> pytest.MarkDecorator:
-    return pytest.mark.parametrize(
-        'text', [pytest.param(text, id=text) for text in ('3.0', '3.9', '3.13', '3.99')]
-    )
-
-
-def invalid_version_cases() -> pytest.MarkDecorator:
-    texts = ('', '3', '3.', '3.00', '3.01', '3.100', '2.7', '4.1', '3.13.1', ' 3.13', '3.13\n', 'x')
-    return pytest.mark.parametrize('text', [pytest.param(text, id=repr(text)) for text in texts])
-
-
-def foreign_url_cases() -> pytest.MarkDecorator:
-    urls = {
-        'http': 'http://docs.python.org/3.13/library/os.html',
-        'other-host': 'https://example.com/3.13/library/os.html',
-        'subdomain': 'https://evil.docs.python.org/3.13/library/os.html',
-        'query': 'https://docs.python.org/3.13/library/os.html?x=1',
-        'query-before-fragment': 'https://docs.python.org/3.13/library/os.html?x=1#a',
-    }
-    return pytest.mark.parametrize(
-        'url', [pytest.param(url, id=name) for name, url in urls.items()]
-    )
-
-
-def unversioned_url_cases() -> pytest.MarkDecorator:
-    urls = {
-        'no-path': 'https://docs.python.org',
-        'version-only': 'https://docs.python.org/3.13/',
-        'no-version': 'https://docs.python.org/library/os.html',
-        'bad-version': 'https://docs.python.org/2.7/library/os.html',
-        'leading-zero': 'https://docs.python.org/3.01/library/os.html',
-    }
-    return pytest.mark.parametrize(
-        'url', [pytest.param(url, id=name) for name, url in urls.items()]
-    )
-
-
-def ambiguous_url_cases() -> pytest.MarkDecorator:
-    urls = {
-        'encoded': 'https://docs.python.org/3.13/library/%2e%2e/os.html',
-        'dot-segment': 'https://docs.python.org/3.13/./library/os.html',
-        'dotdot-segment': 'https://docs.python.org/3.13/library/../os.html',
-        'whitespace': 'https://docs.python.org/3.13/library/o s.html',
-        'newline': 'https://docs.python.org/3.13/library/os.html\n',
-        'backslash': 'https://docs.python.org/3.13\\library/os.html',
-        'control': 'https://docs.python.org/3.13/library/\x00os.html',
-        'unbalanced-host-bracket': 'https://[',
-        'bracket-after-host': 'https://docs.python.org[/3.13/',
-    }
-    return pytest.mark.parametrize(
-        'url', [pytest.param(url, id=name) for name, url in urls.items()]
-    )
-
-
 class TestPythonVersion:
-    @valid_version_cases()
-    def test_valid_version_is_built(self, text: str) -> None:
+    valid_texts = st.integers(min_value=0, max_value=99).map('3.{}'.format)
+    invalid_texts = st.sampled_from((
+        '',
+        '3',
+        '3.',
+        '3.00',
+        '3.01',
+        '3.100',
+        '2.7',
+        '4.1',
+        '3.13.1',
+        ' 3.13',
+        '3.13\n',
+        'x',
+    ))
+
+    @given(text=valid_texts)
+    @example(text='3.0').via('lowest minor')
+    @example(text='3.9').via('one-digit minor')
+    @example(text='3.13').via('two-digit minor')
+    @example(text='3.99').via('highest minor')
+    def test_valid_version_is_built(self, *, text: str) -> None:
         assert create_python_version(text) == PythonVersion(text=text)
 
-    @invalid_version_cases()
-    def test_invalid_version_is_returned_as_an_error(self, text: str) -> None:
+    @given(text=invalid_texts)
+    def test_invalid_version_is_returned_as_an_error(self, *, text: str) -> None:
         result = create_python_version(text)
 
         assert isinstance(result, InvalidVersionError)
@@ -85,6 +53,31 @@ class TestPythonVersion:
 
 class TestDocumentationUrl:
     page = 'https://docs.python.org/3.13/library/os.html#os.getcwd'
+    foreign_urls = st.sampled_from((
+        'http://docs.python.org/3.13/library/os.html',
+        'https://example.com/3.13/library/os.html',
+        'https://evil.docs.python.org/3.13/library/os.html',
+        'https://docs.python.org/3.13/library/os.html?x=1',
+        'https://docs.python.org/3.13/library/os.html?x=1#a',
+    ))
+    unversioned_urls = st.sampled_from((
+        'https://docs.python.org',
+        'https://docs.python.org/3.13/',
+        'https://docs.python.org/library/os.html',
+        'https://docs.python.org/2.7/library/os.html',
+        'https://docs.python.org/3.01/library/os.html',
+    ))
+    ambiguous_urls = st.sampled_from((
+        'https://docs.python.org/3.13/library/%2e%2e/os.html',
+        'https://docs.python.org/3.13/./library/os.html',
+        'https://docs.python.org/3.13/library/../os.html',
+        'https://docs.python.org/3.13/library/o s.html',
+        'https://docs.python.org/3.13/library/os.html\n',
+        'https://docs.python.org/3.13\\library/os.html',
+        'https://docs.python.org/3.13/library/\x00os.html',
+        'https://[',
+        'https://docs.python.org[/3.13/',
+    ))
 
     @pytest.fixture
     def url(self) -> DocumentationUrl:
@@ -104,20 +97,20 @@ class TestDocumentationUrl:
     def test_page_url_drops_the_fragment(self, url: DocumentationUrl) -> None:
         assert url.page_url == DocumentationUrl(text='https://docs.python.org/3.13/library/os.html')
 
-    @foreign_url_cases()
-    def test_foreign_url_is_returned_as_an_error(self, url: str) -> None:
+    @given(url=foreign_urls)
+    def test_foreign_url_is_returned_as_an_error(self, *, url: str) -> None:
         assert isinstance(create_documentation_url(url), ForeignUrlError)
 
-    @unversioned_url_cases()
-    def test_unversioned_url_is_returned_as_an_error(self, url: str) -> None:
+    @given(url=unversioned_urls)
+    def test_unversioned_url_is_returned_as_an_error(self, *, url: str) -> None:
         assert isinstance(create_documentation_url(url), UnversionedUrlError)
 
-    @ambiguous_url_cases()
-    def test_ambiguous_url_is_returned_as_an_error(self, url: str) -> None:
+    @given(url=ambiguous_urls)
+    def test_ambiguous_url_is_returned_as_an_error(self, *, url: str) -> None:
         assert isinstance(create_documentation_url(url), AmbiguousUrlError)
 
-    @ambiguous_url_cases()
-    def test_ambiguity_violation_names_the_url(self, url: str) -> None:
+    @given(url=ambiguous_urls)
+    def test_ambiguity_violation_names_the_url(self, *, url: str) -> None:
         assert isinstance(ambiguous_url_violation(url), AmbiguousUrlError)
 
     def test_clean_url_has_no_ambiguity(self) -> None:

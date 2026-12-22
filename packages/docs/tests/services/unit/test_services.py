@@ -6,7 +6,11 @@ import anyio
 import httpx2
 import pytest
 from python_agent_tools_core.version import PythonVersion, create_python_version
-from python_docs_mcp.core.exception import CallDeadlineExceededError, VersionNotPublishedError
+from python_docs_mcp.core.exception import (
+    CallDeadlineExceededError,
+    DocumentationToolsError,
+    VersionNotPublishedError,
+)
 from python_docs_mcp.lifespan import ServiceOptions, open_documentation_service
 from python_docs_mcp.schemas.settings import Settings
 from python_docs_mcp.services.documentation_service import call_deadline
@@ -45,7 +49,10 @@ class RecordingStore:
     writes: dict[str, bytes] = field(default_factory=dict)
 
     def read(self, version: PythonVersion) -> bytes | None:
-        return self.stored if version.text == DOCS_VERSION else None
+        if version.text != DOCS_VERSION:
+            return None
+
+        return self.stored
 
     def write(self, version: PythonVersion, content: bytes) -> None:
         self.writes[version.text] = content
@@ -63,18 +70,46 @@ async def run_harness(
         yield ServiceHarness(site=site, clock=clock, service=service)
 
 
+@pytest.fixture
+async def harness(clock: FakeClock) -> AsyncGenerator[ServiceHarness]:
+    async with run_harness(standard_pages(), clock) as harness:
+        yield harness
+
+
+@pytest.fixture
+async def empty_harness(clock: FakeClock) -> AsyncGenerator[ServiceHarness]:
+    async with run_harness({}, clock) as harness:
+        yield harness
+
+
+@pytest.fixture
+def store() -> RecordingStore:
+    return RecordingStore()
+
+
+@pytest.fixture
+def stocked_store() -> RecordingStore:
+    return RecordingStore(stored=standard_pages()[INVENTORY_PATH])
+
+
+@pytest.fixture
+async def recording_harness(
+    clock: FakeClock, store: RecordingStore
+) -> AsyncGenerator[ServiceHarness]:
+    async with run_harness(standard_pages(), clock, store) as harness:
+        yield harness
+
+
+@pytest.fixture
+async def stored_harness(
+    clock: FakeClock, stocked_store: RecordingStore
+) -> AsyncGenerator[ServiceHarness]:
+    async with run_harness({}, clock, stocked_store) as harness:
+        yield harness
+
+
 class TestCatalog:
     version = make_version(DOCS_VERSION)
-
-    @pytest.fixture
-    async def harness(self, clock: FakeClock) -> AsyncGenerator[ServiceHarness]:
-        async with run_harness(standard_pages(), clock) as harness:
-            yield harness
-
-    @pytest.fixture
-    async def empty_harness(self, clock: FakeClock) -> AsyncGenerator[ServiceHarness]:
-        async with run_harness({}, clock) as harness:
-            yield harness
 
     async def test_a_second_request_is_served_from_memory(self, harness: ServiceHarness) -> None:
         await harness.service.catalog(self.version)
@@ -98,46 +133,45 @@ class TestCatalog:
         harness.clock.advance(Settings().missing_version_ttl_seconds + 1)
         with pytest.raises(VersionNotPublishedError):
             await harness.service.catalog(self.version)
-        assert (requests_inside_window, harness.site.request_count(INVENTORY_PATH)) == (1, 2)
+        assert requests_inside_window == 1
+        assert harness.site.request_count(INVENTORY_PATH) == 2
 
 
 class TestCatalogLoader:
     version = make_version(DOCS_VERSION)
 
-    async def test_a_fetched_inventory_is_written_to_the_store(self, clock: FakeClock) -> None:
-        store = RecordingStore()
-        async with run_harness(standard_pages(), clock, store) as harness:
-            catalog = await harness.service.catalog(self.version)
+    async def test_a_fetched_inventory_is_written_to_the_store(
+        self, recording_harness: ServiceHarness, store: RecordingStore
+    ) -> None:
+        catalog = await recording_harness.service.catalog(self.version)
         assert 'os.path.join' in catalog.index.symbols
         assert store.writes == {DOCS_VERSION: standard_pages()[INVENTORY_PATH]}
 
-    async def test_a_stored_inventory_is_parsed_without_a_request(self, clock: FakeClock) -> None:
-        store = RecordingStore(stored=standard_pages()[INVENTORY_PATH])
-        async with run_harness({}, clock, store) as harness:
-            catalog = await harness.service.catalog(self.version)
+    async def test_a_stored_inventory_is_parsed_without_a_request(
+        self, stored_harness: ServiceHarness, stocked_store: RecordingStore
+    ) -> None:
+        catalog = await stored_harness.service.catalog(self.version)
         assert 'os.path.join' in catalog.index.symbols
-        assert (harness.site.request_count(INVENTORY_PATH), store.writes) == (0, {})
+        assert stored_harness.site.request_count(INVENTORY_PATH) == 0
+        assert stocked_store.writes == {}
 
-    async def test_an_unpublished_version_is_named(self, clock: FakeClock) -> None:
-        async with run_harness({}, clock) as harness:
-            with pytest.raises(VersionNotPublishedError, match=DOCS_VERSION):
-                await harness.service.catalog(self.version)
+    async def test_an_unpublished_version_is_named(self, empty_harness: ServiceHarness) -> None:
+        with pytest.raises(VersionNotPublishedError, match=DOCS_VERSION):
+            await empty_harness.service.catalog(self.version)
 
 
 class TestStoredCatalog:
     version = make_version(DOCS_VERSION)
 
     async def test_an_empty_store_gives_nothing_and_requests_nothing(
-        self, clock: FakeClock
+        self, recording_harness: ServiceHarness
     ) -> None:
-        async with run_harness(standard_pages(), clock, RecordingStore()) as harness:
-            assert await harness.service.stored_catalog(self.version) is None
-        assert harness.site.request_count(INVENTORY_PATH) == 0
+        catalog = await recording_harness.service.stored_catalog(self.version)
+        assert catalog is None
+        assert recording_harness.site.request_count(INVENTORY_PATH) == 0
 
-    async def test_a_stored_inventory_is_parsed(self, clock: FakeClock) -> None:
-        store = RecordingStore(stored=standard_pages()[INVENTORY_PATH])
-        async with run_harness({}, clock, store) as harness:
-            catalog = await harness.service.stored_catalog(self.version)
+    async def test_a_stored_inventory_is_parsed(self, stored_harness: ServiceHarness) -> None:
+        catalog = await stored_harness.service.stored_catalog(self.version)
         assert catalog is not None
         assert 'os.path.join' in catalog.index.symbols
 
@@ -145,35 +179,37 @@ class TestStoredCatalog:
 class TestStoredCatalogCaching:
     version = make_version(DOCS_VERSION)
 
-    async def test_a_second_completion_does_not_parse_again(self, clock: FakeClock) -> None:
-        store = RecordingStore(stored=standard_pages()[INVENTORY_PATH])
-        async with run_harness({}, clock, store) as harness:
-            first = await harness.service.stored_catalog(self.version)
-            store.stored = None
-            second = await harness.service.stored_catalog(self.version)
+    @pytest.fixture
+    async def limited_service(self) -> AsyncGenerator[DocumentationService]:
+        options = ServiceOptions(transport=DocsSite(pages={}).transport())
+        async with open_documentation_service(Settings(parse_concurrency=3), options) as service:
+            yield service
+
+    async def test_a_second_completion_does_not_parse_again(
+        self, stored_harness: ServiceHarness, stocked_store: RecordingStore
+    ) -> None:
+        first = await stored_harness.service.stored_catalog(self.version)
+        stocked_store.stored = None
+        second = await stored_harness.service.stored_catalog(self.version)
         assert first is not None
         assert second is first
 
-    async def test_the_parser_limiter_is_sized_by_settings(self) -> None:
-        options = ServiceOptions(transport=DocsSite(pages={}).transport())
-        async with open_documentation_service(Settings(parse_concurrency=3), options) as service:
-            assert service.loader.parsers.total_tokens == 3
+    async def test_the_parser_limiter_is_sized_by_settings(
+        self, limited_service: DocumentationService
+    ) -> None:
+        assert limited_service.loader.parsers.total_tokens == 3
 
 
 class TestSection:
     version = make_version(DOCS_VERSION)
-
-    @pytest.fixture
-    async def harness(self, clock: FakeClock) -> AsyncGenerator[ServiceHarness]:
-        async with run_harness(standard_pages(), clock) as harness:
-            yield harness
 
     async def test_a_second_read_is_served_from_memory(self, harness: ServiceHarness) -> None:
         catalog = await harness.service.catalog(self.version)
         symbol = catalog.index.symbols['os.path.join']
         first = await harness.service.section(symbol)
         second = await harness.service.section(symbol)
-        assert (first == second, harness.site.request_count(PAGE_PATH)) == (True, 1)
+        assert first == second
+        assert harness.site.request_count(PAGE_PATH) == 1
 
 
 class HangingClose(httpx2.AsyncBaseTransport):
@@ -186,7 +222,7 @@ class HangingClose(httpx2.AsyncBaseTransport):
         await anyio.sleep_forever()
 
 
-@dataclass(slots=True, eq=False)
+@dataclass(slots=True, kw_only=True, eq=False)
 class RecordingClose(httpx2.AsyncBaseTransport):
     closed: bool = False
 
@@ -195,24 +231,40 @@ class RecordingClose(httpx2.AsyncBaseTransport):
         self.closed = True
 
 
-class BodyFailedError(Exception):
+class BodyFailedError(DocumentationToolsError):
     pass
 
 
 class TestShutdown:
-    async def test_a_raising_body_still_closes_the_http_client(self) -> None:
-        transport = RecordingClose()
-        options = ServiceOptions(transport=transport, store=NullInventoryStore())
+    @pytest.fixture
+    def transport(self) -> RecordingClose:
+        return RecordingClose()
+
+    @pytest.fixture
+    def recording_options(self, transport: RecordingClose) -> ServiceOptions:
+        return ServiceOptions(transport=transport, store=NullInventoryStore())
+
+    @pytest.fixture
+    def hanging_options(self) -> ServiceOptions:
+        return ServiceOptions(transport=HangingClose(), store=NullInventoryStore())
+
+    @pytest.fixture
+    def hasty_settings(self) -> Settings:
+        return Settings(shutdown_timeout_seconds=0.05)
+
+    async def test_a_raising_body_still_closes_the_http_client(
+        self, transport: RecordingClose, recording_options: ServiceOptions
+    ) -> None:
         with pytest.RaisesGroup(BodyFailedError):
-            async with open_documentation_service(Settings(), options):
+            async with open_documentation_service(Settings(), recording_options):
                 raise BodyFailedError
         assert transport.closed
 
-    async def test_a_hanging_client_close_is_abandoned_after_the_shutdown_timeout(self) -> None:
-        options = ServiceOptions(transport=HangingClose(), store=NullInventoryStore())
-        settings = Settings(shutdown_timeout_seconds=0.05)
+    async def test_a_hanging_client_close_is_abandoned_after_the_shutdown_timeout(
+        self, hanging_options: ServiceOptions, hasty_settings: Settings
+    ) -> None:
         with anyio.fail_after(2):
-            async with open_documentation_service(settings, options):
+            async with open_documentation_service(hasty_settings, hanging_options):
                 pass
 
 

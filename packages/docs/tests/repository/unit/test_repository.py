@@ -55,6 +55,11 @@ def create_harness(site: DocsSite, settings: Settings) -> SourceHarness:
     return SourceHarness(site=site, source=create_source(client, settings))
 
 
+def refuse(request: httpx2.Request) -> httpx2.Response:
+    message = 'refused'
+    raise httpx2.ConnectError(message, request=request)
+
+
 class TestInventoryUrl:
     def test_url_points_at_the_version_inventory(self) -> None:
         assert (
@@ -78,6 +83,11 @@ class TestFetch:
         )
         return create_harness(site, settings)
 
+    @pytest.fixture
+    def refused_source(self, settings: Settings) -> DocumentationSource:
+        client = documentation_http_client(settings, httpx2.MockTransport(refuse))
+        return create_source(client, settings)
+
     async def test_success_returns_the_body(self, harness: SourceHarness) -> None:
         assert await harness.source.fetch(self.page_url) == self.body
 
@@ -96,34 +106,42 @@ class TestFetch:
         with pytest.raises(DownloadTooLargeError):
             await harness.source.fetch(make_url('https://docs.python.org/3.13/big.html'))
 
-    async def test_transport_failure_names_the_url(self, settings: Settings) -> None:
-        def refuse(request: httpx2.Request) -> httpx2.Response:
-            message = 'refused'
-            raise httpx2.ConnectError(message, request=request)
-
-        client = documentation_http_client(settings, httpx2.MockTransport(refuse))
-        source = create_source(client, settings)
+    async def test_transport_failure_names_the_url(
+        self, refused_source: DocumentationSource
+    ) -> None:
         with pytest.raises(RetrievalFailedError, match=self.page_url.text):
-            await source.fetch(self.page_url)
+            await refused_source.fetch(self.page_url)
 
 
 class TestFetchInventory:
     version = make_version(DOCS_VERSION)
 
-    async def test_the_inventory_bytes_are_fetched(self) -> None:
-        harness = create_harness(DocsSite(pages=standard_pages()), Settings())
+    @pytest.fixture
+    def published_harness(self) -> SourceHarness:
+        return create_harness(DocsSite(pages=standard_pages()), Settings())
+
+    @pytest.fixture
+    def unpublished_harness(self) -> SourceHarness:
+        return create_harness(DocsSite(pages={}), Settings())
+
+    async def test_the_inventory_bytes_are_fetched(self, published_harness: SourceHarness) -> None:
+        harness = published_harness
         content = await harness.source.fetch_inventory(self.version)
         assert content == standard_pages()[f'/{DOCS_VERSION}/objects.inv']
         assert harness.site.request_count(f'/{DOCS_VERSION}/objects.inv') == 1
 
-    async def test_unpublished_version_is_named(self) -> None:
-        harness = create_harness(DocsSite(pages={}), Settings())
+    async def test_unpublished_version_is_named(self, unpublished_harness: SourceHarness) -> None:
         with pytest.raises(VersionNotPublishedError, match=DOCS_VERSION):
-            await harness.source.fetch_inventory(self.version)
+            await unpublished_harness.source.fetch_inventory(self.version)
 
 
 class TestLimiter:
-    def test_the_download_limiter_is_sized_by_settings(self) -> None:
+    @pytest.fixture
+    def limited_source(self) -> DocumentationSource:
         settings = Settings(download_concurrency=2)
-        source = create_source(documentation_http_client(settings), settings)
-        assert source.downloads.total_tokens == 2
+        return create_source(documentation_http_client(settings), settings)
+
+    def test_the_download_limiter_is_sized_by_settings(
+        self, limited_source: DocumentationSource
+    ) -> None:
+        assert limited_source.downloads.total_tokens == 2

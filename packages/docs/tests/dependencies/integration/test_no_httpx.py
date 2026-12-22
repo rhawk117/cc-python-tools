@@ -4,7 +4,8 @@ import ast
 import tomllib
 from pathlib import Path
 
-import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[5]
 SOURCE_ROOT = REPOSITORY_ROOT.joinpath('packages', 'docs', 'src')
@@ -44,19 +45,14 @@ def locked_package_names() -> set[str]:
     return {package['name'] for package in lock['package']}
 
 
-def banned_import_cases() -> pytest.MarkDecorator:
-    return pytest.mark.parametrize(
-        'source',
-        [
-            pytest.param('import httpx', id='import'),
-            pytest.param('import httpx.auth', id='submodule'),
-            pytest.param('from httpx import Client', id='from-import'),
-            pytest.param('def run():\n    import httpx\n', id='nested'),
-        ],
-    )
-
-
 class TestNoHttpx:
+    banned_imports = st.sampled_from((
+        'import httpx',
+        'import httpx.auth',
+        'from httpx import Client',
+        'def run():\n    import httpx\n',
+    ))
+
     def test_no_source_module_imports_httpx(self) -> None:
         assert SOURCE_ROOT.is_dir()
         assert importing_files() == []
@@ -67,8 +63,8 @@ class TestNoHttpx:
     def test_the_lockfile_is_read_with_the_replacement_present(self) -> None:
         assert 'httpx2' in locked_package_names()
 
-    @banned_import_cases()
-    def test_the_scanner_flags_a_banned_import(self, source: str) -> None:
+    @given(source=banned_imports)
+    def test_the_scanner_flags_a_banned_import(self, *, source: str) -> None:
         assert imports_banned(source)
 
     def test_the_scanner_accepts_the_replacement(self) -> None:

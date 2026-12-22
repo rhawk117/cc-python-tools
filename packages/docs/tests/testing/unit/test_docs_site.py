@@ -4,6 +4,12 @@ import pytest
 from python_docs_mcp.testing.docs_site import DocsSite
 
 
+async def record_download(site: DocsSite, url: str, received: list[bytes]) -> None:
+    async with httpx2.AsyncClient(transport=site.transport()) as client:
+        response = await client.get(url)
+    received.append(response.content)
+
+
 class TestDocsSite:
     path = '/page.html'
     body = b'0123456789' * 100
@@ -31,12 +37,8 @@ class TestDocsSite:
         self, held_site: DocsSite
     ) -> None:
         received: list[bytes] = []
-
-        async def run_download() -> None:
-            received.append(await self.download(held_site))
-
         async with anyio.create_task_group() as tasks:
-            tasks.start_soon(run_download)
+            tasks.start_soon(record_download, held_site, self.url, received)
             with anyio.fail_after(self.bound_seconds):
                 await held_site.wait_until_hold_engaged()
             await anyio.sleep(self.settle_seconds)

@@ -1,12 +1,9 @@
 import math
 from datetime import UTC, datetime, timedelta, timezone
 
-import pytest
 from python_docs_mcp.core.clock import ServerClock, get_server_clock
 from python_docs_mcp.core.interfaces import ClockInterface
 from python_docs_mcp.testing.clock import FakeClock
-
-pytestmark = pytest.mark.unit
 
 
 class TestServerClock:

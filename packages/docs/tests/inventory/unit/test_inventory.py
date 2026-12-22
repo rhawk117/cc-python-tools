@@ -5,6 +5,8 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import pytest
+from hypothesis import example, given
+from hypothesis import strategies as st
 from python_agent_tools_core.version import PythonVersion
 from python_docs_mcp.core.exception import (
     CorruptInventoryError,
@@ -26,7 +28,6 @@ from python_docs_mcp.testing.samples import (
 )
 
 if TYPE_CHECKING:
-    from _pytest.mark import ParameterSet
     from python_docs_mcp.core.exception import DocumentationError
 
 ESCAPING_ENTRY = InventoryEntry(name='escape', uri='../2.7/library/os.html#$')
@@ -41,61 +42,62 @@ class RejectedInventory:
     error: type[DocumentationError]
     limits: dict[str, int]
 
-    @property
-    def param(self) -> ParameterSet:
-        return pytest.param(self, id=self.name)
 
-
-def rejected_inventory_cases() -> pytest.MarkDecorator:
-    scenarios = (
-        RejectedInventory(
-            name='too-many-unusable',
-            content=inventory_bytes((*STANDARD_ENTRIES, ESCAPING_ENTRY)),
-            error=MalformedInventoryError,
-            limits={},
-        ),
-        RejectedInventory(
-            name='empty',
-            content=inventory_bytes((FOREIGN_SCOPE_ENTRY,)),
-            error=EmptyInventoryError,
-            limits={},
-        ),
-        RejectedInventory(
-            name='header',
-            content=b'# Sphinx inventory version 1\n',
-            error=UnsupportedInventoryError,
-            limits={},
-        ),
-        RejectedInventory(
-            name='corrupt',
-            content=HEADER + b'\nnot zlib',
-            error=CorruptInventoryError,
-            limits={},
-        ),
-        RejectedInventory(
-            name='truncated',
-            content=HEADER + b'\n' + zlib.compress(b'x' * 4096)[:-4],
-            error=CorruptInventoryError,
-            limits={},
-        ),
-        RejectedInventory(
-            name='bytes',
-            content=inventory_bytes(),
-            error=InventoryTooLargeError,
-            limits={'inventory_max_bytes': 64},
-        ),
-        RejectedInventory(
-            name='entries',
-            content=inventory_bytes(),
-            error=InventoryEntryLimitError,
-            limits={'inventory_max_entries': 2},
-        ),
-    )
-    return pytest.mark.parametrize('scenario', [scenario.param for scenario in scenarios])
+TOO_MANY_UNUSABLE = RejectedInventory(
+    name='too-many-unusable',
+    content=inventory_bytes((*STANDARD_ENTRIES, ESCAPING_ENTRY)),
+    error=MalformedInventoryError,
+    limits={},
+)
+EMPTY = RejectedInventory(
+    name='empty',
+    content=inventory_bytes((FOREIGN_SCOPE_ENTRY,)),
+    error=EmptyInventoryError,
+    limits={},
+)
+OLD_HEADER = RejectedInventory(
+    name='header',
+    content=b'# Sphinx inventory version 1\n',
+    error=UnsupportedInventoryError,
+    limits={},
+)
+CORRUPT = RejectedInventory(
+    name='corrupt',
+    content=HEADER + b'\nnot zlib',
+    error=CorruptInventoryError,
+    limits={},
+)
+TRUNCATED = RejectedInventory(
+    name='truncated',
+    content=HEADER + b'\n' + zlib.compress(b'x' * 4096)[:-4],
+    error=CorruptInventoryError,
+    limits={},
+)
+TOO_MANY_BYTES = RejectedInventory(
+    name='bytes',
+    content=inventory_bytes(),
+    error=InventoryTooLargeError,
+    limits={'inventory_max_bytes': 64},
+)
+TOO_MANY_ENTRIES = RejectedInventory(
+    name='entries',
+    content=inventory_bytes(),
+    error=InventoryEntryLimitError,
+    limits={'inventory_max_entries': 2},
+)
 
 
 class TestParseInventory:
     version = PythonVersion(text=DOCS_VERSION)
+    rejected_inventories = st.sampled_from((
+        TOO_MANY_UNUSABLE,
+        EMPTY,
+        OLD_HEADER,
+        CORRUPT,
+        TRUNCATED,
+        TOO_MANY_BYTES,
+        TOO_MANY_ENTRIES,
+    ))
 
     @pytest.fixture
     def settings(self) -> Settings:
@@ -118,8 +120,15 @@ class TestParseInventory:
         index = parse_inventory(content, self.version, tolerant)
         assert 'escape' not in index.symbols
 
-    @rejected_inventory_cases()
-    def test_rejects_unusable_inventories(self, scenario: RejectedInventory) -> None:
+    @given(scenario=rejected_inventories)
+    @example(scenario=TOO_MANY_UNUSABLE).via('too-many-unusable')
+    @example(scenario=EMPTY).via('empty')
+    @example(scenario=OLD_HEADER).via('header')
+    @example(scenario=CORRUPT).via('corrupt')
+    @example(scenario=TRUNCATED).via('truncated')
+    @example(scenario=TOO_MANY_BYTES).via('bytes')
+    @example(scenario=TOO_MANY_ENTRIES).via('entries')
+    def test_rejects_unusable_inventories(self, *, scenario: RejectedInventory) -> None:
         settings = Settings.model_validate(scenario.limits)
         with pytest.raises(scenario.error):
             parse_inventory(scenario.content, self.version, settings)

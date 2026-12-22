@@ -49,19 +49,19 @@ class TestRun:
 
     @given(size=sizes, cap=caps, limit=limits)
     def test_total_matches_is_capped_by_the_fuzzy_match_limit(
-        self, size: int, cap: int, limit: int
+        self, *, size: int, cap: int, limit: int
     ) -> None:
         assert self.search(size, cap, limit).total_matches == min(size, cap)
 
     @given(size=sizes, cap=caps, limit=limits)
     def test_truncated_is_true_exactly_when_matches_outnumber_the_cap(
-        self, size: int, cap: int, limit: int
+        self, *, size: int, cap: int, limit: int
     ) -> None:
         assert self.search(size, cap, limit).truncated == (size > cap)
 
     @given(size=sizes, cap=caps, limit=limits)
     def test_returned_matches_never_exceed_the_request_limit(
-        self, size: int, cap: int, limit: int
+        self, *, size: int, cap: int, limit: int
     ) -> None:
         result = self.search(size, cap, limit)
         assert len(result.matches) == min(result.total_matches, limit)

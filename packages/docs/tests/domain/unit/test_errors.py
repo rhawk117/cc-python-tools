@@ -2,7 +2,8 @@ import inspect
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 from python_agent_tools_core.exception import (
     InvalidVersionError,
     VersionRequiredError,
@@ -40,7 +41,6 @@ from python_docs_mcp.core.exception import (
 )
 
 if TYPE_CHECKING:
-    from _pytest.mark import ParameterSet
     from python_agent_tools_core.exception import PythonAgentToolsError
 
 
@@ -50,13 +50,9 @@ class MessageScenario:
     error: PythonAgentToolsError
     message: str
 
-    @property
-    def param(self) -> ParameterSet:
-        return pytest.param(self, id=self.name)
 
-
-def message_cases() -> pytest.MarkDecorator:
-    scenarios = [
+def message_scenarios() -> tuple[MessageScenario, ...]:
+    return (
         MessageScenario(
             name='AmbiguousUrlError',
             error=AmbiguousUrlError(),
@@ -203,8 +199,7 @@ def message_cases() -> pytest.MarkDecorator:
             message='Pass version, a Python minor version such as 3.13:'
             ' no default was found because no installed Python was found.',
         ),
-    ]
-    return pytest.mark.parametrize('scenario', [scenario.param for scenario in scenarios])
+    )
 
 
 def error_classes() -> list[type[DocumentationToolsError]]:
@@ -217,19 +212,16 @@ def error_classes() -> list[type[DocumentationToolsError]]:
     ]
 
 
-def hierarchy_cases() -> pytest.MarkDecorator:
-    return pytest.mark.parametrize(
-        'error_class', [pytest.param(cls, id=cls.__name__) for cls in error_classes()]
-    )
-
-
 class TestErrors:
-    @message_cases()
-    def test_message_matches_the_source_text(self, scenario: MessageScenario) -> None:
+    scenarios = st.sampled_from(message_scenarios())
+    classes = st.sampled_from(error_classes())
+
+    @given(scenario=scenarios)
+    def test_message_matches_the_source_text(self, *, scenario: MessageScenario) -> None:
         assert str(scenario.error) == scenario.message
 
-    @hierarchy_cases()
-    def test_error_sits_under_the_root(self, error_class: type[DocumentationToolsError]) -> None:
+    @given(error_class=classes)
+    def test_error_sits_under_the_root(self, *, error_class: type[DocumentationToolsError]) -> None:
         assert issubclass(error_class, DocumentationToolsError)
 
     def test_every_source_error_class_exists(self) -> None:

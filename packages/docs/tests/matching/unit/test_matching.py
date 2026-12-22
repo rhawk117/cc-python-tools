@@ -1,10 +1,11 @@
 """Layered matching: precise tiers first, labeled approximations only as a fallback."""
 
+from dataclasses import dataclass
 from itertools import chain
 from typing import TYPE_CHECKING
 
 import pytest
-from hypothesis import given
+from hypothesis import example, given
 from hypothesis import strategies as st
 from python_agent_tools_core.version import create_python_version
 from python_docs_mcp.schemas.domain_types import DocumentationUrl, Symbol, SymbolIndex
@@ -20,14 +21,39 @@ from python_docs_mcp.services.matching import (
 from python_docs_mcp.testing.samples import DOCS_VERSION, inventory_bytes
 
 if TYPE_CHECKING:
-    from python_docs_mcp.services.matching import MatchResult, MatchTier, SymbolCatalog
+    from python_docs_mcp.services.matching import (
+        MatchResult,
+        MatchTier,
+        SymbolCatalog,
+        SymbolMatch,
+    )
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class RankedQuery:
+    query: str
+    name: str
+    tier: MatchTier
+
+
+EXACT = RankedQuery(query='os.path.join', name='os.path.join', tier='exact')
+UPPER_CASE = RankedQuery(query='OS.PATH.JOIN', name='os.path.join', tier='exact')
+SPACED_SEGMENTS = RankedQuery(query='path join', name='os.path.join', tier='prefix')
+DUNDER = RankedQuery(query='getattr', name='object.__getattr__', tier='prefix')
+JOINED = RankedQuery(query='ordered dict', name='collections.OrderedDict', tier='prefix')
+SCOPED = RankedQuery(query='os.path.joinpath', name='os.path.join', tier='approximate')
+MISSPELLED = RankedQuery(query='defaultdcit', name='collections.defaultdict', tier='approximate')
+
+
+def create_catalog() -> SymbolCatalog:
+    version = create_python_version(DOCS_VERSION)
+    assert not isinstance(version, Exception)
+    return catalog_symbols(parse_inventory(inventory_bytes(), version, Settings()))
 
 
 @pytest.fixture
 def catalog() -> SymbolCatalog:
-    version = create_python_version(DOCS_VERSION)
-    assert not isinstance(version, Exception)
-    return catalog_symbols(parse_inventory(inventory_bytes(), version, Settings()))
+    return create_catalog()
 
 
 def catalog_of_names(names: list[str]) -> SymbolCatalog:
@@ -38,31 +64,33 @@ def catalog_of_names(names: list[str]) -> SymbolCatalog:
 
 class TestMatchSymbols:
     options = create_match_options(Settings())
+    ranked_queries = st.sampled_from((
+        EXACT,
+        UPPER_CASE,
+        SPACED_SEGMENTS,
+        DUNDER,
+        JOINED,
+        SCOPED,
+        MISSPELLED,
+    ))
+    hopeless_queries = st.sampled_from(('zzqx', '._.'))
 
-    def first_match(self, catalog: SymbolCatalog, query: str) -> tuple[str, MatchTier]:
-        match = SymbolMatcher(catalog=catalog, options=self.options).match_symbols(query).matches[0]
-        return match.name, match.match
+    def first_match(self, query: str) -> SymbolMatch:
+        matcher = SymbolMatcher(catalog=create_catalog(), options=self.options)
+        return matcher.match_symbols(query).matches[0]
 
-    @pytest.mark.parametrize(
-        ('query', 'expected'),
-        [
-            pytest.param('os.path.join', ('os.path.join', 'exact'), id='exact'),
-            pytest.param('OS.PATH.JOIN', ('os.path.join', 'exact'), id='case'),
-            pytest.param('path join', ('os.path.join', 'prefix'), id='segments'),
-            pytest.param('getattr', ('object.__getattr__', 'prefix'), id='dunder'),
-            pytest.param('ordered dict', ('collections.OrderedDict', 'prefix'), id='joined'),
-            pytest.param('os.path.joinpath', ('os.path.join', 'approximate'), id='scoped'),
-            pytest.param(
-                'defaultdcit',
-                ('collections.defaultdict', 'approximate'),
-                id='misspelled',
-            ),
-        ],
-    )
-    def test_ranks_the_intended_symbol_first(
-        self, catalog: SymbolCatalog, query: str, expected: tuple[str, MatchTier]
-    ) -> None:
-        assert self.first_match(catalog, query) == expected
+    @given(case=ranked_queries)
+    @example(case=EXACT).via('exact')
+    @example(case=UPPER_CASE).via('case')
+    @example(case=SPACED_SEGMENTS).via('segments')
+    @example(case=DUNDER).via('dunder')
+    @example(case=JOINED).via('joined')
+    @example(case=SCOPED).via('scoped')
+    @example(case=MISSPELLED).via('misspelled')
+    def test_ranks_the_intended_symbol_first(self, *, case: RankedQuery) -> None:
+        first = self.first_match(case.query)
+        assert first.name == case.name
+        assert first.match == case.tier
 
     def test_named_tuple_finds_both_spellings(self, catalog: SymbolCatalog) -> None:
         matcher = SymbolMatcher(catalog=catalog, options=self.options)
@@ -74,14 +102,11 @@ class TestMatchSymbols:
         tiers = {match.match for match in matcher.match_symbols('json').matches}
         assert 'approximate' not in tiers
 
-    @pytest.mark.parametrize(
-        'query',
-        [pytest.param('zzqx', id='unrelated'), pytest.param('._.', id='separators-only')],
-    )
-    def test_queries_without_a_plausible_match_find_nothing(
-        self, catalog: SymbolCatalog, query: str
-    ) -> None:
-        matcher = SymbolMatcher(catalog=catalog, options=self.options)
+    @given(query=hopeless_queries)
+    @example(query='zzqx').via('unrelated')
+    @example(query='._.').via('separators-only')
+    def test_queries_without_a_plausible_match_find_nothing(self, *, query: str) -> None:
+        matcher = SymbolMatcher(catalog=create_catalog(), options=self.options)
         assert matcher.match_symbols(query).matches == []
 
 
@@ -96,24 +121,23 @@ class TestMatchLimit:
         return SymbolMatcher(catalog=catalog, options=options).match_symbols(self.unrelated_query)
 
     @given(size=sizes, cap=caps)
-    def test_matches_never_exceed_the_cap(self, size: int, cap: int) -> None:
+    def test_matches_never_exceed_the_cap(self, *, size: int, cap: int) -> None:
         result = self.match_all(size, cap)
         assert len(result.matches) == min(size, cap)
 
     @given(size=sizes, cap=caps)
     def test_truncated_is_true_exactly_when_matches_outnumber_the_cap(
-        self, size: int, cap: int
+        self, *, size: int, cap: int
     ) -> None:
         assert self.match_all(size, cap).truncated == (size > cap)
 
     def test_exact_name_stays_first_under_a_tiny_cap(self, catalog: SymbolCatalog) -> None:
         matcher = SymbolMatcher(catalog=catalog, options=MatchOptions(cutoff=80, limit=1))
         result = matcher.match_symbols('os.path.join')
-        assert (result.matches[0].name, result.matches[0].match, result.truncated) == (
-            'os.path.join',
-            'exact',
-            False,
-        )
+        first = result.matches[0]
+        assert first.name == 'os.path.join'
+        assert first.match == 'exact'
+        assert not result.truncated
 
 
 class TestScopedNames:
@@ -128,7 +152,7 @@ class TestScopedNames:
 
     @given(scope=scopes, member=members)
     def test_casefold_equivalent_scope_finds_the_same_members(
-        self, scope: list[str], member: str
+        self, *, scope: list[str], member: str
     ) -> None:
         dotted = '.'.join(scope)
         name = f'{dotted}.{member}'
@@ -140,7 +164,7 @@ class TestScopedNames:
 
     @given(scope=scopes, member=st.lists(st.text('abcdef', min_size=1, max_size=4), min_size=1))
     def test_member_text_is_the_text_after_the_scope(
-        self, scope: list[str], member: list[str]
+        self, *, scope: list[str], member: list[str]
     ) -> None:
         name = '.'.join(chain(scope, member))
         assert member_text(name, '.'.join(scope).casefold()) == '.'.join(member)
