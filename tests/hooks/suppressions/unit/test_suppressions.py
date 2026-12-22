@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import re
 from typing import TYPE_CHECKING
 
 import pytest
@@ -48,25 +49,14 @@ class TestSuppressionPolicy:
         change = TextChange(before=before, after=after)
         return SuppressionPolicy(change=change).get_suppression_answer()
 
-    def test_added_suppression_is_reported(self) -> None:
-        answer = self.find_answer('value = 1\n', f'{NOQA_LINE}\n')
-        assert answer == AskAnswer(reason=expected_reason(NOQA_LINE))
-
-    def test_added_type_ignore_is_reported(self) -> None:
-        answer = self.find_answer('value = 1\n', f'{TYPE_IGNORE_LINE}\n')
-        assert answer == AskAnswer(reason=expected_reason(TYPE_IGNORE_LINE))
-
-    def test_moved_suppression_is_not_reported(self) -> None:
-        before = f'{NOQA_LINE}\nvalue = 2\n'
-        after = f'value = 2\n{NOQA_LINE}\n'
-        assert self.find_answer(before, after) is None
-
-    def test_removed_suppression_is_not_reported(self) -> None:
-        assert self.find_answer(f'{NOQA_LINE}\n', 'value = 1\n') is None
-
     def test_second_copy_of_a_suppression_is_reported(self) -> None:
         answer = self.find_answer(f'{NOQA_LINE}\n', f'{NOQA_LINE}\n{NOQA_LINE}\n')
         assert answer == AskAnswer(reason=expected_reason(NOQA_LINE))
+
+    def test_mypy_ignore_errors_does_not_also_count_as_an_ignore(self) -> None:
+        line = f'{HASH} mypy: ignore'
+        answer = self.find_answer(f'{HASH} mypy: ignore-errors\n', f'{line}\n')
+        assert answer == AskAnswer(reason=expected_reason(line))
 
     @given(text=st.text())
     def test_unchanged_text_is_never_reported(self, *, text: str) -> None:
@@ -78,6 +68,41 @@ class TestSuppressionPolicy:
 
 
 class TestSuppressionComments:
+    directives = st.one_of(
+        st.sampled_from(('noqa', 'NoQA', 'noqa: F841', 'noqa: E741, F841')),
+        st.sampled_from(('ruff: noqa', 'ruff:noqa: F401', 'flake8: noqa', 'flake8: noqa: E501')),
+        st.sampled_from(('ruff: ignore[F401]', 'ruff:ignore[unused-import]')),
+        st.sampled_from(('ruff: disable[E501, unused-import]', 'ruff: file-ignore[F401]')),
+        st.sampled_from(('type: ignore', 'type: ignore[assignment]', 'type: ignore[ty:a, mypy:b]')),
+        st.sampled_from(('ty: ignore', 'ty: ignore[invalid-argument-type]')),
+        st.sampled_from(('pyright: ignore', 'pyright: ignore [reportPrivateUsage]')),
+        st.sampled_from(('pyright: basic', 'pyright: strict, reportPrivateUsage=false')),
+        st.sampled_from(('pyright: reportOptionalMemberAccess=none', 'mypy: ignore[attr-defined]')),
+        st.sampled_from(('mypy: ignore-errors', 'mypy: disable-error-code="misc, no-redef"')),
+        st.just('mypy: disallow-untyped-defs=False, disable-error-code=misc'),
+        st.sampled_from(('pylint: disable=unused-import', 'pylint:disable = C0114, W0611')),
+        st.sampled_from(('pylint: disable-next=all', 'pylint: skip-file')),
+    )
+    harmless_comments = st.one_of(
+        st.sampled_from(('ruff, flake8, pylint, pyright, ty and mypy', 'remove the noqa later')),
+        st.sampled_from(('ruff: the disable list lives in ruff.toml', 'ruff: enable[F401]')),
+        st.sampled_from(('pylint: enable=unused-import', 'pylint: disable comments are reviewed')),
+        st.sampled_from(('pyright: strict', 'pyright: reportPrivateUsage=true')),
+        st.sampled_from(('pyright: basically strict', 'mypy: disallow-untyped-defs')),
+        st.sampled_from(('mypy: this module passes', 'type checkers may ignore this')),
+        st.sampled_from(('fmt: off', 'isort: skip')),
+    )
+    widened_lists = st.sampled_from((
+        ('noqa: F401', 'noqa: F401, E501'),
+        ('pylint: disable=unused-import', 'pylint: disable=unused-import, no-member'),
+        ('pyright: reportA=false', 'pyright: reportA=false, reportB=none'),
+        ('mypy: disable-error-code="misc"', 'mypy: disable-error-code="misc, no-redef"'),
+        ('ruff: disable[F401]', 'ruff: disable[F401, E501]'),
+    ))
+
+    def create_line(self, comment: str) -> str:
+        return f'value = 1  {HASH} {comment}'
+
     def find_answer(self, before: str, after: str) -> AskAnswer | None:
         change = TextChange(before=before, after=after)
         return SuppressionPolicy(change=change).get_suppression_answer()
@@ -85,18 +110,43 @@ class TestSuppressionComments:
     def test_other_edit_on_a_suppressed_line_is_not_reported(self) -> None:
         assert self.find_answer(NOQA_LINE, NOQA_LINE.replace('value', 'total')) is None
 
-    def test_widened_suppression_is_reported(self) -> None:
-        widened = f'{NOQA_LINE}, E501'
-        answer = self.find_answer(NOQA_LINE, widened)
-        assert answer == AskAnswer(reason=expected_reason(widened))
-
-    def test_narrowed_suppression_is_not_reported(self) -> None:
-        assert self.find_answer(f'{NOQA_LINE}, E501', NOQA_LINE) is None
-
     def test_dropping_the_codes_is_reported(self) -> None:
         blanket = f'value = 1  {HASH} noqa'
         answer = self.find_answer(NOQA_LINE, blanket)
         assert answer == AskAnswer(reason=expected_reason(blanket))
+
+    @given(directive=directives)
+    def test_added_directive_is_reported_with_its_line(self, *, directive: str) -> None:
+        line = self.create_line(directive)
+        answer = self.find_answer('value = 1\n', f'{line}\n')
+        assert answer == AskAnswer(reason=expected_reason(line))
+
+    @given(directive=directives)
+    def test_moved_directive_is_not_reported(self, *, directive: str) -> None:
+        line = self.create_line(directive)
+        assert self.find_answer(f'{line}\nother = 2\n', f'other = 2\n{line}\n') is None
+
+    @given(directive=directives)
+    def test_removed_directive_is_not_reported(self, *, directive: str) -> None:
+        line = self.create_line(directive)
+        assert self.find_answer(f'{line}\n', 'value = 1\n') is None
+
+    @given(directive=directives)
+    def test_respaced_directive_is_not_reported(self, *, directive: str) -> None:
+        spaced = self.create_line(directive)
+        tight = self.create_line(re.sub(r'(?<=[:,=]) | (?=[\[=])', '', directive))
+        assert self.find_answer(spaced, tight) is None
+        assert self.find_answer(tight, spaced) is None
+
+    @given(comment=harmless_comments)
+    def test_comment_that_suppresses_nothing_is_not_reported(self, *, comment: str) -> None:
+        assert self.find_answer('value = 1\n', f'{self.create_line(comment)}\n') is None
+
+    @given(names=widened_lists)
+    def test_only_widening_a_code_list_is_reported(self, *, names: tuple[str, str]) -> None:
+        narrow, wide = map(self.create_line, names)
+        assert self.find_answer(narrow, wide) == AskAnswer(reason=expected_reason(wide))
+        assert self.find_answer(wide, narrow) is None
 
 
 class TestSuppressionHandler:

@@ -18,23 +18,83 @@ if TYPE_CHECKING:
 
 type Suppression = tuple[str, str]
 
+CODE = r'\w[\w-]*(?::\w[\w-]*)*'
+BRACKET_CODES = r'\s*\[[^\]]*\]'
+MYPY_FLAG = r'[\w-]+(?:\s*=\s*(?:"[^"]*"|[\w.-]+))?'
+MYPY_DISABLING = r'(?:disable-error-code\s*=\s*(?:"[^"]*"|[\w:-]+)|ignore-errors\b)'
+PYRIGHT_SETTING = r'\w+(?:\s*=\s*\w+)?'
+PYRIGHT_DISABLING = r'(?:basic\b|\w+\s*=\s*(?:false|none)\b)'
+
+
+@dataclass(slots=True, kw_only=True, frozen=True)
+class SuppressionForm:
+    pattern: str
+    item_pattern: str = f'({CODE})'
+
+    def find_codes(self, text: str) -> Iterator[str]:
+        for item in re.finditer(self.item_pattern, text, re.IGNORECASE):
+            named = ' '.join(filter(None, item.groups()))
+            yield from map(str, re.findall(CODE, named))
+
+    def find_suppressions(self, line: str) -> Iterator[Suppression]:
+        for found in re.finditer(self.pattern, line, re.IGNORECASE):
+            marker = ''.join(found['marker'].split()).lower()
+            codes = tuple(self.find_codes(found['codes'] or '')) or ('',)
+            yield from ((marker, code) for code in codes)
+
+
+SUPPRESSION_FORMS = (
+    SuppressionForm(
+        pattern=(
+            r'#\s*(?P<marker>(?:(?:ruff|flake8):\s*)?noqa\b)'
+            r'(?P<codes>\s*:\s*(?:[A-Z]+\d+[,\s]*)+)?'
+        ),
+    ),
+    SuppressionForm(
+        pattern=rf'#\s*(?P<marker>(?:type|ty|pyright|mypy):\s*ignore\b(?!-errors))(?P<codes>{BRACKET_CODES})?',
+    ),
+    SuppressionForm(
+        pattern=(
+            r'#\s*(?P<marker>ruff:\s*(?:ignore|disable|file-ignore))'
+            rf'(?P<codes>{BRACKET_CODES})'
+        ),
+    ),
+    SuppressionForm(
+        pattern=(
+            r'#\s*(?P<marker>pylint:\s*(?:disable(?:-next)?(?=\s*=)|skip-file\b))'
+            r'(?P<codes>\s*=\s*[\w-]+(?:\s*,\s*[\w-]+)*)?'
+        ),
+    ),
+    SuppressionForm(
+        pattern=(
+            r'#\s*(?P<marker>pyright:)'
+            rf'(?P<codes>(?:\s*{PYRIGHT_SETTING}\s*,)*\s*{PYRIGHT_DISABLING}'
+            rf'(?:\s*,\s*{PYRIGHT_SETTING})*)'
+        ),
+        item_pattern=r'\b(basic)\b|(\w+)\s*=\s*(?:false|none)\b',
+    ),
+    SuppressionForm(
+        pattern=(
+            r'#\s*(?P<marker>mypy:)'
+            rf'(?P<codes>(?:\s*{MYPY_FLAG}\s*,)*\s*{MYPY_DISABLING}'
+            rf'(?:\s*,\s*{MYPY_FLAG})*)'
+        ),
+        item_pattern=r'disable-error-code\s*=\s*(?:"([^"]*)"|([\w:-]+))|(ignore-errors)\b',
+    ),
+)
+
 
 @dataclass(slots=True, kw_only=True, frozen=True)
 class SuppressionOptions:
     python_suffixes: tuple[str, ...] = ('.py', '.pyi')
-    suppression_pattern: str = (
-        r'(?i)#\s*(?P<marker>(?:ruff:\s*)?noqa\b|(?:type|ty):\s*ignore\b)'
-        r'(?P<codes>\s*:\s*(?:[A-Z]+\d+[,\s]*)+|\s*\[[^\]]*\])?'
-    )
+    forms: tuple[SuppressionForm, ...] = SUPPRESSION_FORMS
 
     def is_python_file(self, path: Path) -> bool:
         return path.suffix in self.python_suffixes
 
     def find_suppressions(self, line: str) -> Iterator[Suppression]:
-        for found in re.finditer(self.suppression_pattern, line):
-            marker = ''.join(found['marker'].split()).lower()
-            codes = tuple(map(str, re.findall(r'[\w-]+', found['codes'] or ''))) or ('',)
-            yield from ((marker, code) for code in codes)
+        for form in self.forms:
+            yield from form.find_suppressions(line)
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
