@@ -64,6 +64,8 @@ def parse_source(source: SourceFile) -> ParseOutcome:
         tree = ast.parse(source.text, filename=source.path, type_comments=False)
     except SyntaxError as error:
         return UnreadableSource(source.path, error.lineno, error.msg)
+    except UnicodeError as error:
+        return UnreadableSource(source.path, None, str(error))
     return ParsedModule(source, tree)
 
 
@@ -72,7 +74,7 @@ def load_source(root: ProjectRoot, path: Path) -> ParseOutcome:
         source = read_source(root, path)
     except SyntaxError as error:
         return UnreadableSource(display_path(root, path), error.lineno, error.msg)
-    except (OSError, UnicodeDecodeError) as error:
+    except (OSError, LookupError, UnicodeError) as error:
         return UnreadableSource(display_path(root, path), None, str(error))
     return parse_source(source)
 
@@ -84,6 +86,8 @@ def load_requested(root: ProjectRoot, requested: str) -> tuple[ParseOutcome, ...
         return (UnreadableSource(requested, None, str(error)),)
     if not target.exists():
         return (UnreadableSource(requested, None, f'{requested} does not exist'),)
+    if not (target.is_file() or target.is_dir()):
+        return (UnreadableSource(requested, None, f'{requested} is neither a file nor a folder'),)
     if target.is_file() and target.suffix != '.py':
         return (UnreadableSource(requested, None, f'{requested} is not a Python file'),)
     return tuple(load_source(root, path) for path in root.python_files(requested))

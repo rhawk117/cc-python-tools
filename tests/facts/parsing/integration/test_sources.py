@@ -1,5 +1,8 @@
 """Integration tests for loading and parsing requested sources without running them."""
 
+import io
+import sys
+import tarfile
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -49,8 +52,24 @@ def write_bytes(project: ProjectBuilder, relative: str, content: bytes) -> Path:
     return target
 
 
-def unreadable_locations(loaded: LoadedSources) -> list[tuple[str, int | None]]:
-    return [(item.path, item.line) for item in loaded.unreadable]
+def extract_named_pipe(root: Path, relative: str) -> None:
+    member = tarfile.TarInfo(relative)
+    member.type = tarfile.FIFOTYPE
+    content = io.BytesIO()
+    with tarfile.open(fileobj=content, mode='w') as writer:
+        writer.addfile(member)
+
+    content.seek(0)
+    with tarfile.open(fileobj=content) as reader:
+        reader.extractall(root, filter='tar')
+
+
+def unreadable_locations(loaded: LoadedSources) -> set[tuple[str, int | None]]:
+    return {(item.path, item.line) for item in loaded.unreadable}
+
+
+def parsed_paths(loaded: LoadedSources) -> set[str]:
+    return {module.source.path for module in loaded.modules}
 
 
 class TestParseSource:
@@ -63,7 +82,8 @@ class TestParseSource:
         outcome = parse_source(SourceFile(path='module.py', text='ok = 1\ndef broken(:\n'))
 
         assert isinstance(outcome, UnreadableSource)
-        assert (outcome.path, outcome.line) == ('module.py', 2)
+        assert outcome.path == 'module.py'
+        assert outcome.line == 2
 
 
 class TestSourceFile:
@@ -87,6 +107,47 @@ class TestLoadSources:
         EncodingCase(content=b'# -*- coding: ascii -*-\nname = "caf\xe9"\n'),
     ))
 
+    broken_codec_files = st.sampled_from((
+        EncodingCase(content=b'# coding: rot13\nvalue = 1\n'),
+        EncodingCase(content=b'# coding: base64\nvalue = 1\n'),
+        EncodingCase(content=b'# coding: undefined\nvalue = 1\n'),
+        EncodingCase(content=b'# coding: utf-7\nname = "+2AA-"\n'),
+        EncodingCase(content=b'# coding: unicode_escape\nname = "\\ud800"\n'),
+    ))
+
+    @pytest.fixture
+    def project_with_pipe(self, project: ProjectBuilder) -> ProjectBuilder:
+        project.write('pkg/good.py', 'value = 1\n')
+        extract_named_pipe(project.root, 'pkg/pipe.py')
+        return project
+
+    @pytest.mark.regression
+    @given(case=broken_codec_files)
+    def test_broken_codec_is_unreadable_and_others_are_parsed(
+        self, tmp_path_factory: pytest.TempPathFactory, *, case: EncodingCase
+    ) -> None:
+        project = ProjectBuilder(root=tmp_path_factory.mktemp('project'))
+        project.write('pkg/good.py', 'value = 1\n')
+        write_bytes(project, 'pkg/broken.py', case.content)
+
+        loaded = load_sources(ProjectRoot(path=project.root), ['pkg'])
+
+        assert parsed_paths(loaded) == {'pkg/good.py'}
+        assert unreadable_locations(loaded) == {('pkg/broken.py', None)}
+
+    @pytest.mark.skipif(sys.platform == 'win32', reason='named pipes need a POSIX filesystem')
+    def test_path_that_is_no_file_or_folder_is_unreadable(
+        self, project_with_pipe: ProjectBuilder
+    ) -> None:
+        root = ProjectRoot(path=project_with_pipe.root)
+
+        loaded = load_sources(root, ['pkg/pipe.py', 'pkg/good.py'])
+
+        assert parsed_paths(loaded) == {'pkg/good.py'}
+        assert unreadable_locations(loaded) == {('pkg/pipe.py', None)}
+        reasons = {item.reason for item in loaded.unreadable}
+        assert reasons == {'pkg/pipe.py is neither a file nor a folder'}
+
     def test_partitions_parsed_and_unreadable_files(self, project: ProjectBuilder) -> None:
         project.write('pkg/good.py', 'value = 1\n')
         project.write('pkg/bad.py', 'def broken(:\n')
@@ -97,12 +158,9 @@ class TestLoadSources:
 
         loaded = load_sources(ProjectRoot(path=project.root), ['pkg'])
 
-        parsed = tuple(module.source.path for module in loaded.modules)
-        unreadable = tuple(item.path for item in loaded.unreadable)
-        assert (parsed, unreadable) == (
-            ('pkg/good.py', 'pkg/latin.py'),
-            ('pkg/bad.py', 'pkg/raw.py'),
-        )
+        unreadable = {item.path for item in loaded.unreadable}
+        assert parsed_paths(loaded) == {'pkg/good.py', 'pkg/latin.py'}
+        assert unreadable == {'pkg/bad.py', 'pkg/raw.py'}
 
     def test_honours_the_encoding_cookie(self, project: ProjectBuilder) -> None:
         write_bytes(
@@ -122,7 +180,7 @@ class TestLoadSources:
 
         loaded = load_sources(ProjectRoot(path=project.root), ['pkg/module.py'])
 
-        assert unreadable_locations(loaded) == [('pkg/module.py', None)]
+        assert unreadable_locations(loaded) == {('pkg/module.py', None)}
 
     def test_dangling_link_is_reported_as_unreadable(self, project: ProjectBuilder) -> None:
         project.write('pkg/__init__.py')
@@ -130,13 +188,13 @@ class TestLoadSources:
 
         loaded = load_sources(ProjectRoot(path=project.root), ['pkg/module.py'])
 
-        assert unreadable_locations(loaded) == [('pkg/module.py', None)]
+        assert unreadable_locations(loaded) == {('pkg/module.py', None)}
 
     def test_missing_requested_path_is_reported_not_skipped(self, project: ProjectBuilder) -> None:
         loaded = load_sources(ProjectRoot(path=project.root), ['pkg/absent.py'])
 
-        assert loaded.modules == ()
-        assert unreadable_locations(loaded) == [('pkg/absent.py', None)]
+        assert not loaded.modules
+        assert unreadable_locations(loaded) == {('pkg/absent.py', None)}
 
     def test_top_level_code_is_not_run(self, project: ProjectBuilder) -> None:
         marker = project.root.joinpath('ran.marker')
