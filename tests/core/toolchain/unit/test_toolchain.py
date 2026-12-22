@@ -179,3 +179,32 @@ class TestReadToolchain:
         folder = self.project_folder(tmp_path_factory, ((case.filename, ''),))
 
         assert read_toolchain(folder) == case.expected
+
+    def test_black_with_ruff_lint_settings_keeps_black_as_the_only_formatter(
+        self, tmp_path_factory: pytest.TempPathFactory
+    ) -> None:
+        pyproject = '[project]\ndependencies = ["black"]\n[tool.ruff.lint]\nselect = ["E"]\n'
+        folder = self.project_folder(tmp_path_factory, ((PYPROJECT_NAME, pyproject),))
+
+        assert read_toolchain(folder).formatters == ('black',)
+
+    def test_black_with_a_ruff_format_table_keeps_both_formatters(
+        self, tmp_path_factory: pytest.TempPathFactory
+    ) -> None:
+        pyproject = (
+            '[project]\ndependencies = ["black"]\n[tool.ruff.format]\nquote-style = "single"\n'
+        )
+        folder = self.project_folder(tmp_path_factory, ((PYPROJECT_NAME, pyproject),))
+
+        assert read_toolchain(folder).formatters == ('ruff', 'black')
+
+    def test_black_with_a_ruff_toml_format_table_keeps_both_formatters(
+        self, tmp_path_factory: pytest.TempPathFactory
+    ) -> None:
+        files = (
+            (PYPROJECT_NAME, '[project]\ndependencies = ["black"]\n'),
+            ('ruff.toml', '[format]\nquote-style = "single"\n'),
+        )
+        folder = self.project_folder(tmp_path_factory, files)
+
+        assert read_toolchain(folder).formatters == ('ruff', 'black')

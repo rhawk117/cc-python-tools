@@ -49,16 +49,36 @@ def read_toolchain(folder: Path) -> Toolchain:
     )
     return Toolchain(
         uv=is_uv_project(folder, tool),
-        formatters=named(FORMATTERS, configured),
+        formatters=formatters_in_use(folder, document, configured),
         linters=named(LINTERS, configured),
         type_checkers=named(TYPE_CHECKERS, configured),
         test_runners=named(TEST_RUNNERS, configured),
     )
 
 
+def formatters_in_use(
+    folder: Path, document: dict[str, Any], configured: frozenset[str]
+) -> tuple[str, ...]:
+    formatters = named(FORMATTERS, configured)
+    others = tuple(tool for tool in formatters if tool != 'ruff')
+    if others and not has_ruff_format_table(folder, document):
+        return others
+    return formatters
+
+
+def has_ruff_format_table(folder: Path, document: dict[str, Any]) -> bool:
+    if 'format' in table_of(table_of(document, 'tool'), 'ruff'):
+        return True
+    return any('format' in read_toml(folder.joinpath(name)) for name in CONFIG_FILES['ruff'])
+
+
 def read_project_document(folder: Path) -> dict[str, Any]:
+    return read_toml(folder.joinpath(PYPROJECT_NAME))
+
+
+def read_toml(path: Path) -> dict[str, Any]:
     try:
-        return tomllib.loads(folder.joinpath(PYPROJECT_NAME).read_text(encoding='utf-8'))
+        return tomllib.loads(path.read_text(encoding='utf-8'))
     except OSError, UnicodeDecodeError, tomllib.TOMLDecodeError:
         return {}
 
