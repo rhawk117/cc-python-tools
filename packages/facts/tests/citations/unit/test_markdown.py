@@ -70,6 +70,20 @@ class TestParseCitations:
             expected=(cited('src/x.py', (6, 6), document_line=6),),
         ),
         ParseCase(text='```\nsrc/a.py:1\n', expected=()),
+        ParseCase(
+            text='    ```\nsrc/x.py:2\n',
+            expected=(cited('src/x.py', (2, 2), document_line=2),),
+        ),
+        ParseCase(
+            text='\t~~~\nsrc/x.py:2\n',
+            expected=(cited('src/x.py', (2, 2), document_line=2),),
+        ),
+        ParseCase(text='```\n    ```\nsrc/a.py:1\n', expected=()),
+        ParseCase(text='~~~\n\t~~~\nsrc/a.py:1\n', expected=()),
+        ParseCase(
+            text='```a`b\nsrc/x.py:2\n',
+            expected=(cited('src/x.py', (2, 2), document_line=2),),
+        ),
         ParseCase(text='notes.md:3, src/x.pyi:4, src/x.py.bak:5, src/x.py', expected=()),
     ))
 

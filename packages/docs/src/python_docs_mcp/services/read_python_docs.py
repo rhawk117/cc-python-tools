@@ -3,12 +3,12 @@
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from python_agent_tools_core.fences import fence_before, scan_fence
 from python_agent_tools_core.version import PythonVersion
 
 from python_docs_mcp.core.exception import OffsetOutOfRangeError, UnknownSymbolError
 from python_docs_mcp.schemas import arguments
 from python_docs_mcp.schemas import base as schemas
-from python_docs_mcp.services.fences import fence_before, scan_fence
 from python_docs_mcp.services.matching import SymbolMatcher, create_match_options
 
 if TYPE_CHECKING:

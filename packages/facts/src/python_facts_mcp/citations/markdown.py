@@ -4,10 +4,13 @@ import re
 from itertools import chain, pairwise
 from typing import TYPE_CHECKING
 
+from python_agent_tools_core.fences import advance_fence
 from python_facts_mcp.citations.domain import Citation
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
+
+    from python_agent_tools_core.fences import Fence
 
 CITATION = re.compile(
     r"""
@@ -21,7 +24,6 @@ CITATION = re.compile(
     re.VERBOSE,
 )
 QUOTE = re.compile(r'`(?P<quote>[^`]++)`')
-FENCE_OPENING = re.compile(r'[ \t]*+(?P<marker>`{3,}+|~{3,}+)')
 SEPARATOR_CHARACTERS = frozenset('|:- \t')
 
 type NumberedLine = tuple[int, str]
@@ -29,34 +31,12 @@ type NumberedLine = tuple[int, str]
 END_OF_DOCUMENT: NumberedLine = (0, '')
 
 
-def find_opening_fence(line: str) -> str | None:
-    if found := FENCE_OPENING.match(line):
-        return str(found['marker'])
-
-    return None
-
-
-def closes_fence(line: str, marker: str) -> bool:
-    stripped = line.strip()
-    return stripped.startswith(marker) and not stripped.strip(marker[0])
-
-
-def find_open_fence_after(open_marker: str | None, line: str) -> str | None:
-    if open_marker is None:
-        return find_opening_fence(line)
-
-    if closes_fence(line, open_marker):
-        return None
-
-    return open_marker
-
-
 def number_unfenced_lines(text: str) -> Iterator[NumberedLine]:
-    open_marker: str | None = None
+    fence: Fence | None = None
     for number, line in enumerate(text.splitlines(), start=1):
-        open_before = open_marker
-        open_marker = find_open_fence_after(open_marker, line)
-        if open_before is None and open_marker is None:
+        open_before = fence
+        fence = advance_fence(fence, line)
+        if open_before is None and fence is None:
             yield number, line
 
 
