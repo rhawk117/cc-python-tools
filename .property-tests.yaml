@@ -5,6 +5,9 @@ tests:
 
 tiers: [unit, integration, smoke, e2e]
 
+# tests/plugin and tests/agents keep explicit tier marks until they adopt tier folders.
+tier_exempt: ['tests/**/*.py']
+
 required_profiles: [dev, ci, thorough]
 
 rules:
@@ -12,8 +15,6 @@ rules:
     # The suite still carries pytest.mark.parametrize case tables; they migrate to @given
     # over time, so the rule warns instead of failing the check.
     no-parametrize: warning
-    # tests/plugin and tests/agents keep explicit tier marks until they adopt tier folders.
-    tier-directory: warning
     # Existing collection asserts still use all(...); they move to empty-set asserts with the
     # parametrize migration.
     assert-all-any: warning

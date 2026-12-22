@@ -28,16 +28,23 @@ def registered_names(module: ParsedModule, callee: str) -> frozenset[str]:
 
 class TierMatch(FrozenStruct, frozen=True, tag_field='matcher', tag='tier-directory'):
     tiers: frozenset[str] = frozenset()
+    exempt: frozenset[str] = frozenset()
 
     def with_project(self, project: ProjectConfig) -> Self:
-        return msgspec.structs.replace(self, tiers=self.tiers | set(project.tiers))
+        return msgspec.structs.replace(
+            self,
+            tiers=self.tiers | set(project.tiers),
+            exempt=self.exempt | set(project.tier_exempt),
+        )
 
     def describe(self) -> str:
         return 'test module outside the tier folders named in .property-tests.yaml'
 
     def find_matches(self, module: ParsedModule) -> Iterator[Match]:
         outside = self.tiers.isdisjoint(module.relative.parts)
-        if self.tiers and module.is_test_module and outside:
+        exempt = any(map(module.relative.full_match, self.exempt))
+        misplaced = outside and not exempt
+        if self.tiers and module.is_test_module and misplaced:
             yield Match.on_module(', '.join(sorted(self.tiers)))
 
 

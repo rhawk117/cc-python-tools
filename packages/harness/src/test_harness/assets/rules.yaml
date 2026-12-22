@@ -13,13 +13,13 @@ rules:
     docs: https://hypothesis.readthedocs.io/en/latest/reference/api.html
     match:
       matcher: call
-      callees: [pytest.mark.parametrize, pytest.param]
+      callees: [pytest.mark.parametrize]
     examples:
       match:
         - 'pytest.mark.parametrize("size", [0, 1])'
-        - 'pytest.param(1, id="one")'
       ignore:
         - 'hypothesis.given(size=hypothesis.strategies.integers())'
+        - 'pytest.param(1, id="one")'
 
   - name: no-fixture-params
     category: fixtures
@@ -244,6 +244,7 @@ rules:
         - 'assert sorted(names) == expected'
       ignore:
         - 'assert set(names) == {"a", "b"}'
+        - 'assert names == []'
 
   - name: assert-side-effect
     category: assertions

@@ -9,6 +9,9 @@ tests:
 # Test modules must sit under a folder with one of these names. Empty: no check.
 tiers: [unit, integration, smoke, e2e]
 
+# Glob patterns, relative to the repository root, of test modules that need no tier folder.
+tier_exempt: []
+
 # Packages of shared helpers that the root conftest.py must register for assertion rewriting.
 testkit_packages: []
 

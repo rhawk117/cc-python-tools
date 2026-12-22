@@ -23,13 +23,19 @@ def is_ordered_collection(node: ast.expr, imports: ImportMap) -> bool:
     return is_call and imports.qualify(node.func) in {'sorted', 'list', 'tuple'}
 
 
+def is_empty_literal(node: ast.expr) -> bool:
+    return isinstance(node, ast.List | ast.Tuple) and not node.elts
+
+
 def iter_equality_operands(test: ast.expr) -> Iterator[ast.expr]:
     for node in ast.walk(test):
         is_equality = isinstance(node, ast.Compare) and all(
             isinstance(operator, ast.Eq | ast.NotEq) for operator in node.ops
         )
         if is_equality:
-            yield from (node.left, *node.comparators)
+            operands = (node.left, *node.comparators)
+            if not any(map(is_empty_literal, operands)):
+                yield from operands
 
 
 def compares_ordered_collections(test: ast.expr, imports: ImportMap) -> bool:

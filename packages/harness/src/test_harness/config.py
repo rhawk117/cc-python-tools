@@ -42,6 +42,7 @@ class MutationSettings(FrozenStruct, frozen=True):
 class ProjectConfig(FrozenStruct, frozen=True):
     tests: SuitePaths = msgspec.field(default_factory=SuitePaths)
     tiers: tuple[str, ...] = ()
+    tier_exempt: tuple[str, ...] = ()
     testkit_packages: tuple[str, ...] = ()
     required_profiles: tuple[str, ...] = ()
     rules: RuleOverrides = msgspec.field(default_factory=RuleOverrides)
