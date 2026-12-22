@@ -11,8 +11,8 @@ from typing import TYPE_CHECKING, Literal, Protocol, runtime_checkable
 
 import msgspec
 
-from worker_orchestration.errors import OrchestrationError
-from worker_orchestration.findings.domain import FindingDraft
+from worker_orchestration.errors import MissingDocumentError, OrchestrationError
+from worker_orchestration.findings.domain import FindingDraft, FindingsRecord
 from worker_orchestration.findings.planning import FixPlanner, ModuleLocator
 from worker_orchestration.findings.report import FindingsReport, describe_verification
 from worker_orchestration.findings.scan import ConventionScanner
@@ -26,19 +26,25 @@ if TYPE_CHECKING:
     from test_harness.config import ProjectConfig
     from test_harness.console import StandardIO
 
-    from worker_orchestration.findings.domain import FindingsRecord, Severity
+    from worker_orchestration.findings.domain import Severity
     from worker_orchestration.findings.store import FindingsStore
     from worker_orchestration.plans.domain import ConventionChoice
     from worker_orchestration.workspace.repository import GitWorkspace
     from worker_orchestration.workspace.state import StateFolder
 
 type OutputFormat = Literal['markdown', 'json']
+type AddedSource = Literal['instructions', 'review']
 
 
 class ExitCode(IntEnum):
     CLEAN = 0
     FINDINGS = 1
     CANNOT_RUN = 2
+
+
+class MissingInstructionFileError(OrchestrationError):
+    def __init__(self) -> None:
+        super().__init__('--instruction-file is required when --source is instructions')
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -118,14 +124,27 @@ class AddCommand:
     instruction_file: str
     severity: Severity
     write: str
+    source: AddedSource
+    evidence: str
+
+    def load_target_record(self, context: CommandContext) -> FindingsRecord | OrchestrationError:
+        record = context.load_record()
+        if self.source == 'review' and isinstance(record, MissingDocumentError):
+            return FindingsRecord(scope=(), test_paths=frozenset(), instruction_files={})
+
+        return record
 
     def run(self, context: CommandContext) -> ExitCode:
-        record = context.load_record()
+        if self.source == 'instructions' and not self.instruction_file:
+            return context.refuse(MissingInstructionFileError())
+
+        record = self.load_target_record(context)
         if isinstance(record, OrchestrationError):
             return context.refuse(record)
 
         draft = FindingDraft(
-            source='instructions',
+            source=self.source,
+            matched=self.evidence,
             path=self.path.as_posix(),
             line=self.line,
             rule=self.rule,

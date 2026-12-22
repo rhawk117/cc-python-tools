@@ -25,6 +25,18 @@ class ConventionsRun:
         exit_code = main([*arguments, '--root', str(self.root)], std=std)
         return exit_code, stdout.getvalue()
 
+    def run_refused(self, *arguments: str) -> tuple[int, str]:
+        stderr = io.StringIO()
+        std = StandardIO(stdout=io.StringIO(), stderr=stderr)
+        exit_code = main([*arguments, '--root', str(self.root)], std=std)
+        return exit_code, stderr.getvalue()
+
+    def add_finding(self, *arguments: str) -> tuple[int, str]:
+        location = ('--path', 'src/demo/urls.py', '--line', '2')
+        return self.run_command(
+            'add', *location, '--rule', 'feature-envy', '--message', 'judged', *arguments
+        )
+
     def read_record(self) -> FindingsRecord:
         record_path = self.root.joinpath('.python-agent-tools', 'findings.json')
         return msgspec.json.decode(record_path.read_bytes(), type=FindingsRecord)
@@ -102,3 +114,43 @@ class TestVerify:
         conventions.run_command('plan', '--pick', 'all')
         exit_code, _ = conventions.run_command('verify')
         assert exit_code == ExitCode.FINDINGS
+
+
+class TestAdd:
+    review = ('--source', 'review', '--evidence', 'reads parts twice', '--write', 'ask parts')
+
+    def test_a_review_finding_needs_no_scan(self, conventions: ConventionsRun) -> None:
+        exit_code, _ = conventions.add_finding(*self.review)
+        assert exit_code == ExitCode.CLEAN
+
+    def test_a_review_finding_is_saved_whole(self, conventions: ConventionsRun) -> None:
+        conventions.add_finding(*self.review)
+        [finding] = conventions.read_record().findings
+        saved = (finding.source, finding.rule, finding.matched, finding.write)
+        assert saved == ('review', 'feature-envy', 'reads parts twice', 'ask parts')
+
+    def test_a_review_finding_appears_in_the_report(self, conventions: ConventionsRun) -> None:
+        conventions.add_finding(*self.review)
+        _, output = conventions.run_command('report')
+        shown = ('feature-envy', '(review)', 'reads parts twice', 'ask parts')
+        assert {text for text in shown if text not in output} == set()
+
+    def test_a_review_finding_follows_the_scanned_ones(self, conventions: ConventionsRun) -> None:
+        conventions.run_command('scan')
+        scanned = conventions.read_record().numbers
+        conventions.add_finding(*self.review)
+        assert conventions.read_record().numbers == scanned | {max(scanned) + 1}
+
+    def test_the_default_source_is_instructions(self, conventions: ConventionsRun) -> None:
+        conventions.run_command('scan')
+        conventions.add_finding('--instruction-file', 'CLAUDE.md')
+        assert conventions.read_record().findings[-1].source == 'instructions'
+
+    def test_instructions_without_a_file_are_refused(self, conventions: ConventionsRun) -> None:
+        conventions.run_command('scan')
+        location = ('--path', 'src/demo/urls.py', '--line', '2')
+        exit_code, error = conventions.run_refused(
+            'add', *location, '--rule', 'naming', '--message', 'judged'
+        )
+        refused = (exit_code, '--instruction-file' in error)
+        assert refused == (ExitCode.CANNOT_RUN, True)

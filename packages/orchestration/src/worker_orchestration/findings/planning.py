@@ -6,6 +6,8 @@ module is left empty for the orchestrator to fill, and the plan check names the 
 a test file that does not parse has no module to infer.
 A root conftest.py and the suite-layout rules have no module under test, so they go to
 python-worker. A test slice runs after the slice that fixes its module.
+A slice is done when the checkers rerun clean, when a new read confirms the change, or
+both, following the sources of its findings.
 """
 
 import ast
@@ -18,6 +20,7 @@ from typing import TYPE_CHECKING
 
 from test_harness.idioms.source import ImportMap
 
+from worker_orchestration.findings.verification import is_checker_finding
 from worker_orchestration.plans.domain import WorkPlan, WorkSlice
 
 if TYPE_CHECKING:
@@ -37,12 +40,53 @@ TEST_BEHAVIOR = (
     'Rewrite the tests so the findings listed here are gone and every claim the old '
     'tests made still holds.'
 )
-SOURCE_DONE_WHEN = (
-    'The findings listed here no longer appear when the checkers rerun on this file, '
-    'and the tests that cover it pass.'
+
+
+@dataclass(slots=True, kw_only=True, frozen=True)
+class DoneCriteria:
+    checked: str
+    reread: str
+    mixed: str
+
+    def describe(self, findings: Sequence[Finding]) -> str:
+        checker_flags = set(map(is_checker_finding, findings))
+        if checker_flags == {True}:
+            return self.checked
+
+        if checker_flags == {False}:
+            return self.reread
+
+        return self.mixed
+
+
+SOURCE_DONE_CRITERIA = DoneCriteria(
+    checked=(
+        'The findings listed here no longer appear when the checkers rerun on this file, '
+        'and the tests that cover it pass.'
+    ),
+    reread=(
+        'A new read of this file confirms the change for each finding listed here, '
+        'and the tests that cover it pass.'
+    ),
+    mixed=(
+        'The checker findings listed here no longer appear when the checkers rerun on this '
+        'file, a new read confirms the change for the instruction and review findings, '
+        'and the tests that cover it pass.'
+    ),
 )
-TEST_DONE_WHEN = (
-    'The findings listed here no longer appear in test-harness check, and the tests pass.'
+TEST_DONE_CRITERIA = DoneCriteria(
+    checked=(
+        'The findings listed here no longer appear in test-harness check, and the tests pass.'
+    ),
+    reread=(
+        'A new read of this file confirms the change for each finding listed here, '
+        'and the tests pass.'
+    ),
+    mixed=(
+        'The checker findings listed here no longer appear in test-harness check, '
+        'a new read confirms the change for the instruction and review findings, '
+        'and the tests pass.'
+    ),
 )
 
 
@@ -118,7 +162,7 @@ class FixPlanner:
             agent='python-worker',
             files=(path,),
             behavior=SOURCE_BEHAVIOR,
-            done_when=SOURCE_DONE_WHEN,
+            done_when=SOURCE_DONE_CRITERIA.describe(findings),
             findings=tuple(map(describe_fix, findings)),
         )
 
@@ -133,7 +177,7 @@ class FixPlanner:
             agent='property-test-writer',
             files=(path,),
             behavior=TEST_BEHAVIOR,
-            done_when=TEST_DONE_WHEN,
+            done_when=TEST_DONE_CRITERIA.describe(findings),
             module=module,
             tests=(path,),
             findings=tuple(map(describe_fix, findings)),

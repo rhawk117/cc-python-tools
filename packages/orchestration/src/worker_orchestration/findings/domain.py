@@ -1,8 +1,10 @@
-"""Numbered convention findings from both checkers and from the instruction files.
+"""Numbered findings from both checkers, the instruction files and reviewers.
 
 Numbers are given once, in scan order, and never reused, so a number the user picked
 names the same finding after findings are added or set aside. `subjects` names the
 tests, classes or functions a finding is about, for planners that act on them by name.
+A `review` finding holds the smell in `rule`, the evidence in `matched` and the suggested
+change in `write`.
 """
 
 from typing import TYPE_CHECKING, Literal
@@ -15,7 +17,9 @@ from worker_orchestration.structs import FrozenStruct
 if TYPE_CHECKING:
     from collections.abc import Iterable
 
-type FindingSource = Literal['python-idioms', 'test-idioms', 'instructions', 'suite-audit']
+type FindingSource = Literal[
+    'python-idioms', 'test-idioms', 'instructions', 'suite-audit', 'review'
+]
 type Severity = Literal['error', 'warning']
 type Verdict = Literal['open', 'leave']
 
