@@ -119,6 +119,9 @@ class CheckCommand:
         if isinstance(plan, OrchestrationError):
             return context.refuse(plan)
 
+        for warning in PlanPolicy(plan=plan).get_plan_warnings():
+            context.std.write_line(f'warning: {warning}')
+
         if (waves := context.schedule_plan(plan)) is None:
             return ExitCode.PROBLEMS
 

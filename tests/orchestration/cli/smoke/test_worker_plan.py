@@ -29,6 +29,11 @@ slices:
 CONTENDED_PLAN = ORDERED_PLAN.replace('    after: [add-policy]\n', '').replace(
     'src/demo/policy.py', 'src/demo/urls.py'
 )
+BUILD_KEYS = """\
+conventions: project
+check_commands: [uv run pytest -q]
+stages: [build]
+"""
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -61,6 +66,29 @@ class TestCheck:
         exit_code, output = plan_run.run_command('check')
         assert exit_code == ExitCode.CLEAN
         assert 'Wave 2' in output
+
+    def test_a_plan_without_the_build_keys_passes_with_warnings(self, plan_run: PlanRun) -> None:
+        plan_run.write_plan(ORDERED_PLAN)
+        exit_code, output = plan_run.run_command('check')
+        warnings = [line for line in output.splitlines() if line.startswith('warning: ')]
+        assert exit_code == ExitCode.CLEAN
+        assert {line.split()[-2] for line in warnings} == {
+            'conventions',
+            'check_commands',
+            'stages',
+        }
+
+    def test_a_plan_with_the_build_keys_gets_no_warning(self, plan_run: PlanRun) -> None:
+        plan_run.write_plan(BUILD_KEYS + ORDERED_PLAN)
+        exit_code, output = plan_run.run_command('check')
+        assert exit_code == ExitCode.CLEAN
+        assert 'warning:' not in output
+
+    def test_a_plan_with_problems_still_gets_warnings(self, plan_run: PlanRun) -> None:
+        plan_run.write_plan(CONTENDED_PLAN)
+        exit_code, output = plan_run.run_command('check')
+        assert exit_code == ExitCode.PROBLEMS
+        assert 'records no check commands' in output
 
     def test_contended_slices_are_problems(self, plan_run: PlanRun) -> None:
         plan_run.write_plan(CONTENDED_PLAN)
