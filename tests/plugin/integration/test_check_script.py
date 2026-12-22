@@ -157,6 +157,13 @@ class TestStructuralLines:
 
         assert missed == set()
 
+    async def test_a_logger_from_another_module_is_told_how_to_create_one(
+        self, checker: Checker
+    ) -> None:
+        run = await checker.check_text('import structlog\nlog = structlog.getLogger()\n')
+
+        assert run.has_line('FAIL logging: create logger')
+
     async def test_violation_details_name_the_offending_lines(self, checker: Checker) -> None:
         run = await checker.check_text('import subprocess\nsubprocess.run(["x"], shell=True)\n')
         details = {

@@ -10,24 +10,28 @@ finding prints as one line, and the exit code says whether every required check 
 
 import argparse
 import ast
+import asyncio
 import logging
+import os
 import shutil
-import subprocess
+import signal
 import sys
+from contextlib import suppress
 from dataclasses import dataclass
 from enum import IntEnum
 from pathlib import Path
+from types import MappingProxyType
 from typing import TYPE_CHECKING
 
 from structural_checks import STRUCTURAL_CHECKS, Finding, ScriptSource, Status
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator, Sequence
+    from collections.abc import Sequence
 
 logger = logging.getLogger(__name__)
 
 LOAD_ERRORS = (OSError, SyntaxError, UnicodeDecodeError)
-PINNED_TOOL_VERSIONS = {'ruff': '0.16.9', 'ty': '0.0.84'}
+PINNED_TOOL_VERSIONS = MappingProxyType({'ruff': '0.17.6', 'ty': '1.2.0'})
 
 
 class ExitCode(IntEnum):
@@ -43,6 +47,16 @@ class CheckOptions:
     tool_timeout_seconds: float = 120.0
 
 
+@dataclass(slots=True, kw_only=True, frozen=True)
+class CompletedTool:
+    exit_code: int | None
+    output: str
+
+    @property
+    def tail(self) -> str:
+        return ' | '.join(self.output.strip().splitlines()[-5:]) or 'clean'
+
+
 def resolve_tool(tool: str) -> list[str] | None:
     if shutil.which(tool):
         return [tool]
@@ -53,61 +67,67 @@ def resolve_tool(tool: str) -> list[str] | None:
     return None
 
 
-def output_tail(completed: subprocess.CompletedProcess[str]) -> str:
-    output = (completed.stdout + completed.stderr).strip().splitlines()
-    return ' | '.join(output[-5:]) or 'clean'
-
-
-def summarize_tool_run(name: str, completed: subprocess.CompletedProcess[str]) -> Finding:
-    tail = output_tail(completed)
-    if 'No Python files found' in tail:
+def summarize_tool_run(name: str, completed: CompletedTool) -> Finding:
+    if 'No Python files found' in completed.tail:
         return Finding(check=name, status=Status.SKIP, detail='file excluded by project config')
 
-    status = Status.PASS if completed.returncode == 0 else Status.FAIL
-    return Finding(check=name, status=status, detail=tail)
+    status = Status.PASS if completed.exit_code == 0 else Status.FAIL
+    return Finding(check=name, status=status, detail=completed.tail)
 
 
-def run_process(command: Sequence[str], options: CheckOptions) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(  # noqa: S603  tool and flags fixed, path resolved, no shell
-        command,
-        capture_output=True,
-        text=True,
-        timeout=options.tool_timeout_seconds,
-        check=False,
+async def run_process(command: Sequence[str], options: CheckOptions) -> CompletedTool:
+    process = await asyncio.create_subprocess_exec(
+        *command,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+        start_new_session=True,
     )
+    try:
+        async with asyncio.timeout(options.tool_timeout_seconds):
+            stdout, stderr = await process.communicate()
+    except TimeoutError, asyncio.CancelledError:
+        with suppress(ProcessLookupError):
+            os.killpg(process.pid, signal.SIGKILL)
+
+        await process.wait()
+        raise
+
+    output = stdout.decode(errors='replace') + stderr.decode(errors='replace')
+    return CompletedTool(exit_code=process.returncode, output=output)
 
 
-def fetch_failure(name: str, launcher: Sequence[str], options: CheckOptions) -> Finding | None:
+async def fetch_failure(
+    name: str, launcher: Sequence[str], options: CheckOptions
+) -> Finding | None:
     if launcher[0] != 'uvx':
         return None
 
-    probe = run_process([*launcher, '--version'], options)
-    if probe.returncode == 0:
+    probe = await run_process([*launcher, '--version'], options)
+    if probe.exit_code == 0:
         return None
 
-    detail = f'uvx could not fetch {launcher[1]}: {output_tail(probe)}'
+    detail = f'uvx could not fetch {launcher[1]}: {probe.tail}'
     return Finding(check=name, status=Status.ERROR, detail=detail)
 
 
-def run_tool(name: str, arguments: Sequence[str], options: CheckOptions) -> Finding:
+async def run_tool(name: str, arguments: Sequence[str], options: CheckOptions) -> Finding:
     if (launcher := resolve_tool(name)) is None:
         return Finding(check=name, status=Status.SKIP, detail=f'{name} and uvx not installed')
 
     try:
-        if (unfetched := fetch_failure(name, launcher, options)) is not None:
+        if (unfetched := await fetch_failure(name, launcher, options)) is not None:
             return unfetched
 
-        completed = run_process([*launcher, *arguments], options)
-    except subprocess.TimeoutExpired:
+        completed = await run_process([*launcher, *arguments], options)
+    except TimeoutError:
         detail = f'timed out after {options.tool_timeout_seconds:g}s'
         return Finding(check=name, status=Status.ERROR, detail=detail)
 
     return summarize_tool_run(name, completed)
 
 
-def run_type_check(path: Path, options: CheckOptions) -> Finding:
-    resolved = str(path.resolve())
-    finding = run_tool('ty', ['check', '--output-format', 'concise', resolved], options)
+async def run_type_check(path: Path, options: CheckOptions) -> Finding:
+    finding = await run_tool('ty', ['check', '--output-format', 'concise', str(path)], options)
     if finding.status is not Status.FAIL:
         return finding
 
@@ -118,13 +138,13 @@ def run_type_check(path: Path, options: CheckOptions) -> Finding:
     )
 
 
-def iter_tool_findings(path: Path, options: CheckOptions) -> Iterator[Finding]:
+async def run_tool_checks(path: Path, options: CheckOptions) -> list[Finding]:
     if not options.run_tools:
-        return
+        return []
 
-    resolved = str(path.resolve())
-    yield run_tool('ruff', ['check', '--no-fix', '--output-format', 'concise', resolved], options)
-    yield run_type_check(path, options)
+    arguments = ['check', '--no-fix', '--output-format', 'concise', str(path)]
+    linted = await run_tool('ruff', arguments, options)
+    return [linted, await run_type_check(path, options)]
 
 
 def load_source(path: Path) -> ScriptSource:
@@ -148,6 +168,13 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('script', type=Path, help='the generated script to check')
     parser.add_argument('--no-tools', action='store_true', help='skip ruff and ty')
+    parser.add_argument(
+        '--tool-timeout',
+        type=float,
+        default=CheckOptions().tool_timeout_seconds,
+        metavar='SECONDS',
+        help='time limit for each ruff and ty command (default: %(default)g)',
+    )
     return parser
 
 
@@ -166,7 +193,9 @@ def judge_run(findings: Sequence[Finding]) -> tuple[str, ExitCode]:
 def main(argv: list[str] | None = None) -> int:
     arguments = build_parser().parse_args(argv)
     logging.basicConfig(level=logging.INFO, format='%(levelname)s %(message)s')
-    options = CheckOptions(run_tools=not arguments.no_tools)
+    options = CheckOptions(
+        run_tools=not arguments.no_tools, tool_timeout_seconds=arguments.tool_timeout
+    )
     source = try_load_source(arguments.script)
     if isinstance(source, LOAD_ERRORS):
         logger.error('cannot check %s: %s', arguments.script, source)
@@ -174,7 +203,7 @@ def main(argv: list[str] | None = None) -> int:
 
     structural = [check(source) for check in STRUCTURAL_CHECKS]
     write_findings(structural)
-    tools = list(iter_tool_findings(source.path, options))
+    tools = asyncio.run(run_tool_checks(source.path.resolve(), options))
     write_findings(tools)
     verdict, exit_code = judge_run([*structural, *tools])
     sys.stdout.write(f'{verdict}\n')

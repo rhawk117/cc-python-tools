@@ -11,6 +11,8 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 CLEAN = 'exit 0'
+HANGS = 'exec /bin/sleep 30'
+HANGS_IN_A_CHILD = '/bin/sleep 30\nexit 0'
 UNFETCHABLE = "echo 'No solution found when resolving' >&2\nexit 1"
 FETCHED_THEN_FAILING = 'case "$2" in --version) exit 0 ;; esac\necho bad\nexit 1'
 
@@ -44,11 +46,12 @@ class ToolBench:
     def read_calls(self) -> list[str]:
         return self.log.read_text(encoding='utf-8').splitlines()
 
-    async def check(self, script: Path | str) -> CheckerRun:
+    async def check(self, script: Path | str, *flags: str) -> CheckerRun:
         process = await asyncio.create_subprocess_exec(
             sys.executable,
             str(self.program),
             str(script),
+            *flags,
             stdout=asyncio.subprocess.PIPE,
             env={'PATH': str(self.tools), 'TOOL_LOG': str(self.log)},
             cwd=self.folder,
@@ -87,8 +90,13 @@ class TestInstalledTools:
         run = await clean_bench.check(clean_bench.template)
 
         assert run.exit_code == 0
-        assert {'PASS ruff: clean', 'PASS ty: clean'} - set(run.lines) == set()
-        assert run.lines[-1] == 'ALL REQUIRED CHECKS PASSED'
+        report = '\n'.join(run.lines)
+        assert report.endswith('PASS ruff: clean\nPASS ty: clean\nALL REQUIRED CHECKS PASSED')
+
+    async def test_no_tools_runs_neither(self, clean_bench: ToolBench) -> None:
+        await clean_bench.check(clean_bench.template, '--no-tools')
+
+        assert not clean_bench.log.exists()
 
     async def test_the_tools_receive_the_resolved_path(self, clean_bench: ToolBench) -> None:
         script = clean_bench.folder.joinpath('generated.py')
@@ -162,10 +170,10 @@ class TestToolsThroughUvx:
         await bench.check(bench.template)
 
         assert set(bench.read_calls()) == {
-            'uvx ruff@0.16.9 --version',
-            f'uvx ruff@0.16.9 check --no-fix --output-format concise {template}',
-            'uvx ty@0.0.84 --version',
-            f'uvx ty@0.0.84 check --output-format concise {template}',
+            'uvx ruff@0.17.6 --version',
+            f'uvx ruff@0.17.6 check --no-fix --output-format concise {template}',
+            'uvx ty@1.2.0 --version',
+            f'uvx ty@1.2.0 check --output-format concise {template}',
         }
 
     async def test_a_fetched_tool_reports_its_own_result(self, bench: ToolBench) -> None:
@@ -182,8 +190,8 @@ class TestToolsThroughUvx:
 
         assert run.exit_code == 3
         errors = {
-            'ERROR ruff: uvx could not fetch ruff@0.16.9: No solution found when resolving',
-            'ERROR ty: uvx could not fetch ty@0.0.84: No solution found when resolving',
+            'ERROR ruff: uvx could not fetch ruff@0.17.6: No solution found when resolving',
+            'ERROR ty: uvx could not fetch ty@1.2.0: No solution found when resolving',
         }
         assert errors - set(run.lines) == set()
         assert run.lines[-1] == 'TOOL ERROR: ruff, ty'
@@ -192,8 +200,8 @@ class TestToolsThroughUvx:
         await unfetchable_bench.check(unfetchable_bench.template)
 
         assert set(unfetchable_bench.read_calls()) == {
-            'uvx ruff@0.16.9 --version',
-            'uvx ty@0.0.84 --version',
+            'uvx ruff@0.17.6 --version',
+            'uvx ty@1.2.0 --version',
         }
 
     async def test_a_failed_check_outranks_a_tool_error(self, unfetchable_bench: ToolBench) -> None:
@@ -204,3 +212,52 @@ class TestToolsThroughUvx:
 
         assert run.exit_code == 1
         assert run.lines[-1] == 'FAILED: pep723, cli, dry-run, logging, main'
+
+
+@pytest.mark.integration
+@pytest.mark.anyio
+class TestToolTimeLimit:
+    async def test_a_tool_that_outlives_the_limit_is_a_tool_error(self, bench: ToolBench) -> None:
+        bench.install('ruff', HANGS)
+        bench.install('ty', HANGS)
+
+        run = await bench.check(bench.template, '--tool-timeout', '0.5')
+
+        assert run.exit_code == 3
+        assert 'PASS pep723: inline metadata with requires-python' in run.lines
+        report = '\n'.join(run.lines)
+        assert report.endswith(
+            'ERROR ruff: timed out after 0.5s\nERROR ty: timed out after 0.5s\nTOOL ERROR: ruff, ty'
+        )
+
+    async def test_a_type_checker_timeout_is_not_an_advisory(self, bench: ToolBench) -> None:
+        bench.install('ruff', CLEAN)
+        bench.install('ty', HANGS)
+
+        run = await bench.check(bench.template, '--tool-timeout', '1')
+
+        assert run.exit_code == 3
+        assert 'ERROR ty: timed out after 1s' in run.lines
+
+    async def test_a_timeout_while_fetching_is_a_tool_error(self, bench: ToolBench) -> None:
+        bench.install('uvx', HANGS)
+
+        run = await bench.check(bench.template, '--tool-timeout', '0.5')
+
+        assert run.exit_code == 3
+        assert 'ERROR ty: timed out after 0.5s' in run.lines
+
+    async def test_processes_a_tool_started_do_not_outlive_the_limit(
+        self, bench: ToolBench
+    ) -> None:
+        bench.install('uvx', HANGS_IN_A_CHILD)
+
+        async with asyncio.timeout(20):
+            run = await bench.check(bench.template, '--tool-timeout', '0.5')
+
+        assert run.lines[-1] == 'TOOL ERROR: ruff, ty'
+
+    async def test_the_default_limit_is_120_seconds(self, bench: ToolBench) -> None:
+        run = await bench.check(bench.template, '--help')
+
+        assert '(default: 120)' in ' '.join(' '.join(run.lines).split())
