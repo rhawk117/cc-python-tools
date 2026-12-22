@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
+from python_agent_hooks.edits import TextChange
 from python_agent_hooks.payload import (
     AskAnswer,
     HookHandler,
@@ -14,7 +15,7 @@ from python_agent_hooks.payload import (
     NoteAnswer,
     parse_hook_input,
 )
-from python_agent_hooks.suppressions import SuppressionHandler, SuppressionPolicy, TextChange
+from python_agent_hooks.suppressions import SuppressionHandler, SuppressionPolicy
 
 if TYPE_CHECKING:
     from collections.abc import Mapping

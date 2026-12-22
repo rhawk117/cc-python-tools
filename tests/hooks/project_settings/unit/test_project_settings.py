@@ -6,9 +6,9 @@ from typing import TYPE_CHECKING
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
+from python_agent_hooks.edits import TextChange
 from python_agent_hooks.payload import AskAnswer, HookHandler, HookInput
 from python_agent_hooks.project_settings import ProjectSettingsHandler, SettingsPolicy
-from python_agent_hooks.suppressions import TextChange
 
 if TYPE_CHECKING:
     from pathlib import Path

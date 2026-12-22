@@ -6,14 +6,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from python_agent_hooks.edits import describe_change, describe_edit, read_existing_text
 from python_agent_hooks.payload import AskAnswer
-from python_agent_hooks.suppressions import describe_change, describe_edit, read_existing_text
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping
 
+    from python_agent_hooks.edits import TextChange
     from python_agent_hooks.payload import HookAnswer, HookInput
-    from python_agent_hooks.suppressions import TextChange
 
 type SectionPath = tuple[str, ...]
 type Facts = dict[SectionPath, object]
