@@ -28,11 +28,11 @@ Tests runs the plan's `property-test-writer` slices, in waves after the code the
 
 ## Review
 
-Call `python-agent-tools:review-python` with three things, so that it asks for none of them again: the scope, which is the files the plan changed; the conventions choice; and the contract path, or `none` when there is no contract. It writes the report under `.python-agent-tools/reviews/` and, for the findings the user picks, a new plan. The picked findings go through build once more, then `conventions verify`. The review is not repeated by itself.
+Call `python-agent-tools:review-python` with three things, so that it asks for none of them again: the scope, which is the files the plan changed or, when build did not run, the files or folder the request names; the conventions choice; and the contract path, or `none` when there is no contract. It writes the report under `.python-agent-tools/reviews/` and, for the findings the user picks, a new plan. The picked findings go through build once more, then `conventions verify`. The review is not repeated by itself.
 
 ## Enter at build
 
-For skills that bring their own plan: `enforce-conventions`, `upgrade-tests`, `review-python` and, later, automate-task. Before the dispatch, the plan must hold:
+For any skill that brings its own plan, such as `python-agent-tools:enforce-conventions`, `python-agent-tools:upgrade-tests` and `python-agent-tools:review-python`. Before the dispatch, the plan must hold:
 
 - `goal`, one sentence;
 - `conventions`, the choice asked in this run;
@@ -53,7 +53,7 @@ Run `worker-plan start`. Then, wave by wave:
 
 ### Verify
 
-After the last wave, run each command in the plan's `check_commands` over the files the plan touched. Then run `worker-plan scope`. Run `idiom-check check PATHS` and `test-harness check TEST_PATHS` only when `conventions` is `plugin` or `plugin-where-silent`. A check kind the project lacks is named in the report and does not fail the run.
+After the last wave, run the plan's `check_commands`: the formatter, linter and type checker commands over the files the plan touched, and the test command without paths, so the whole suite runs. Then run `worker-plan scope`. Run `idiom-check check PATHS` and `test-harness check TEST_PATHS` only when `conventions` is `plugin` or `plugin-where-silent`. A check kind the project lacks is named in the report and does not fail the run.
 
 While those run, dispatch readers in parallel:
 

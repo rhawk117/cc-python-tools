@@ -5,7 +5,7 @@ argument-hint: "[task description]"
 user-invocable: true
 disable-model-invocation: false
 allowed-tools:
-  - Bash(conventions scan *)
+  - Bash(conventions *)
   - Bash(worker-plan *)
   - Bash(idiom-check *)
   - Bash(test-harness *)
@@ -19,8 +19,8 @@ You are the orchestrator. Readers gather the facts, you decide and write the pla
 | Agent | Takes | Returns |
 | --- | --- | --- |
 | `python-agent-tools:python-reader` | one question about the code | facts with `path:line`; edits nothing |
-| `python-agent-tools:python-worker` | one implementation slice: the files, the behavior, how to tell it is done | the change, proved with ruff, ty, idiom-check and pytest |
-| `python-agent-tools:property-test-writer` | one source module and its tests | the tests, proved with pytest, test-harness check and a mutation run against the module |
+| `python-agent-tools:python-worker` | one implementation slice: the files, the behavior, how to tell it is done | the change, proved with the plan's check commands, and idiom-check when the plugin's rules apply |
+| `python-agent-tools:property-test-writer` | one source module and its tests | the tests, proved with the plan's check commands, test-harness check when the plugin's rules apply, and a mutation run against the module |
 
 When another skill hands over a plan, start at `${CLAUDE_PLUGIN_ROOT}/skills/implement/references/recipe.md` under `## Enter at build` and ask nothing the plan already holds.
 
@@ -44,12 +44,21 @@ Run `worker-plan project` first. On exit 2, show its one line unchanged and stop
 
 Settle what done means before reading code: the behavior wanted, where it lives, and the command that proves it. Then ask once, with one AskUserQuestion call that holds:
 
-- **Conventions**: `project` (the project's own rules), `plugin` (the plugin's rules too) or `plugin-where-silent` (the plugin's rules where the project is silent). Recommended first, one line each. The answer goes into this run's plan only; the next run asks again.
+- **Conventions**, recommended first, one line each:
+
+  - `plugin-where-silent` (recommended): the project's instruction files decide wherever they speak, and this plugin's rules decide where they are silent;
+  - `project`: only the project's own instruction files decide; this plugin's rules are not applied;
+  - `plugin`: this plugin's rules decide.
+
+  The project's ruff and type checker settings hold in all three. The answer goes into this run's plan only; the next run asks again.
+
 - **Stages** (multiSelect): the proposed stages, each marked, with one line on why it fits or is left out:
+
   - `contract` when the change adds or changes a public interface, or has rules with several outcomes;
   - `build` always, unless the request only asks for a contract, tests or a review;
   - `tests` when behavior changes;
   - `review` when the change spans several modules or the user asks for it.
+
 - **Done**: any question the request leaves open about what done means.
 
 When the task touches one function in one file, say so in the same call and offer to make the change directly instead.
