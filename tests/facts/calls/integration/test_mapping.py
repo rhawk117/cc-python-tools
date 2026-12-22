@@ -238,3 +238,53 @@ class TestEqualModuleNames:
         result = render(root, request, Detail.FULL)['result']
 
         assert set(result) == {'name', 'symbols', 'unparsable'}
+
+
+class TestSummaryLeftOutLimit:
+    packages = tuple(f'packages/package_{index:02}' for index in range(25))
+    files = MappingProxyType({
+        **SHOP,
+        **dict.fromkeys((f'{package}/pyproject.toml' for package in packages), ''),
+        **dict.fromkeys(
+            (f'{package}/tests/test_shared.py' for package in packages),
+            'def helper() -> None: ...\n',
+        ),
+    })
+    modules_request = CallsRequest(paths=('src/shop', 'packages'))
+    symbol_request = CallsRequest(paths=('packages',), symbol='helper')
+
+    @pytest.fixture
+    def workspace(self, tmp_path: Path) -> ProjectRoot:
+        return build_project(tmp_path, self.files)
+
+    def test_summary_lists_the_first_left_out_modules_beside_the_rankings(
+        self, workspace: ProjectRoot
+    ) -> None:
+        full = render(workspace, self.modules_request, Detail.FULL)['result']
+
+        document = render(workspace, self.modules_request, Detail.SUMMARY)
+
+        result = document['result']
+        assert document['detail'] == 'summary'
+        assert document['truncated']
+        assert not document['degraded']
+        assert result['modules']
+        assert result['top_referenced_symbols']
+        assert len(full['left_out']) == 24
+        assert result['left_out'] == full['left_out'][:20]
+        assert result['counts']['left_out'] == 24
+
+    def test_symbol_summary_cuts_both_left_out_lists_and_keeps_counts(
+        self, workspace: ProjectRoot
+    ) -> None:
+        full = render(workspace, self.symbol_request, Detail.FULL)['result']
+
+        document = render(workspace, self.symbol_request, Detail.SUMMARY)
+
+        result = document['result']
+        assert document['truncated']
+        assert len(full['defined_in_left_out']) == 24
+        assert result['left_out'] == full['left_out'][:20]
+        assert result['defined_in_left_out'] == full['defined_in_left_out'][:20]
+        assert result['counts']['left_out'] == 24
+        assert result['counts']['defined_in_left_out'] == 24

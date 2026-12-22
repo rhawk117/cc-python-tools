@@ -47,6 +47,7 @@ if TYPE_CHECKING:
 
 SUMMARY_MODULE_LIMIT = 20
 SUMMARY_SYMBOL_LIMIT = 20
+SUMMARY_LEFT_OUT_LIMIT = 20
 
 type ExternalSymbol = tuple[str, SymbolSummary]
 
@@ -244,9 +245,13 @@ def view_calls_report(report: CallsReport, narrowing: Narrowing) -> CallMapViews
         modules=tuple(map(present_module, modules)),
         top_referenced_symbols=tuple(map(present_external_symbol, symbols)),
         narrowing=narrowing,
-        left_out=report.left_out,
+        left_out=report.left_out[:SUMMARY_LEFT_OUT_LIMIT],
     )
-    truncated = len(report.modules) > SUMMARY_MODULE_LIMIT or len(external) > SUMMARY_SYMBOL_LIMIT
+    truncated = (
+        len(report.modules) > SUMMARY_MODULE_LIMIT
+        or len(external) > SUMMARY_SYMBOL_LIMIT
+        or len(report.left_out) > SUMMARY_LEFT_OUT_LIMIT
+    )
     return CallMapViews(report=report, summary=summary, counts=counts, truncated=truncated)
 
 
@@ -257,10 +262,14 @@ def view_references_report(report: SymbolReferencesReport, narrowing: Narrowing)
         counts=counts,
         top_referenced_symbols=tuple(map(present_symbol_usage, symbols)),
         narrowing=narrowing,
-        left_out=report.left_out,
-        defined_in_left_out=report.defined_in_left_out,
+        left_out=report.left_out[:SUMMARY_LEFT_OUT_LIMIT],
+        defined_in_left_out=report.defined_in_left_out[:SUMMARY_LEFT_OUT_LIMIT],
     )
-    truncated = len(report.symbols) > SUMMARY_SYMBOL_LIMIT
+    truncated = (
+        len(report.symbols) > SUMMARY_SYMBOL_LIMIT
+        or len(report.left_out) > SUMMARY_LEFT_OUT_LIMIT
+        or len(report.defined_in_left_out) > SUMMARY_LEFT_OUT_LIMIT
+    )
     return CallMapViews(report=report, summary=summary, counts=counts, truncated=truncated)
 
 
