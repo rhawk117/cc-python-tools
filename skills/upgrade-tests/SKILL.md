@@ -78,7 +78,7 @@ What they noticed tells you where to look first, and each item gets its own line
 | Noticed | Look for | Fix as |
 | --- | --- | --- |
 | slow | `uv run pytest -q --durations=15 TESTS`; long example clusters, large tables, dead weight | rewrites and deletions; a Hypothesis profile change is config, so ask first |
-| flaky | run the scoped tests three times and compare; then shared state, wall-clock time, unseeded randomness, test order, Hypothesis `deadline` errors | a `hypothetically` slice for that test's module, added to the plan by hand in the format `${CLAUDE_PLUGIN_ROOT}/skills/implement/references/plan-format.md` gives, its behavior naming the cause and the fix |
+| flaky | run the scoped tests three times and compare; then shared state, wall-clock time, unseeded randomness, test order, Hypothesis `deadline` errors | a `hypothetically` slice for that test's module, added to the plan by hand in the format `${CLAUDE_PLUGIN_ROOT}/skills/agents/implement/references/plan-format.md` gives, its behavior naming the cause and the fix |
 | breaks on every refactor | asserts on private attributes, mocks of internal helpers, `assert_called_with` on collaborators, exact reprs | `add --rule property` against the public function the test should make a claim about; in step 6, add a `hypothetically` slice by hand that deletes the brittle tests, with the property's slice in its `after` |
 | misses real bugs | survivors from `mutants`, and at Deep the fix commits `replay` lets through | properties that kill the survivors |
 
@@ -100,7 +100,7 @@ Run `suite-audit scan PATHS` and read every instruction file its report lists, w
 
 ## 4. Measure and read
 
-Write every reader question as `${CLAUDE_PLUGIN_ROOT}/skills/implement/references/reader-questions.md` describes, and dispatch `python-agent-tools:snake-eyes` in parallel, one question per dispatch.
+Write every reader question as `${CLAUDE_PLUGIN_ROOT}/skills/agents/implement/references/reader-questions.md` describes, and dispatch `python-agent-tools:snake-eyes` in parallel, one question per dispatch.
 
 **First round**, one reader per source module in scope: "Which test files exercise this module, directly or through a caller, and through which public names?" The answers are the test paths for the mutation runs.
 
@@ -152,7 +152,7 @@ Run `suite-audit report` and show it unchanged. List the dead weight by test nam
 
 ## 7. Run the waves
 
-Enter at build: follow `### Dispatch` under `## Enter at build` of `${CLAUDE_PLUGIN_ROOT}/skills/implement/references/recipe.md`. A slice blocked on an unclear claim is your writing to fix: rewrite the behavior and dispatch it again.
+Enter at build: follow `### Dispatch` under `## Enter at build` of `${CLAUDE_PLUGIN_ROOT}/skills/agents/implement/references/recipe.md`. A slice blocked on an unclear claim is your writing to fix: rewrite the behavior and dispatch it again.
 
 ## 8. Measure again and report
 

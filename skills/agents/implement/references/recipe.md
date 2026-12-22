@@ -47,7 +47,7 @@ The steps below are written for any plan and for either writing agent, `pip-sque
 Run `worker-plan start`. Then, wave by wave:
 
 1. For each slice in the wave, run `worker-plan brief SLICE` and hand its output unchanged to the slice's agent. Slices in one wave run in parallel.
-2. Handle each report as `${CLAUDE_PLUGIN_ROOT}/skills/implement/references/worker-reports.md` describes, and run `worker-plan scope --slice SLICE` for every slice that reports `done`.
+2. Handle each report as `${CLAUDE_PLUGIN_ROOT}/skills/agents/implement/references/worker-reports.md` describes, and run `worker-plan scope --slice SLICE` for every slice that reports `done`.
 3. Once the wave is in, dispatch one reader per slice of the next wave whose files or `reuse` names the last wave touched: "Do these names, signatures and behaviors still hold in the current code?", with the list from the brief. Correct the plan where they do not, and rerun `worker-plan check`.
 4. Start the next wave only when every slice it waits on is done. Slices that do not wait on a blocked slice carry on.
 

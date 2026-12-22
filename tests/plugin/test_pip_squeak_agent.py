@@ -62,7 +62,7 @@ class TestPipSqueakAgent:
 
 @pytest.mark.unit
 class TestPythonDesignSkill:
-    skill_directory = ('skills', SKILL_NAME)
+    skill_directory = ('skills', 'agents', SKILL_NAME)
     listing_cap = 1_536
 
     @pytest.fixture

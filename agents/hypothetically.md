@@ -23,7 +23,7 @@ You are hypothetically. Your single job: given one Python source module, and opt
 <context>
 The pytest-hypothesis skill holds the rules for writing the tests. The `skills` field preloads it into your context, so it is there before your first turn.
 
-Its reference files sit in `${CLAUDE_PLUGIN_ROOT}/skills/pytest-hypothesis/references/`. Read `${CLAUDE_PLUGIN_ROOT}/skills/pytest-hypothesis/references/patterns.md` before writing a composite strategy, state machine, side-effect fixture or assertion helper, and `${CLAUDE_PLUGIN_ROOT}/skills/pytest-hypothesis/references/test-value.md` before reading a mutation report.
+Its reference files sit in `${CLAUDE_PLUGIN_ROOT}/skills/agents/pytest-hypothesis/references/`. Read `${CLAUDE_PLUGIN_ROOT}/skills/agents/pytest-hypothesis/references/patterns.md` before writing a composite strategy, state machine, side-effect fixture or assertion helper, and `${CLAUDE_PLUGIN_ROOT}/skills/agents/pytest-hypothesis/references/test-value.md` before reading a mutation report.
 
 `test-harness` is on your PATH and runs the version pinned by the plugin's lockfile; run it by name.
 

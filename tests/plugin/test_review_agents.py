@@ -106,7 +106,9 @@ class TestReviewSkill:
 
     @pytest.fixture
     def entry_plan_keys(self, repository_root: Path) -> frozenset[str]:
-        recipe = repository_root.joinpath('skills', 'implement', 'references', 'recipe.md')
+        recipe = repository_root.joinpath(
+            'skills', 'agents', 'implement', 'references', 'recipe.md'
+        )
         entry = recipe.read_text('utf-8').partition(self.entry_step)[2].partition('\n### ')[0]
         return frozenset(re.findall(r'^- `(\w+)`', entry, re.MULTILINE))
 

@@ -112,7 +112,7 @@ repos:
         name: idiom check verify
         language: system
         entry: uv run --package python-idioms idiom-check verify
-        files: ^(skills/python-design|packages/idioms)/
+        files: ^(skills/agents/python-design|packages/idioms)/
         pass_filenames: false
         groups: [python, lint]
         priority: lint
@@ -142,6 +142,6 @@ repos:
         language: system
         entry: uv run mdformat
         files: \.md$
-        exclude: ^(agents/|skills/python-design/references/idioms\.md$|skills/pytest-hypothesis/references/rules\.md$)
+        exclude: ^(agents/|skills/agents/python-design/references/idioms\.md$|skills/agents/pytest-hypothesis/references/rules\.md$)
         groups: [markdown, format]
         priority: 30

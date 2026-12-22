@@ -18,7 +18,7 @@ copy the shape, never the names.
 - Before calling work done, run `uv run ruff check`, `uv run ruff format --check`, `uv run ty check` and `uv run pytest`.
 - Target the project's `requires-python`, default 3.14. Check current stdlib docs instead of trusting memory.
 - When a requirement is missing, ask instead of guessing. When a pattern has no clean equivalent, say so.
-- Follow the `python-design` skill this plugin ships (`skills/python-design/SKILL.md`; its `${CLAUDE_SKILL_DIR}` is `skills/python-design` here): read it before writing Python. After changing Python, run `make idioms` and treat each finding as a lead: rewrite it when the idiom says the same thing more plainly, leave it when the code means something else.
+- Follow the `python-design` skill this plugin ships (`skills/agents/python-design/SKILL.md`; its `${CLAUDE_SKILL_DIR}` is `skills/agents/python-design` here): read it before writing Python. After changing Python, run `make idioms` and treat each finding as a lead: rewrite it when the idiom says the same thing more plainly, leave it when the code means something else.
 - When editing existing code, keep its names and patterns. More code for the same result with no readability gain is never acceptable.
 - No em dashes anywhere, including strings and docs.
 

@@ -59,7 +59,7 @@ Paths given when the skill was invoked: $ARGUMENTS. When there are any, run the 
 4. To add an idiom, work in a checkout of this plugin's repository, because the installed copy is replaced on every update. Add a rule to `packages/idioms/src/python_idioms/assets/idioms.yaml`, with its patterns under `match: {matcher: pattern, patterns: [...]}`; an empty list lists the idiom in the table only. A pattern is Python with metavariables: `$NAME` matches one expression, one statement when it stands alone on a line, or any identifier where Python expects a name (`def $NAME`, `self.$MEMBER`); a repeated `$NAME` must match the same code; `$$NAME` at the end of a list matches the rest of it, possibly nothing (arguments, `**$$OPTIONS` keywords, a block's statements), and `def $NAME($$PARAMETERS)` matches any parameter list. Keyword arguments match in the order written, and a call with an extra keyword does not match, which is how a rule requires a keyword to be absent. A pattern may be a whole statement such as a `class`, `def`, `if` or `try` block. Every rule with a pattern carries `match` and `ignore` examples. Then regenerate the table and verify:
 
    ```sh
-   bin/idiom-check table > skills/python-design/references/idioms.md
+   bin/idiom-check table > skills/agents/python-design/references/idioms.md
    bin/idiom-check verify
    ```
 
@@ -401,7 +401,7 @@ async def drain_jobs(inbox: asyncio.Queue[Job | None], job_handler: JobHandler) 
 
 A slice takes a range of a sequence you own. A slice or index that encodes an intent the stdlib already names (a prefix, a suffix, the last item, the next pair) is an unnamed function with an off-by-one waiting in it. The same holds for counting, grouping, averaging and formatting by hand: `str` methods, `string`, `collections`, `itertools`, `operator`, `math`, `statistics` and `textwrap` already own them, tested.
 
-Text whose interpolated values need processing (escaping for Markdown or HTML, parameters for SQL, quoting for a shell) is a t-string handed to a renderer, not an f-string: the renderer iterates the `Template` and sees each value before it joins the text, so escaping cannot be forgotten. `${CLAUDE_SKILL_DIR}/../../packages/idioms/src/python_idioms/markdown.py` is a working example.
+Text whose interpolated values need processing (escaping for Markdown or HTML, parameters for SQL, quoting for a shell) is a t-string handed to a renderer, not an f-string: the renderer iterates the `Template` and sees each value before it joins the text, so escaping cannot be forgotten. `${CLAUDE_SKILL_DIR}/../../../packages/idioms/src/python_idioms/markdown.py` is a working example.
 
 `${CLAUDE_SKILL_DIR}/references/idioms.md` lists every idiom by intent, with the hand-rolled form it replaces and its docs link. Read it before writing a slice, an index into a sorted copy, a counting dict or a hand-rolled helper.
 

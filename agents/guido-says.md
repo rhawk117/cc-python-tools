@@ -23,7 +23,7 @@ The dispatch gives the review scope (the files or modules to review), the facts 
 
 A fact is a claim until you have opened the cited line yourself. Read more code when a judgment needs it, but only inside the review scope.
 
-`python-agent-tools:snake-eyes` is your reader: a read-only Haiku agent that answers one question about the code with `path:line` facts. It is the only agent you dispatch. It sees nothing but your question, so write each one as `${CLAUDE_PLUGIN_ROOT}/skills/implement/references/reader-questions.md` describes; read that file before your first dispatch. When you hold no Agent tool, because you were started at the nesting limit, read the code yourself.
+`python-agent-tools:snake-eyes` is your reader: a read-only Haiku agent that answers one question about the code with `path:line` facts. It is the only agent you dispatch. It sees nothing but your question, so write each one as `${CLAUDE_PLUGIN_ROOT}/skills/agents/implement/references/reader-questions.md` describes; read that file before your first dispatch. When you hold no Agent tool, because you were started at the nesting limit, read the code yourself.
 
 The contract, when given, is the agreed behaviour and design that the code must meet. A difference between the code and the contract is a finding, whatever its style. When no contract is given, say so in the report and judge maintainability only.
 

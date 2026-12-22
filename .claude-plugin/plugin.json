@@ -9,6 +9,9 @@
   "author": {
     "name": "rhawk117"
   },
+  "skills": [
+    "./skills/agents/"
+  ],
   "mcpServers": [
     "./mcp-servers/python-docs-mcp.json",
     "./mcp-servers/python-facts-mcp.json"

@@ -87,7 +87,7 @@ When step 2 printed `git repository: yes`, write `.python-agent-tools/plan.yaml`
 
 A brief does not expand `${CLAUDE_SKILL_DIR}`. Write the absolute path of this skill's folder in place of the variable in every plan command and in `reuse`.
 
-Run `worker-plan check`, fix every problem it reports, and show the user the slice's files and its done check. The brief accepted in step 5 is the approval of this one-slice plan. Then follow `${CLAUDE_PLUGIN_ROOT}/skills/implement/references/recipe.md` from `## Enter at build`. The contract stage is already done, so the recipe starts at build.
+Run `worker-plan check`, fix every problem it reports, and show the user the slice's files and its done check. The brief accepted in step 5 is the approval of this one-slice plan. Then follow `${CLAUDE_PLUGIN_ROOT}/skills/agents/implement/references/recipe.md` from `## Enter at build`. The contract stage is already done, so the recipe starts at build.
 
 **No git repository.** When step 2 printed `git repository: no`, the other `worker-plan` commands cannot run: each exits 2 with `PATH is not inside a git repository`. Write no plan and run no `worker-plan` command. Hand one `python-agent-tools:pip-squeak` a brief written by hand, with these lines: `Goal:`, `Files:`, `Conventions:` (always `plugin` here), `Check commands:` (the two script commands with the absolute path), `Contract file:`, `Behavior:` and `Done when:`. Then run the check commands yourself. Never run `git init` for the user; say the folder is not a repository and the plan was skipped.
 

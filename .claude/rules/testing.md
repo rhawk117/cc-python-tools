@@ -7,7 +7,7 @@ paths:
 
 # Python tests
 
-These rules add to the Python rules, which still apply in full. Tests are Hypothesis-first: the `pytest-hypothesis` skill (`skills/pytest-hypothesis/SKILL.md`) holds the full doctrine, its references hold the patterns, and `make harness.check` checks the suite against its rules. This file says how this repository applies it.
+These rules add to the Python rules, which still apply in full. Tests are Hypothesis-first: the `pytest-hypothesis` skill (`skills/agents/pytest-hypothesis/SKILL.md`) holds the full doctrine, its references hold the patterns, and `make harness.check` checks the suite against its rules. This file says how this repository applies it.
 
 ## Shape
 
@@ -165,5 +165,5 @@ def test_description_starts_with_the_filename(upload: Upload) -> None:
 
 ## Checking
 
-- `make harness.check` runs `test-harness check` over the suite; fix every finding in the tests you write or change. `skills/pytest-hypothesis/references/rules.md` names the fix and docs of each rule.
-- To measure what tests are worth, run `uv run test-harness mutants --source FILE TESTS...` or `uv run test-harness replay --grep '^fix' TESTS...`. `skills/pytest-hypothesis/references/test-value.md` explains the report.
+- `make harness.check` runs `test-harness check` over the suite; fix every finding in the tests you write or change. `skills/agents/pytest-hypothesis/references/rules.md` names the fix and docs of each rule.
+- To measure what tests are worth, run `uv run test-harness mutants --source FILE TESTS...` or `uv run test-harness replay --grep '^fix' TESTS...`. `skills/agents/pytest-hypothesis/references/test-value.md` explains the report.

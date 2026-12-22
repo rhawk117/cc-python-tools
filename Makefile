@@ -44,7 +44,7 @@ pre-commit: ## Run every prek hook on all files
 check: lint test ## Run lint then test
 
 IDIOM_CHECK := $(UV) run --package python-idioms idiom-check
-IDIOM_REFERENCE := skills/python-design/references/idioms.md
+IDIOM_REFERENCE := skills/agents/python-design/references/idioms.md
 
 idioms: ## Report idiom leads in packages and tests (each finding is a lead, not a verdict)
 	$(IDIOM_CHECK) check packages tests
@@ -56,7 +56,7 @@ idioms.table: ## Regenerate the python-design idiom table from the bundled idiom
 	table="$$($(IDIOM_CHECK) table)" && printf '%s\n' "$$table" > $(IDIOM_REFERENCE)
 
 HARNESS := $(UV) run --package test-harness test-harness
-RULE_REFERENCE := skills/pytest-hypothesis/references/rules.md
+RULE_REFERENCE := skills/agents/pytest-hypothesis/references/rules.md
 
 harness.check: ## Check the tests against the test-harness rules (.property-tests.yaml sets severities)
 	$(HARNESS) check

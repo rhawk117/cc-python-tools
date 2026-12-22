@@ -65,7 +65,7 @@ class ShippedComponents:
         return cls(
             root=root,
             agent_files=tuple(sorted(root.glob('agents/*.md'))),
-            skill_files=tuple(sorted(root.glob('skills/*/SKILL.md'))),
+            skill_files=tuple(sorted(root.glob('skills/**/SKILL.md'))),
         )
 
     @property

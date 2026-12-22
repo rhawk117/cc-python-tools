@@ -35,7 +35,7 @@ This skill edits no project code itself: Write is for files under `.python-agent
 | `python-agent-tools:pip-squeak` | one implementation slice: the files, the behavior, how to tell it is done | the change, proved with the plan's check commands, and idiom-check when the plugin's rules apply |
 | `python-agent-tools:hypothetically` | one source module and its tests | the tests, proved with the plan's check commands, test-harness check when the plugin's rules apply, and a mutation run against the module |
 
-When another skill hands over a plan, start at `${CLAUDE_PLUGIN_ROOT}/skills/implement/references/recipe.md` under `## Enter at build` and ask nothing the plan already holds.
+When another skill hands over a plan, start at `${CLAUDE_PLUGIN_ROOT}/skills/agents/implement/references/recipe.md` under `## Enter at build` and ask nothing the plan already holds.
 
 ## Tools
 

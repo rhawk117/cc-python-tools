@@ -57,7 +57,7 @@ class TestHypotheticallyAgent:
 
 @pytest.mark.unit
 class TestPytestHypothesisSkill:
-    skill_directory = ('skills', SKILL_NAME)
+    skill_directory = ('skills', 'agents', SKILL_NAME)
     listing_cap = 1_536
 
     @pytest.fixture
@@ -99,7 +99,7 @@ class TestPytestHypothesisSkill:
 
 @pytest.mark.unit
 class TestRuleReference:
-    reference_path = ('skills', SKILL_NAME, 'references', 'rules.md')
+    reference_path = ('skills', 'agents', SKILL_NAME, 'references', 'rules.md')
 
     @pytest.fixture
     def rule_reference(self, repository_root: Path) -> str:

@@ -63,7 +63,7 @@ Never take the conventions answer from an earlier `plan.yaml`.
 
 Run `conventions scan [PATHS] [--base REF] --conventions CHOICE`, and read every instruction file it lists yourself, with the files it `@import`s. Note each convention the checkers do not already cover. With `project`, check only the instruction files: the scan skips the plugin's rules. Where an instruction file and a checker rule conflict, the instruction file wins under `plugin-where-silent` and the plugin's rule wins under `plugin`, so do not ask about it. When two instruction files disagree, or one contradicts the repository's ruff or ty config, stop and ask the user which wins, naming both sources.
 
-Then dispatch `python-agent-tools:snake-eyes` in parallel, one question per dispatch, written as `${CLAUDE_PLUGIN_ROOT}/skills/implement/references/reader-questions.md` describes. Two kinds go out together:
+Then dispatch `python-agent-tools:snake-eyes` in parallel, one question per dispatch, written as `${CLAUDE_PLUGIN_ROOT}/skills/agents/implement/references/reader-questions.md` describes. Two kinds go out together:
 
 - **Checker findings**, one reader per flagged file. Give it the flagged lines and, for each rule, the fact that decides it, from the "Leave when" column of `references/judging-findings.md`: "For each of these lines, what type is the value being sliced, where does it come from, and does the slice take a prefix, a suffix or a range?" Put files with one or two findings together, up to five files a reader. Skip rules that table says to fix always.
 - **Instruction conventions**, one reader per convention, and per fifteen or so files it governs: "List every place in these files that breaks this convention", with the sentence quoted, an example of code that breaks it and one that does not. Give it only files the scan says that instruction file governs.
@@ -90,7 +90,7 @@ Run `conventions report` and show its output unchanged. Name any open finding wh
 
 ## 5. Dispatch
 
-Enter at build: follow `### Dispatch` under `## Enter at build` of `${CLAUDE_PLUGIN_ROOT}/skills/implement/references/recipe.md`.
+Enter at build: follow `### Dispatch` under `## Enter at build` of `${CLAUDE_PLUGIN_ROOT}/skills/agents/implement/references/recipe.md`.
 
 ## 6. Verify and report
 

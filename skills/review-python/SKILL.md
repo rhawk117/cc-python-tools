@@ -65,7 +65,7 @@ Run `conventions scan [PATHS] [--base REF] --conventions CHOICE` before the firs
 
 ## 5. Readers
 
-Dispatch `python-agent-tools:snake-eyes` agents in parallel, one question each, written as `${CLAUDE_PLUGIN_ROOT}/skills/implement/references/reader-questions.md` says. Each question names a few files and asks for facts with `path:line`: what a module holds, which functions and types mix concerns, what a changed behaviour touches and who calls it, and logic repeated across files. Ask for facts, not verdicts. When the scope needs more than about thirty readers, tell the user the count and offer a narrower scope first.
+Dispatch `python-agent-tools:snake-eyes` agents in parallel, one question each, written as `${CLAUDE_PLUGIN_ROOT}/skills/agents/implement/references/reader-questions.md` says. Each question names a few files and asks for facts with `path:line`: what a module holds, which functions and types mix concerns, what a changed behaviour touches and who calls it, and logic repeated across files. Ask for facts, not verdicts. When the scope needs more than about thirty readers, tell the user the count and offer a narrower scope first.
 
 ## 6. Review
 
