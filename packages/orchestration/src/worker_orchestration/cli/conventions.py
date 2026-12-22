@@ -1,7 +1,8 @@
 """Command line for conventions: scan a scope, triage the findings, plan fixes, verify.
 
 scan      check the scope with both idiom checkers, number the findings, and map the
-          instruction files that govern each scanned file
+          instruction files that govern each scanned file; --conventions project skips
+          the plugin's own rules
 add       record a finding judged against an instruction file
 leave     set findings aside with the reason
 report    print the findings record
@@ -45,6 +46,12 @@ if TYPE_CHECKING:
 def configure_scan(scan: argparse.ArgumentParser) -> None:
     scan.add_argument('targets', nargs='*', type=Path, metavar='PATH')
     scan.add_argument('--base', help='scan the Python files changed since this revision')
+    scan.add_argument(
+        '--conventions',
+        choices=('project', 'plugin', 'plugin-where-silent'),
+        default=None,
+        help="the choice a plan records; 'project' skips the plugin's own rules",
+    )
     scan.set_defaults(command=ScanCommand)
 
 

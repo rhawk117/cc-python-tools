@@ -60,3 +60,38 @@ class TestUnparsableTests:
         record = scanner.scan_files([broken_file])
         paths = {finding.path for finding in record.findings}
         assert paths == {'tests/unit/demo/test_broken.py'}
+
+
+class TestConventionChoice:
+    def test_the_project_choice_reports_no_plugin_finding(self, workspace: GitWorkspace) -> None:
+        scanner = ConventionScanner(
+            workspace=workspace, project=ProjectConfig(), conventions='project'
+        )
+        python_files = scanner.python_scope.resolve_scope([], None)
+        assert isinstance(python_files, list)
+        record = scanner.scan_files(python_files)
+        assert record.findings == ()
+
+    def test_the_project_choice_still_lists_the_instruction_files(
+        self, workspace: GitWorkspace
+    ) -> None:
+        scanner = ConventionScanner(
+            workspace=workspace, project=ProjectConfig(), conventions='project'
+        )
+        python_files = scanner.python_scope.resolve_scope([], None)
+        assert isinstance(python_files, list)
+        record = scanner.scan_files(python_files)
+        governed = record.instruction_files['src/demo/AGENTS.md']
+        assert set(governed) == {'src/demo/__init__.py', 'src/demo/urls.py'}
+
+    def test_the_plugin_where_silent_choice_keeps_the_plugin_findings(
+        self, workspace: GitWorkspace
+    ) -> None:
+        scanner = ConventionScanner(
+            workspace=workspace, project=ProjectConfig(), conventions='plugin-where-silent'
+        )
+        python_files = scanner.python_scope.resolve_scope([], None)
+        assert isinstance(python_files, list)
+        record = scanner.scan_files(python_files)
+        sources = {finding.source for finding in record.findings}
+        assert sources == {'python-idioms', 'test-idioms'}

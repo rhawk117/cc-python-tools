@@ -28,6 +28,7 @@ if TYPE_CHECKING:
     from test_harness.config import ProjectConfig
     from test_harness.idioms.checker import CheckReport
 
+    from worker_orchestration.plans.domain import ConventionChoice
     from worker_orchestration.workspace.repository import GitWorkspace
 
 
@@ -77,19 +78,27 @@ class ConventionScanner:
     workspace: GitWorkspace
     project: ProjectConfig
     source_checker: SourceIdiomChecker = field(default_factory=SourceIdiomChecker.from_rules)
+    conventions: ConventionChoice | None = None
 
     @property
     def python_scope(self) -> PythonScope:
         return PythonScope(workspace=self.workspace, project=self.project)
 
+    @property
+    def runs_plugin_rules(self) -> bool:
+        return self.conventions != 'project'
+
     def check_source_files(self, source_files: Iterable[Path]) -> Iterator[FindingDraft]:
+        if not self.runs_plugin_rules:
+            return
+
         for source_path in source_files:
             relative_path = self.workspace.describe_relative(source_path)
             reports = self.source_checker.check_source_path(source_path)
             yield from (draft_source_finding(report, relative_path) for report in reports)
 
     def check_test_files(self, test_files: Sequence[Path]) -> Iterator[FindingDraft]:
-        if not test_files:
+        if not test_files or not self.runs_plugin_rules:
             return
 
         test_checker = TestIdiomChecker(
