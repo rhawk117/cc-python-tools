@@ -43,9 +43,11 @@ class ImportMap:
     def qualify_root(self, node: ast.expr) -> str | None:
         if isinstance(node, ast.Call):
             return self.qualify_root(node.func)
+        if (name := self.qualify(node)) is not None:
+            return name
         if isinstance(node, ast.Attribute | ast.Subscript):
             return self.qualify_root(node.value)
-        return self.qualify(node)
+        return None
 
     def qualify_decorator(self, decorator: ast.expr) -> str | None:
         target = decorator.func if isinstance(decorator, ast.Call) else decorator

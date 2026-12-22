@@ -2,6 +2,7 @@ import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+import pytest
 from hypothesis import example, given
 from hypothesis import strategies as st
 from test_harness.testing.sources import count_rule_matches
@@ -16,7 +17,19 @@ class FirstArgumentCase:
     is_set: bool
 
 
+@dataclass(slots=True, kw_only=True, frozen=True)
+class StrategyImport:
+    statement: str
+    module: str
+
+
 class TestStrategyCallRules:
+    strategy_imports = st.sampled_from((
+        StrategyImport(statement='from hypothesis import strategies as st', module='st'),
+        StrategyImport(statement='from hypothesis import strategies', module='strategies'),
+        StrategyImport(statement='import hypothesis.strategies as hs', module='hs'),
+        StrategyImport(statement='import hypothesis as h', module='h.strategies'),
+    ))
     float_keywords = st.frozensets(
         st.sampled_from(('allow_nan', 'allow_infinity', 'min_value', 'width'))
     )
@@ -64,14 +77,19 @@ class TestStrategyCallRules:
         expected = int(argument.is_set)
         assert count_rule_matches(rule_catalog, 'sampled-from-set', source) == expected
 
-    @given(alias=st.sampled_from(('st', 'strategies', 'hs')))
-    def test_filter_flagged_on_any_strategy_chain(
-        self, rule_catalog: RuleCatalog, *, alias: str
-    ) -> None:
-        source = (
-            f'from hypothesis import strategies as {alias}\n'
-            f'{alias}.lists({alias}.integers()).map(sorted).filter(bool)\n'
+    @pytest.mark.regression
+    @given(imported=strategy_imports)
+    @example(
+        imported=StrategyImport(
+            statement='import hypothesis.strategies', module='hypothesis.strategies'
         )
+    ).via('regression: module path written in full')
+    def test_filter_flagged_on_any_strategy_chain(
+        self, rule_catalog: RuleCatalog, *, imported: StrategyImport
+    ) -> None:
+        module = imported.module
+        chain = f'{module}.lists({module}.integers()).map(sorted).filter(bool)'
+        source = f'{imported.statement}\n{chain}\n'
         assert count_rule_matches(rule_catalog, 'strategy-filter', source) == 1
 
     def test_builtin_filter_is_not_a_strategy_filter(self, rule_catalog: RuleCatalog) -> None:

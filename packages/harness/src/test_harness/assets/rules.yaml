@@ -72,6 +72,7 @@ rules:
         - |-
           from hypothesis import strategies as st
           st.integers().filter(bool)
+        - 'hypothesis.strategies.integers().filter(bool)'
       ignore:
         - 'filter(bool, values)'
         - 'query.filter(active=True)'
