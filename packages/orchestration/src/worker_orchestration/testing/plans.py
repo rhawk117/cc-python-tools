@@ -21,7 +21,7 @@ outside_paths = st.from_regex(r'docs/[a-z]{1,8}\.md', fullmatch=True)
 def create_slice(name: str, files: Sequence[str]) -> WorkSlice:
     return WorkSlice(
         name=name,
-        agent='python-worker',
+        agent='pip-squeak',
         files=tuple(files),
         behavior=f'{name} does its part.',
         done_when=f'the tests for {name} pass',

@@ -22,7 +22,7 @@ Repeated instances of one design problem are one finding that lists every locati
 
 ## Severity
 
-Use the four levels as `agents/python-reviewer.md` defines them:
+Use the four levels as `agents/guido-says.md` defines them:
 
 - critical: breaks the contract or a behaviour;
 - high: will break the next change;

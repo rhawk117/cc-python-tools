@@ -2,8 +2,7 @@
 
 Agents write and edit plans, so the format is YAML and unknown keys are rejected. A
 slice names every file it may change; `after` names the slices that must finish first.
-Both test agents, property-test-writer and test-rewriter, edit tests only; the
-property-test-writer always works against a named module.
+The hypothetically agent edits tests only and always works against a named module.
 """
 
 from itertools import chain
@@ -14,7 +13,7 @@ import msgspec
 from worker_orchestration.structs import FrozenStruct
 
 UNFINISHED_MARKER = 'FILL IN'
-type AgentName = Literal['python-worker', 'property-test-writer', 'test-rewriter']
+type AgentName = Literal['pip-squeak', 'hypothetically']
 SliceName = Annotated[str, msgspec.Meta(pattern=r'^[a-z0-9][a-z0-9-]*$')]
 SlicePaths = Annotated[tuple[str, ...], msgspec.Meta(min_length=1)]
 PlanText = Annotated[str, msgspec.Meta(min_length=1)]
@@ -36,7 +35,7 @@ class WorkSlice(FrozenStruct, frozen=True):
 
     @property
     def writes_tests(self) -> bool:
-        return self.agent != 'python-worker'
+        return self.agent != 'pip-squeak'
 
 
 class WorkPlan(FrozenStruct, frozen=True):

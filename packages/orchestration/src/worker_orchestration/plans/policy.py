@@ -1,8 +1,8 @@
 """Everything that makes a work plan unsafe to dispatch, returned as values.
 
 Two slices that share a file must be ordered, or two workers would edit it at once. A
-slice still holding the FILL IN marker is not written yet. A property-test-writer
-slice must name its module, and every test slice runs after every slice that changes
+slice still holding the FILL IN marker is not written yet. A hypothetically
+test slice must name its module, and every test slice runs after every slice that changes
 its module, or it measures code that is about to change. Paths are repository-relative
 POSIX paths as git reports them, or scope checks and file comparisons miss them.
 
@@ -69,7 +69,7 @@ def describe_unfinished_fields(work_slice: WorkSlice) -> list[UnfinishedSliceErr
 
 
 def describe_missing_module(work_slice: WorkSlice) -> list[MissingModuleError]:
-    if work_slice.agent != 'property-test-writer' or work_slice.module not in {None, ''}:
+    if work_slice.agent != 'hypothetically' or work_slice.module not in {None, ''}:
         return []
 
     return [MissingModuleError(slice_name=work_slice.name, agent=work_slice.agent)]

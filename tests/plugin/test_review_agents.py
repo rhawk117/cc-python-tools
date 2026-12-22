@@ -4,7 +4,6 @@ import re
 from typing import TYPE_CHECKING
 
 import pytest
-from python_docs_mcp.app import server as docs_server
 from python_facts_mcp.app import server
 
 from plugin.conftest import PluginManifestFile
@@ -17,6 +16,7 @@ if TYPE_CHECKING:
     from plugin.frontmatter import Frontmatter
 
 EDITING_TOOLS = frozenset({'Edit', 'Write', 'NotebookEdit'})
+READER_DISPATCH = 'Agent(python-agent-tools:snake-eyes)'
 REVIEWER_FORBIDDEN_TOOLS = frozenset({'Bash', 'Edit', 'Write', 'NotebookEdit'})
 
 
@@ -31,7 +31,7 @@ class TestReviewAgents:
 
     @pytest.fixture
     def reviewer(self, repository_root: Path) -> Frontmatter:
-        return read_frontmatter(repository_root.joinpath('agents', 'python-reviewer.md'))
+        return read_frontmatter(repository_root.joinpath('agents', 'guido-says.md'))
 
     @pytest.fixture
     def facts_tool_prefix(self, claude_plugin: PluginInventory, repository_root: Path) -> str:
@@ -42,23 +42,11 @@ class TestReviewAgents:
         server_name = next(iter(facts_mcp.required_key('mcpServers')))
         return f'mcp__plugin_{plugin_name}_{server_name}__'
 
-    @pytest.fixture
-    def docs_tool_prefix(self, claude_plugin: PluginInventory) -> str:
-        plugin_name = claude_plugin.manifest.required_key('name')
-        server_name = next(iter(claude_plugin.docs_mcp.required_key('mcpServers')))
-        return f'mcp__plugin_{plugin_name}_{server_name}__'
-
     async def test_reader_lists_every_facts_tool(
         self, reader: Frontmatter, facts_tool_prefix: str
     ) -> None:
         listed = await server.list_tools()
         assert reader.select_mcp_tools(facts_tool_prefix) == {tool.name for tool in listed}
-
-    async def test_reader_lists_every_docs_tool(
-        self, reader: Frontmatter, docs_tool_prefix: str
-    ) -> None:
-        listed = await docs_server.list_tools()
-        assert reader.select_mcp_tools(docs_tool_prefix) == {tool.name for tool in listed}
 
     async def test_reviewer_lists_only_a_facts_tool_the_server_provides(
         self, reviewer: Frontmatter, facts_tool_prefix: str
@@ -74,8 +62,11 @@ class TestReviewAgents:
     def test_reviewer_has_no_shell_or_editing_tool(self, reviewer: Frontmatter) -> None:
         assert reviewer.tool_names.isdisjoint(REVIEWER_FORBIDDEN_TOOLS)
 
-    def test_reviewer_runs_on_sonnet(self, reviewer: Frontmatter) -> None:
-        assert reviewer.fields['model'] == 'sonnet'
+    def test_reviewer_runs_on_opus(self, reviewer: Frontmatter) -> None:
+        assert reviewer.fields['model'] == 'opus'
+
+    def test_reviewer_dispatches_the_reader(self, reviewer: Frontmatter) -> None:
+        assert READER_DISPATCH in reviewer.tool_names
 
 
 class TestReviewSkill:

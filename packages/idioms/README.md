@@ -1,6 +1,6 @@
 # python-idioms
 
-The `idiom-check` command behind the plugin's `python-design` skill and `python-worker` agent.
+The `idiom-check` command behind the plugin's `python-design` skill and `pip-squeak` agent.
 
 - `check` reports hand-rolled Python that a rule in `src/python_idioms/assets/idioms.yaml` names an idiom for.
 - `verify` tests every rule against its examples, the generated reference table and the checker's own code.

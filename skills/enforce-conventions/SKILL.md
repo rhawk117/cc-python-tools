@@ -5,8 +5,8 @@ description: >-
   idioms, test-harness test idioms) and the repository's own instruction files (CLAUDE.md files,
   .claude/rules, AGENTS.md, Copilot instructions), fans parallel snake-eyes agents out over the
   flagged files and conventions to judge them, shows a numbered report, asks which to fix, fixes the
-  picked ones through the python-worker and property-test-writer agents, and verifies the result.
-  Use when asked to audit, lint, clean up or enforce conventions or house rules, find idiom or style
+  picked ones through the pip-squeak and hypothetically agents, and verifies the result. Use when
+  asked to audit, lint, clean up or enforce conventions or house rules, find idiom or style
   violations, bring code or tests in line with the instruction files, or fix what idiom-check or
   test-harness report, for a branch diff, a folder or a whole repository.
 argument-hint: "[paths | --base REF]"
@@ -20,7 +20,7 @@ allowed-tools:
   - Write
 compatibility: >-
   Needs uv and git. Runs this plugin's conventions, worker-plan, idiom-check and test-harness, and
-  dispatches its snake-eyes, python-worker and property-test-writer agents.
+  dispatches its snake-eyes, pip-squeak and hypothetically agents.
 ---
 
 # Enforce conventions
@@ -82,7 +82,7 @@ Run `conventions report` and show its output unchanged. Name any open finding wh
 ## 4. Plan
 
 1. `conventions plan --pick EXPR` with the user's answer as written.
-2. Add to `.python-agent-tools/plan.yaml` the keys that `conventions plan` does not write: `conventions`, the choice from step 1; `check_commands`, as `worker-plan project` printed them, each written as `cd 'FOLDER' && COMMAND` when its `project folder:` line names a folder other than the repository root, because workers start at the repository root; and `stages`, which follows the slices: `[build]` for `python-worker` slices, `[tests]` for test slices, `[build, tests]` for both.
+2. Add to `.python-agent-tools/plan.yaml` the keys that `conventions plan` does not write: `conventions`, the choice from step 1; `check_commands`, as `worker-plan project` printed them, each written as `cd 'FOLDER' && COMMAND` when its `project folder:` line names a folder other than the repository root, because workers start at the repository root; and `stages`, which follows the slices: `[build]` for `pip-squeak` slices, `[tests]` for test slices, `[build, tests]` for both.
 3. `worker-plan check`. Each problem names its slice:
    - a test slice with no `module`: dispatch one `python-agent-tools:snake-eyes` per test file, "Which source modules does this file test, and which of them does each test call?", and set `module` from the answer; when it tests several, keep the module the findings are about.
    - anything else: fix `plan.yaml` by hand, keeping one slice per file.

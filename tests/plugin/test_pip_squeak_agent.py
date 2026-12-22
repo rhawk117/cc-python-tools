@@ -1,9 +1,8 @@
-"""Pin the property-test-writer agent to the pytest-hypothesis skill and the harness it runs."""
+"""Pin the pip-squeak plugin agent to the python-design skill it preloads."""
 
 from typing import TYPE_CHECKING
 
 import pytest
-from test_harness.idioms.catalog import RuleCatalog
 
 from plugin.frontmatter import find_variable_paths, read_frontmatter
 
@@ -13,20 +12,25 @@ if TYPE_CHECKING:
     from plugin.conftest import PluginInventory
     from plugin.frontmatter import Frontmatter
 
-SKILL_NAME = 'pytest-hypothesis'
+SKILL_NAME = 'python-design'
 PLUGIN_ROOT_VARIABLE = 'CLAUDE_PLUGIN_ROOT'
 SKILL_DIR_VARIABLE = 'CLAUDE_SKILL_DIR'
-HARNESS_COMMAND = 'Bash(test-harness *)'
+
+
+def pip_squeak_setting_cases() -> pytest.MarkDecorator:
+    return pytest.mark.parametrize(
+        ('key', 'expected'),
+        [
+            pytest.param('name', 'pip-squeak', id='name'),
+            pytest.param('model', 'sonnet', id='model'),
+            pytest.param('effort', 'medium', id='effort'),
+        ],
+    )
 
 
 @pytest.mark.unit
-class TestPropertyTestWriterAgent:
-    agent_path = ('agents', 'property-test-writer.md')
-    pinned_settings = (
-        ('name', 'property-test-writer'),
-        ('model', 'sonnet'),
-        ('effort', 'medium'),
-    )
+class TestPipSqueakAgent:
+    agent_path = ('agents', 'pip-squeak.md')
 
     @pytest.fixture
     def agent_file(self, repository_root: Path) -> Path:
@@ -41,8 +45,9 @@ class TestPropertyTestWriterAgent:
         plugin_name = claude_plugin.manifest.required_key('name')
         return f'{plugin_name}:{SKILL_NAME}'
 
-    def test_settings_are_pinned(self, frontmatter: Frontmatter) -> None:
-        assert set(self.pinned_settings) - frontmatter.fields.items() == set()
+    @pip_squeak_setting_cases()
+    def test_setting_is_pinned(self, frontmatter: Frontmatter, key: str, expected: str) -> None:
+        assert frontmatter.fields[key] == expected
 
     def test_agent_preloads_the_plugin_skill(
         self, frontmatter: Frontmatter, plugin_skill_name: str
@@ -52,11 +57,11 @@ class TestPropertyTestWriterAgent:
     def test_every_plugin_root_path_exists(self, agent_file: Path, repository_root: Path) -> None:
         referenced = find_variable_paths(agent_file, PLUGIN_ROOT_VARIABLE)
         assert referenced
-        assert {path for path in referenced if not repository_root.joinpath(path).exists()} == set()
+        assert [path for path in referenced if not repository_root.joinpath(path).exists()] == []
 
 
 @pytest.mark.unit
-class TestPytestHypothesisSkill:
+class TestPythonDesignSkill:
     skill_directory = ('skills', SKILL_NAME)
     listing_cap = 1_536
 
@@ -80,12 +85,8 @@ class TestPytestHypothesisSkill:
     def test_skill_can_be_preloaded_into_a_subagent(self, skill_frontmatter: Frontmatter) -> None:
         assert skill_frontmatter.fields['disable-model-invocation'] == 'false'
 
-    def test_skill_activates_on_conftest_files(self, skill_frontmatter: Frontmatter) -> None:
-        paths = {path.strip('"\'') for path in skill_frontmatter.lists['paths']}
-        assert '**/conftest.py' in paths
-
-    def test_harness_is_the_only_allowed_command(self, skill_frontmatter: Frontmatter) -> None:
-        assert skill_frontmatter.lists['allowed-tools'] == (HARNESS_COMMAND,)
+    def test_skill_activates_on_python_files(self, skill_frontmatter: Frontmatter) -> None:
+        assert '"**/*.py"' in skill_frontmatter.lists['paths']
 
     def test_listing_text_fits_the_skill_listing_cap(self, skill_frontmatter: Frontmatter) -> None:
         listing = skill_frontmatter.fields['description'] + skill_frontmatter.fields['when_to_use']
@@ -94,16 +95,4 @@ class TestPytestHypothesisSkill:
     def test_every_skill_dir_path_exists(self, skill_file: Path, skill_root: Path) -> None:
         referenced = find_variable_paths(skill_file, SKILL_DIR_VARIABLE)
         assert referenced
-        assert {path for path in referenced if not skill_root.joinpath(path).exists()} == set()
-
-
-@pytest.mark.unit
-class TestRuleReference:
-    reference_path = ('skills', SKILL_NAME, 'references', 'rules.md')
-
-    @pytest.fixture
-    def rule_reference(self, repository_root: Path) -> str:
-        return repository_root.joinpath(*self.reference_path).read_text('utf-8')
-
-    def test_reference_matches_the_bundled_rules(self, rule_reference: str) -> None:
-        assert rule_reference == f'{RuleCatalog.bundled().render_markdown()}\n'
+        assert [path for path in referenced if not skill_root.joinpath(path).exists()] == []

@@ -14,12 +14,12 @@ ORDERED_PLAN = """\
 goal: Split the uploads module.
 slices:
   - name: add-policy
-    agent: python-worker
+    agent: pip-squeak
     files: [src/demo/policy.py]
     behavior: UploadPolicy reports oversized uploads.
     done_when: uv run pytest -q tests/unit/demo passes
   - name: use-policy
-    agent: python-worker
+    agent: pip-squeak
     files: [src/demo/urls.py]
     behavior: take_last consults UploadPolicy.
     done_when: uv run pytest -q tests/unit/demo passes

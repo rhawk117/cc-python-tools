@@ -53,6 +53,14 @@ def dead_weight_record(names: list[str]) -> FindingsRecord:
 
 
 class TestUpgradePlanner:
+    candidates = st.sampled_from((
+        draft_candidate('dead-weight', TEST_PATH, ('test_a',)),
+        draft_candidate('example-cluster', TEST_PATH, ('test_a', 'test_b')),
+        draft_candidate('round-trip', 'src/pkg/a.py', ('encode', 'decode')),
+        draft_candidate('property', 'src/pkg/a.py', ('encode',)),
+        draft_candidate('state-machine', 'src/pkg/a.py', ('Cart', 'add', 'remove')),
+    ))
+
     @given(names=test_names)
     def test_deletions_come_in_small_batches(self, *, names: list[str]) -> None:
         plan = plan_candidates(dead_weight_record(names))
@@ -93,9 +101,7 @@ class TestUpgradePlanner:
         [test_file] = work_slice.files
         assert test_file == 'tests/unit/test_a_properties.py'
 
-    def test_a_state_machine_goes_to_the_property_test_writer(self) -> None:
-        record = create_record([
-            draft_candidate('state-machine', 'src/pkg/a.py', ('Cart', 'add', 'remove'))
-        ])
-        [work_slice] = plan_candidates(record).slices
-        assert work_slice.agent == 'property-test-writer'
+    @given(candidate=candidates)
+    def test_every_candidate_goes_to_hypothetically(self, *, candidate: FindingDraft) -> None:
+        [work_slice] = plan_candidates(create_record([candidate])).slices
+        assert work_slice.agent == 'hypothetically'

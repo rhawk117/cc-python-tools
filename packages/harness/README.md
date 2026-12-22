@@ -1,6 +1,6 @@
 # test-harness
 
-The `test-harness` command behind the plugin's `pytest-hypothesis` skill and `property-test-writer` agent.
+The `test-harness` command behind the plugin's `pytest-hypothesis` skill and `hypothetically` agent.
 
 - `check` applies the idiom rules in `src/test_harness/assets/rules.yaml` to test files.
 - `rules` prints the rule table that `skills/pytest-hypothesis/references/rules.md` holds.

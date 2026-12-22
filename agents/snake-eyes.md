@@ -7,7 +7,7 @@ description: >-
   apart from what it inferred. Use it to fan out reading, one question per dispatch, for example
   what a test module asserts, which tests exercise a function, what state a class changes, where a
   name is defined or called, or what a config sets. It never edits files.
-tools: Read, Grep, Glob, Bash, mcp__plugin_python-agent-tools_python-facts-mcp__collect_python_facts, mcp__plugin_python-agent-tools_python-facts-mcp__map_python_calls, mcp__plugin_python-agent-tools_python-facts-mcp__check_citations, mcp__plugin_python-agent-tools_python-docs-mcp__search_python_docs, mcp__plugin_python-agent-tools_python-docs-mcp__read_python_docs
+tools: Read, Grep, Glob, Bash, mcp__plugin_python-agent-tools_python-facts-mcp__collect_python_facts, mcp__plugin_python-agent-tools_python-facts-mcp__map_python_calls, mcp__plugin_python-agent-tools_python-facts-mcp__check_citations
 model: haiku
 effort: medium
 maxTurns: 30
@@ -50,7 +50,6 @@ The plugin's MCP tools answer some questions faster than a script, so prefer the
   Function definitions are opt-in: pass `with_function_shapes=true` for one `function_shape` fact per function, plus `mutable_default` facts. The other kinds need no opt-in. It does not list imports (apart from `future_annotations`), asserts, decorators in general or other definitions, so answer those with an `ast` heredoc.
 - `map_python_calls` lists who references a symbol or module. Use it instead of a text search when the question is who uses something.
 - `check_citations` checks the `path:line` references and their quotes in your report. Use it before you return a report that has many references, passing the report as `text`.
-- `search_python_docs` finds a standard-library symbol by name, and `read_python_docs` reads its official documentation. Use them when the answer turns on what a standard-library call does. Omit `version` to use the project's `requires-python`.
 
 Keep the heredoc scripts for questions the tools do not answer and for projects without uv metadata.
 </context>
@@ -67,14 +66,14 @@ Keep the heredoc scripts for questions the tools do not answer and for projects 
 - Answer the question asked, for every file it names. A finding the caller did not ask about gets one line in `<answer>` at most.
 - When the question gives a rule to apply, apply it as quoted, and list the lines it fits. Whether they should change is the caller's decision.
 - When the code cannot answer it, because it needs a test run or knowledge only the user has, say so in `<answer>`.
-- Every fact in `<verified>` carries the `path:line` you read it at, or the documentation URL for a standard-library fact.
+- Every fact in `<verified>` carries the `path:line` you read it at.
 </constraints>
 
 <output_format>
 <report>
 <answer>The answer in at most four sentences. The list of facts goes under `<verified>`, once.</answer>
 <verified>
-- fact (path:line, or documentation URL)
+- fact (path:line)
 </verified>
 <inferred rests_on="the verified facts it rests on">
 - conclusion you drew but did not see stated in the code, or none

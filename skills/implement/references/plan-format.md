@@ -7,11 +7,11 @@
 | `goal` | yes | the change the whole plan serves, one sentence; every brief opens with it |
 | `slices` | yes | the slices, in any order; `after` decides the order |
 | `slices[].name` | yes | lowercase letters, digits and hyphens; unique |
-| `slices[].agent` | yes | `python-worker`, `property-test-writer` or `test-rewriter` |
+| `slices[].agent` | yes | `pip-squeak` or `hypothetically` |
 | `slices[].files` | yes | every file the slice may change or create |
 | `slices[].behavior` | yes | what the code does when the slice is done; `check` refuses text still marked FILL IN |
 | `slices[].done_when` | yes | the command that proves it, and what it should show |
-| `slices[].module` | `property-test-writer` slices | the source file the tests cover; the mutation run plants faults in it; optional for `test-rewriter` |
+| `slices[].module` | `hypothetically` slices | the source file the tests cover; the mutation run plants faults in it |
 | `slices[].tests` | no | existing test files for the test writer to read and keep |
 | `slices[].reuse` | no | existing names to call or extend, with their files |
 | `slices[].findings` | no | convention findings to fix, one per line |
@@ -34,14 +34,14 @@ stages: [contract, build, tests]
 contract_file: .python-agent-tools/contracts/batch-store.md
 slices:
   - name: receipt-type
-    agent: python-worker
+    agent: pip-squeak
     files: [src/vault/uploads/domain.py]
     behavior: >-
       UploadReceipt is a frozen value holding stored_uploads and upload_problems,
       both sequences.
     done_when: uv run ty check src/vault/uploads passes
   - name: batch-store
-    agent: python-worker
+    agent: pip-squeak
     files: [src/vault/uploads/services.py, tests/unit/uploads/test_services.py]
     behavior: >-
       UploadService.store_uploads(uploads) checks each upload with UploadPolicy,
@@ -56,7 +56,7 @@ slices:
       - MemoryUploadRepository (tests/unit/uploads/fakes.py)
     after: [receipt-type]
   - name: batch-store-properties
-    agent: property-test-writer
+    agent: hypothetically
     files: [tests/unit/uploads/test_store_properties.py]
     module: src/vault/uploads/services.py
     tests: [tests/unit/uploads/test_services.py]

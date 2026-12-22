@@ -1,11 +1,11 @@
 """Turns picked findings into a work plan with one slice per file.
 
-Source files go to python-worker. Test files go to property-test-writer with the module
+Source files go to pip-squeak. Test files go to hypothetically with the module
 their imports point at, when exactly one tracked non-test module matches; otherwise the
 module is left empty for the orchestrator to fill, and the plan check names the slice;
 a test file that does not parse has no module to infer.
 A root conftest.py and the suite-layout rules have no module under test, so they go to
-python-worker. A test slice runs after the slice that fixes its module.
+pip-squeak. A test slice runs after the slice that fixes its module.
 A slice is done when the checkers rerun clean, when a new read confirms the change, or
 both, following the sources of its findings.
 """
@@ -148,18 +148,18 @@ class FixPlanner:
 
     def route_agent(self, path: str, findings: Sequence[Finding]) -> AgentName:
         if path not in self.record.test_paths:
-            return 'python-worker'
+            return 'pip-squeak'
 
         layout_rules = SUITE_LAYOUT_RULES.intersection(map(attrgetter('rule'), findings))
         if PurePosixPath(path).name == 'conftest.py' or layout_rules:
-            return 'python-worker'
+            return 'pip-squeak'
 
-        return 'property-test-writer'
+        return 'hypothetically'
 
     def create_source_slice(self, path: str, findings: Sequence[Finding]) -> WorkSlice:
         return WorkSlice(
             name=name_fix_slice(path),
-            agent='python-worker',
+            agent='pip-squeak',
             files=(path,),
             behavior=SOURCE_BEHAVIOR,
             done_when=SOURCE_DONE_CRITERIA.describe(findings),
@@ -174,7 +174,7 @@ class FixPlanner:
         after = (name_fix_slice(module),) if is_fixed else ()
         return WorkSlice(
             name=name_fix_slice(path),
-            agent='property-test-writer',
+            agent='hypothetically',
             files=(path,),
             behavior=TEST_BEHAVIOR,
             done_when=TEST_DONE_CRITERIA.describe(findings),
@@ -187,7 +187,7 @@ class FixPlanner:
     def create_fix_slice(
         self, path: str, findings: Sequence[Finding], fixed_paths: frozenset[str]
     ) -> WorkSlice:
-        if self.route_agent(path, findings) == 'python-worker':
+        if self.route_agent(path, findings) == 'pip-squeak':
             return self.create_source_slice(path, findings)
 
         return self.create_test_slice(path, findings, fixed_paths)

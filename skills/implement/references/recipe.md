@@ -5,8 +5,8 @@ The stages of an implement run, and the steps other skills enter at. Each row na
 | Stage | Runs | Reads | Writes |
 | --- | --- | --- | --- |
 | contract | `python-agent-tools:design-contract` | the request | `.python-agent-tools/contracts/<name>.md` |
-| build | `python-agent-tools:python-worker` slices | the contract file and `.python-agent-tools/plan.yaml` | the code the plan's slices name |
-| tests | `python-agent-tools:property-test-writer` slices, in waves after the code they cover | the contract file and the code build wrote | the test files the slices name |
+| build | `python-agent-tools:pip-squeak` slices | the contract file and `.python-agent-tools/plan.yaml` | the code the plan's slices name |
+| tests | `python-agent-tools:hypothetically` slices, in waves after the code they cover | the contract file and the code build wrote | the test files the slices name |
 | review | `python-agent-tools:review-python` | the contract file and the files the plan changed | `.python-agent-tools/reviews/<scope-slug>.md`, and for picked findings a new `.python-agent-tools/plan.yaml` that build reads |
 
 Without a contract, build and tests read the request's behavior as the plan's `behavior` lines state it. Without build, tests and review read the code as it is.
@@ -20,11 +20,11 @@ Run `python-agent-tools:design-contract` with the request. It asks its own quest
 
 ## Build
 
-Build runs the plan's `python-worker` slices. It reads the contract file, when there is one, and the plan, and writes the code the slices name. Dispatch and verify follow under `## Enter at build`.
+Build runs the plan's `pip-squeak` slices. It reads the contract file, when there is one, and the plan, and writes the code the slices name. Dispatch and verify follow under `## Enter at build`.
 
 ## Tests
 
-Tests runs the plan's `property-test-writer` slices, in waves after the code they cover. It reads the contract file and the code build wrote, and writes the test files its slices name. The agent preloads `python-agent-tools:pytest-hypothesis`. Dispatch and verify follow under `## Enter at build`.
+Tests runs the plan's `hypothetically` slices, in waves after the code they cover. It reads the contract file and the code build wrote, and writes the test files its slices name. The agent preloads `python-agent-tools:pytest-hypothesis`. Dispatch and verify follow under `## Enter at build`.
 
 ## Review
 
@@ -40,7 +40,7 @@ For any skill that brings its own plan, such as `python-agent-tools:enforce-conv
 - `stages`, and slices for each stage that dispatches;
 - a passing `worker-plan check`, and the user's approval of the plan.
 
-The steps below are written for any plan and for any of the three writing agents: `python-worker`, `property-test-writer` and `test-rewriter`.
+The steps below are written for any plan and for either writing agent, `pip-squeak` or `hypothetically`.
 
 ### Dispatch
 

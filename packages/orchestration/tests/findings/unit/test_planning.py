@@ -73,7 +73,7 @@ class TestFixPlanner:
         assert not unordered
 
     @given(rule=st.sampled_from(('required-profiles', 'tier-directory', 'assert-rewrite')))
-    def test_suite_layout_findings_go_to_python_worker(self, *, rule: str) -> None:
+    def test_suite_layout_findings_go_to_pip_squeak(self, *, rule: str) -> None:
         draft = FindingDraft(
             source='test-idioms',
             path='tests/unit/test_a.py',
@@ -84,7 +84,7 @@ class TestFixPlanner:
         )
         plan = plan_every_finding(create_record([draft]))
         agents = {item.agent for item in plan.slices}
-        assert agents == {'python-worker'}
+        assert agents == {'pip-squeak'}
 
 
 class TestDoneWhen:

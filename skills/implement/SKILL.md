@@ -4,10 +4,10 @@ description: >-
   Implements a Python change that spans several files, run as a recipe of stages (a contract for the
   public interface, build code in slices, property tests and a maintainability review). Asks once
   which conventions to follow and which stages to run, fans the reading out to parallel snake-eyes
-  agents, writes a work plan, dispatches python-worker and property-test-writer agents in waves and
-  verifies the plan's check commands. Use when asked to implement a feature, refactor, fix a bug or
-  add tests in Python and the work spans several files or steps, or when asked to delegate,
-  orchestrate or fan out a change instead of editing directly.
+  agents, writes a work plan, dispatches pip-squeak and hypothetically agents in waves and verifies
+  the plan's check commands. Use when asked to implement a feature, refactor, fix a bug or add tests
+  in Python and the work spans several files or steps, or when asked to delegate, orchestrate or fan
+  out a change instead of editing directly.
 argument-hint: "[task description]"
 user-invocable: true
 disable-model-invocation: false
@@ -20,8 +20,7 @@ allowed-tools:
 compatibility: >-
   Needs uv and git. Runs this plugin's worker-plan, conventions, idiom-check and test-harness, calls
   the python-agent-tools:design-contract and python-agent-tools:review-python skills (the review
-  dispatches python-reviewer), and dispatches its snake-eyes, python-worker and property-test-writer
-  agents.
+  dispatches guido-says), and dispatches its snake-eyes, pip-squeak and hypothetically agents.
 ---
 
 # Implement
@@ -33,8 +32,8 @@ This skill edits no project code itself: Write is for files under `.python-agent
 | Agent | Takes | Returns |
 | --- | --- | --- |
 | `python-agent-tools:snake-eyes` | one question about the code | facts with `path:line`; edits nothing |
-| `python-agent-tools:python-worker` | one implementation slice: the files, the behavior, how to tell it is done | the change, proved with the plan's check commands, and idiom-check when the plugin's rules apply |
-| `python-agent-tools:property-test-writer` | one source module and its tests | the tests, proved with the plan's check commands, test-harness check when the plugin's rules apply, and a mutation run against the module |
+| `python-agent-tools:pip-squeak` | one implementation slice: the files, the behavior, how to tell it is done | the change, proved with the plan's check commands, and idiom-check when the plugin's rules apply |
+| `python-agent-tools:hypothetically` | one source module and its tests | the tests, proved with the plan's check commands, test-harness check when the plugin's rules apply, and a mutation run against the module |
 
 When another skill hands over a plan, start at `${CLAUDE_PLUGIN_ROOT}/skills/implement/references/recipe.md` under `## Enter at build` and ask nothing the plan already holds.
 

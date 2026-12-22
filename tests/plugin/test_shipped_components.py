@@ -21,6 +21,7 @@ ALLOWED_COMMAND = re.compile(r'Bash\(([\w-]+)')
 LISTING_CAP = 1_536
 RUN_SETTINGS = frozenset({'model', 'effort', 'maxTurns'})
 MCP_TOOL_PREFIX = 'mcp__plugin_python-agent-tools_'
+DOCS_TOOL_PREFIX = f'{MCP_TOOL_PREFIX}python-docs-mcp__'
 
 
 async def list_served_tools() -> set[str]:
@@ -103,6 +104,14 @@ class TestShippedAgents:
             if RUN_SETTINGS - read_frontmatter(path).fields.keys()
         }
         assert shipped.name_documents(unset) == set()
+
+    def test_only_peptalk_holds_the_docs_tools(self, shipped: ShippedComponents) -> None:
+        holders = {
+            path.stem
+            for path in shipped.agent_files
+            if read_frontmatter(path).select_mcp_tools(DOCS_TOOL_PREFIX)
+        }
+        assert holders == {'peptalk'}
 
     async def test_every_agent_mcp_tool_is_served(self, shipped: ShippedComponents) -> None:
         listed = set().union(*map(find_mcp_tools, shipped.agent_files))

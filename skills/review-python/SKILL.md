@@ -3,9 +3,9 @@ name: review-python
 description: >-
   Reviews Python for maintainability with checked citations: asks for the scope and the conventions
   to follow, runs the project check and the checkers, sends snake-eyes agents for facts and one
-  python-reviewer, writes one report under .python-agent-tools/reviews/, calls it finished only
-  after check_citations passes it, then asks which findings to fix and hands the picked ones to
-  implement as a work plan. Edits no project code.
+  guido-says, writes one report under .python-agent-tools/reviews/, calls it finished only after
+  check_citations passes it, then asks which findings to fix and hands the picked ones to implement
+  as a work plan. Edits no project code.
 when_to_use: >-
   Use when asked to review Python for maintainability, design smells or convention drift, for a
   branch diff, a path or the whole project, or before a change is built. Also usable as the last
@@ -69,7 +69,7 @@ Dispatch `python-agent-tools:snake-eyes` agents in parallel, one question each, 
 
 ## 6. Review
 
-Dispatch one `python-agent-tools:python-reviewer` with the scope, the cited facts, the conventions choice and the contract path or `none`. Judge what it returns with `${CLAUDE_SKILL_DIR}/references/judging.md`.
+Dispatch one `python-agent-tools:guido-says` with the scope, the cited facts, the conventions choice and the contract path or `none`. It sends its own snake-eyes readers for facts it still needs, so do not run another reader round for it. Judge what it returns with `${CLAUDE_SKILL_DIR}/references/judging.md`.
 
 ## 7. Record and write the report
 
@@ -89,7 +89,7 @@ Run `conventions report` and show its output unchanged. Then ask with AskUserQue
 3. `conventions plan` writes `goal` and the slices, and none of the other keys the recipe requires on entry at build. Read `.python-agent-tools/plan.yaml`, add the keys below, and write the file back with Write:
    - `conventions`: the choice from step 3 of this skill;
    - `check_commands`: the commands `worker-plan project` printed in step 1, each written as `cd 'FOLDER' && COMMAND` when its `project folder:` line names a folder other than the repository root, because workers start at the repository root. When it printed none, leave the key out and tell the user that the plan has no check commands;
-   - `stages`: follows the slices, `[build]` for `python-worker` slices, `[tests]` for test slices, `[build, tests]` for both;
+   - `stages`: follows the slices, `[build]` for `pip-squeak` slices, `[tests]` for test slices, `[build, tests]` for both;
    - `contract_file`: the contract path, only when there is a contract.
 4. Run `worker-plan check` and fix each problem it names until it passes.
 5. Hand the plan to `python-agent-tools:implement`, which starts at its build stage. Do not dispatch workers from this skill.

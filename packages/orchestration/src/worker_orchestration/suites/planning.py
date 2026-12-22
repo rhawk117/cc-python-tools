@@ -1,6 +1,6 @@
 """Turns picked suite-audit candidates into a plan of tiny slices, one change each.
 
-Workers here are small models, so every slice is one change to one file: rewrite one
+Every slice goes to hypothetically and is one change to one file: rewrite one
 parametrize table or one example cluster as a property, delete a few dead tests, add one
 round-trip or other property, or add one state machine. Candidates are checked against
 the rule table before planning, so every slice factory can rely on its rule's subjects.
@@ -134,7 +134,7 @@ class UpgradePlanner:
         names = describe_names(candidate.subjects)
         return WorkSlice(
             name=f'rewrite-{slug_path(candidate.path)}-{candidate.number}',
-            agent='test-rewriter',
+            agent='hypothetically',
             files=(candidate.path,),
             behavior=(
                 f'{UNFINISHED_MARKER}: the property that replaces {names}: what it '
@@ -152,7 +152,7 @@ class UpgradePlanner:
         names = describe_names([name for item in batch for name in item.subjects])
         return WorkSlice(
             name=f'delete-{slug_path(path)}-{first.number}',
-            agent='test-rewriter',
+            agent='hypothetically',
             files=(path,),
             behavior=(
                 f'Delete {names} from {path}. Nothing else in the file changes, except '
@@ -168,7 +168,7 @@ class UpgradePlanner:
         forward, backward = candidate.subjects
         return WorkSlice(
             name=f'roundtrip-{slug_path(candidate.path)}-{candidate.number}',
-            agent='test-rewriter',
+            agent='hypothetically',
             files=(self.test_placement.place_new_test(candidate.path, 'properties'),),
             behavior=(
                 f'{UNFINISHED_MARKER}: for which inputs {backward} undoes {forward}, '
@@ -183,7 +183,7 @@ class UpgradePlanner:
         class_name, *methods = candidate.subjects
         return WorkSlice(
             name=f'machine-{slug_path(candidate.path)}-{candidate.number}',
-            agent='property-test-writer',
+            agent='hypothetically',
             files=(self.test_placement.place_new_test(candidate.path, 'machine'),),
             behavior=(
                 f'{UNFINISHED_MARKER}: the model kept beside {class_name}, a rule for '
@@ -199,7 +199,7 @@ class UpgradePlanner:
         subjects = describe_names(candidate.subjects)
         return WorkSlice(
             name=f'property-{slug_path(candidate.path)}-{candidate.number}',
-            agent='test-rewriter',
+            agent='hypothetically',
             files=(self.test_placement.place_new_test(candidate.path, 'properties'),),
             behavior=(
                 f'{UNFINISHED_MARKER}: the property about {subjects}: what holds for '

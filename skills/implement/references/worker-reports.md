@@ -1,6 +1,6 @@
 # Handling worker reports
 
-Every worker ends with a fixed report. `python-worker` returns `## Status` (`done` or `blocked`), `## Changes`, `## Checks` and `## Blocked on`. `test-rewriter` returns the same sections plus `## Source bugs`. `property-test-writer` returns `## Tests`, `## Checks`, `## Survivors`, `## Source bugs` and `## Questions`. `snake-eyes` edits nothing; `reader-questions.md`, beside this file, says how to use its `<report>`. Trust the commands, not the summary: a worker that reports from memory of an earlier run is the most common way broken code is reported done.
+Every worker ends with a fixed report. `pip-squeak` returns `## Status` (`done` or `blocked`), `## Changes`, `## Checks` and `## Blocked on`. `hypothetically` returns `## Tests`, `## Checks`, `## Survivors`, `## Source bugs` and `## Questions`. `snake-eyes` edits nothing; `reader-questions.md`, beside this file, says how to use its `<report>`. Trust the commands, not the summary: a worker that reports from memory of an earlier run is the most common way broken code is reported done.
 
 ## Done
 
@@ -14,7 +14,7 @@ A report marked partial means the worker hit its turn limit. Read `git diff -- F
 
 ## Blocked
 
-`python-worker` and `test-rewriter` list what is missing or in conflict under `## Blocked on`, with the options they see. `property-test-writer` does the same under `## Questions`. A `test-rewriter` slice blocked on its claim is the brief's fault: answer the open choice in `behavior` and dispatch again.
+`pip-squeak` lists what is missing or in conflict under `## Blocked on`, with the options it sees. `hypothetically` does the same under `## Questions`. A one-change test slice blocked on its claim is the brief's fault: answer the open choice in `behavior` and dispatch again.
 
 | The question is about | Do |
 | --- | --- |
@@ -32,5 +32,5 @@ A slice blocked twice on the same question stops. Slices that do not wait on it 
 | ruff, ty or pytest config changed, a `# noqa` or `# type: ignore` added, a test skipped | the worker loosened a check to pass it | revert that part; ask the user if the check itself is wrong |
 | a helper that already exists was rewritten under a new name | the brief did not name it | add it to `reuse`, dispatch again |
 | a survivor marked `open` | the tests miss a fault | dispatch the test writer again with the survivor line, once |
-| a failing example under `## Source bugs` | the tests found a bug in the source | report it to the user; route a fix to `python-worker` only after the user says how the behavior should be |
+| a failing example under `## Source bugs` | the tests found a bug in the source | report it to the user; route a fix to `pip-squeak` only after the user says how the behavior should be |
 | two parallel slices left conflicting edits | the plan let two slices share a file | rerun `worker-plan check`; order the slices with `after` and redo the later one |

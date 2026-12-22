@@ -28,7 +28,7 @@ slice_name_pairs = st.lists(slice_names, min_size=2, max_size=2, unique=True)
 
 def create_test_slice(name: str, module: str) -> WorkSlice:
     test_slice = create_slice(name, [f'tests/unit/test_{name}.py'])
-    return msgspec.structs.replace(test_slice, agent='property-test-writer', module=module)
+    return msgspec.structs.replace(test_slice, agent='hypothetically', module=module)
 
 
 class TestPlanPolicy:
@@ -59,7 +59,7 @@ class TestPlanPolicy:
     def test_a_test_slice_without_a_module_is_reported(self, *, name: str) -> None:
         test_slice = msgspec.structs.replace(
             create_slice(name, [f'tests/unit/test_{name}.py']),
-            agent='property-test-writer',
+            agent='hypothetically',
         )
         issues = PlanPolicy(plan=create_plan([test_slice])).get_plan_issues()
         reported = {type(issue) for issue in issues}

@@ -89,10 +89,9 @@ Limits to know about:
 
 - `peptalk`: answers standard library questions from the official documentation.
 - `snake-eyes`: answers one question about your code with `path:line` facts.
-- `python-reviewer`: judges those facts and returns maintainability findings.
-- `python-worker`: writes one scoped piece of Python and checks it.
-- `property-test-writer`: writes Hypothesis property tests for one module.
-- `test-rewriter`: makes one small change to one test file.
+- `guido-says`: reviews a scope for maintainability, sending `snake-eyes` for the facts it needs, and returns findings.
+- `pip-squeak`: writes one scoped piece of Python and checks it.
+- `hypothetically`: writes Hypothesis property tests for one module, or makes one planned change to one test file.
 
 ## MCP servers
 
