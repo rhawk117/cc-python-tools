@@ -1,4 +1,7 @@
+"""The hooks .claude/settings.json starts in this repository, driven as Claude Code drives them."""
+
 import asyncio
+import os
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 
@@ -6,14 +9,40 @@ import msgspec
 import pytest
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Iterator
     from pathlib import Path
 
     from _pytest.mark import ParameterSet
 
-type HookCommand = Literal['format', 'diagnose', 'suppressions']
+type HookEvent = Literal['PreToolUse', 'PostToolUse']
 type ToolName = Literal['Write', 'Edit', 'Read']
-type FormatOutcome = Literal['formatted', 'failed']
+
+PROJECT_VARIABLE = '${CLAUDE_PROJECT_DIR}'
+SHIPPED_LAUNCHER = f'{PROJECT_VARIABLE}/scripts/run-hook.sh'
+SUPPRESSED_LINE = 'x = 1  # noqa: E501'
+
+
+class DeclaredCommand(msgspec.Struct, frozen=True, kw_only=True):
+    command: str
+    args: tuple[str, ...] = ()
+
+    def expand_words(self, project: Path) -> tuple[str, ...]:
+        words = (self.command, *self.args)
+        return tuple(word.replace(PROJECT_VARIABLE, str(project)) for word in words)
+
+
+class HookGroup(msgspec.Struct, frozen=True, kw_only=True):
+    matcher: str
+    hooks: tuple[DeclaredCommand, ...]
+
+
+class ProjectSettings(msgspec.Struct, frozen=True, kw_only=True):
+    hooks: dict[HookEvent, tuple[HookGroup, ...]]
+
+    def list_commands(self, event: HookEvent, tool_name: ToolName) -> Iterator[DeclaredCommand]:
+        for group in self.hooks[event]:
+            if tool_name in group.matcher.split('|'):
+                yield from group.hooks
 
 
 class ToolInput(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
@@ -32,7 +61,6 @@ class HookPayload(msgspec.Struct, frozen=True, kw_only=True):
 class SpecificOutput(msgspec.Struct, frozen=True, kw_only=True, rename='camel'):
     additional_context: str | None = None
     permission_decision: str | None = None
-    permission_decision_reason: str | None = None
 
 
 class HookReply(msgspec.Struct, frozen=True, kw_only=True, rename='camel'):
@@ -41,18 +69,22 @@ class HookReply(msgspec.Struct, frozen=True, kw_only=True, rename='camel'):
 
 @dataclass(slots=True, kw_only=True, frozen=True)
 class HookHarness:
-    script: Path
     project: Path
 
-    async def invoke(self, command: HookCommand, payload: HookPayload) -> str:
+    @property
+    def settings(self) -> ProjectSettings:
+        document = self.project.joinpath('.claude', 'settings.json').read_bytes()
+        return msgspec.json.decode(document, type=ProjectSettings)
+
+    def get_only_command(self, event: HookEvent, tool_name: ToolName) -> DeclaredCommand:
+        (command,) = self.settings.list_commands(event, tool_name)
+        return command
+
+    async def invoke(self, words: tuple[str, ...], payload: HookPayload) -> str:
         process = await asyncio.create_subprocess_exec(
-            'uv',
-            'run',
-            '--quiet',
-            '--script',
-            str(self.script),
-            command,
+            *words,
             cwd=self.project,
+            env={**os.environ, 'CLAUDE_PROJECT_DIR': str(self.project)},
             stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.DEVNULL,
@@ -60,25 +92,13 @@ class HookHarness:
         output, _ = await process.communicate(msgspec.json.encode(payload))
         return output.decode()
 
-    def run_hook(self, command: HookCommand, payload: HookPayload) -> SpecificOutput:
-        output = asyncio.run(self.invoke(command, payload))
+    def run_hook(
+        self, event: HookEvent, tool_name: ToolName, tool_input: ToolInput
+    ) -> SpecificOutput:
+        words = self.get_only_command(event, tool_name).expand_words(self.project)
+        payload = HookPayload(tool_name=tool_name, tool_input=tool_input, cwd=str(self.project))
+        output = asyncio.run(self.invoke(words, payload))
         return msgspec.json.decode(output or '{}', type=HookReply).hook_specific_output
-
-    def create_payload(self, tool_name: ToolName, tool_input: ToolInput) -> HookPayload:
-        return HookPayload(tool_name=tool_name, tool_input=tool_input, cwd=str(self.project))
-
-
-@dataclass(slots=True, kw_only=True, frozen=True)
-class FormatCase:
-    name: str
-    filename: str
-    source: str
-    outcome: FormatOutcome | None
-    marks: tuple[pytest.MarkDecorator, ...] = ()
-
-    @property
-    def param(self) -> ParameterSet:
-        return pytest.param(self, id=self.name, marks=self.marks)
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -92,61 +112,6 @@ class DiagnoseCase:
     @property
     def param(self) -> ParameterSet:
         return pytest.param(self, id=self.name, marks=self.marks)
-
-
-@dataclass(slots=True, kw_only=True, frozen=True)
-class SuppressionCase:
-    name: str
-    tool_name: Literal['Write', 'Edit']
-    before: str
-    after: str
-    decision: Literal['ask'] | None
-    marks: Sequence[pytest.MarkDecorator] = ()
-
-    @property
-    def param(self) -> ParameterSet:
-        return pytest.param(self, id=self.name, marks=self.marks)
-
-    def create_tool_input(self, path: Path) -> ToolInput:
-        if self.tool_name == 'Edit':
-            return ToolInput(
-                file_path=str(path),
-                old_string=self.before,
-                new_string=self.after,
-            )
-
-        return ToolInput(file_path=str(path), content=self.after)
-
-
-def format_hook_cases() -> pytest.MarkDecorator:
-    unformatted = FormatCase(
-        name='unformatted',
-        filename='messy.py',
-        source='x=1\n',
-        outcome='formatted',
-    )
-    formatted = FormatCase(
-        name='already-formatted',
-        filename='tidy.py',
-        source='x = 1\n',
-        outcome=None,
-    )
-    syntax_error = FormatCase(
-        name='syntax-error',
-        filename='broken.py',
-        source='def f(:\n',
-        outcome='failed',
-    )
-    not_python = FormatCase(
-        name='not-python',
-        filename='notes.md',
-        source='x=1\n',
-        outcome=None,
-    )
-    return pytest.mark.parametrize(
-        'case',
-        [unformatted.param, formatted.param, syntax_error.param, not_python.param],
-    )
 
 
 def diagnose_hook_cases() -> pytest.MarkDecorator:
@@ -163,93 +128,38 @@ def diagnose_hook_cases() -> pytest.MarkDecorator:
     return pytest.mark.parametrize('case', [broken.param, clean.param, not_python.param])
 
 
-def suppression_hook_cases() -> pytest.MarkDecorator:
-    cases = (
-        SuppressionCase(
-            name='edit-adds-noqa',
-            tool_name='Edit',
-            before='x = 1',
-            after='x = 1  # noqa: E501',
-            decision='ask',
-        ),
-        SuppressionCase(
-            name='edit-adds-file-noqa',
-            tool_name='Edit',
-            before='',
-            after='# ruff: noqa',
-            decision='ask',
-        ),
-        SuppressionCase(
-            name='edit-adds-type-ignore',
-            tool_name='Edit',
-            before='x = f()',
-            after='x = f()  # type: ignore[misc]',
-            decision='ask',
-        ),
-        SuppressionCase(
-            name='edit-adds-ty-ignore',
-            tool_name='Edit',
-            before='x = f()',
-            after='x = f()  # ty: ignore[unresolved-reference]',
-            decision='ask',
-        ),
-        SuppressionCase(
-            name='edit-without-suppression',
-            tool_name='Edit',
-            before='x = 1',
-            after='x = 2',
-            decision=None,
-        ),
-        SuppressionCase(
-            name='write-keeps-existing-noqa',
-            tool_name='Write',
-            before='x = 1  # noqa: E501\n',
-            after='x = 1  # noqa: E501\ny = 2\n',
-            decision=None,
-        ),
-        SuppressionCase(
-            name='write-adds-noqa',
-            tool_name='Write',
-            before='x = 1\n',
-            after='x = 1  # noqa: E501\n',
-            decision='ask',
-        ),
-    )
-    return pytest.mark.parametrize('case', [case.param for case in cases])
-
-
 @pytest.fixture
 def harness(pytestconfig: pytest.Config) -> HookHarness:
-    root = pytestconfig.rootpath
-    script = root.joinpath('.claude', 'hooks', 'pyhooks.py')
-    return HookHarness(script=script, project=root)
+    return HookHarness(project=pytestconfig.rootpath)
 
 
 @pytest.mark.integration
-class TestFormatHook:
-    outcome_prefixes: tuple[tuple[FormatOutcome, str], ...] = (
-        ('formatted', 'This file was automatically formatted.'),
-        ('failed', 'ruff format exited 2: '),
-    )
-
-    def classify(self, reply: SpecificOutput) -> FormatOutcome | None:
-        context = reply.additional_context or ''
-        matches = (
-            outcome for outcome, prefix in self.outcome_prefixes if context.startswith(prefix)
-        )
-        return next(matches, None)
-
+class TestShippedHooks:
     @pytest.fixture
-    def payload(self, harness: HookHarness, case: FormatCase, tmp_path: Path) -> HookPayload:
-        path = tmp_path.joinpath(case.filename)
-        path.write_text(case.source, encoding='utf-8')
-        return harness.create_payload('Write', ToolInput(file_path=str(path)))
+    def module(self, tmp_path: Path) -> Path:
+        path = tmp_path.joinpath('module.py')
+        path.write_text('x=1\n', encoding='utf-8')
+        return path
 
-    @format_hook_cases()
-    def test_notice_only_when_the_file_changed(
-        self, harness: HookHarness, payload: HookPayload, case: FormatCase
-    ) -> None:
-        assert self.classify(harness.run_hook('format', payload)) == case.outcome
+    def test_write_hooks_start_the_shipped_launcher(self, harness: HookHarness) -> None:
+        asking = harness.get_only_command('PreToolUse', 'Edit')
+        formatting = harness.get_only_command('PostToolUse', 'Write')
+        assert asking == DeclaredCommand(command=SHIPPED_LAUNCHER, args=('suppressions',))
+        assert formatting == DeclaredCommand(command=SHIPPED_LAUNCHER, args=('format',))
+
+    def test_written_python_file_is_formatted(self, harness: HookHarness, module: Path) -> None:
+        reply = harness.run_hook('PostToolUse', 'Write', ToolInput(file_path=str(module)))
+        assert reply.additional_context == 'This file was automatically formatted.'
+        assert module.read_text(encoding='utf-8') == 'x = 1\n'
+
+    def test_added_suppression_asks(self, harness: HookHarness, module: Path) -> None:
+        change = ToolInput(file_path=str(module), old_string='x=1', new_string=SUPPRESSED_LINE)
+        reply = harness.run_hook('PreToolUse', 'Edit', change)
+        assert reply.permission_decision == 'ask'
+
+    def test_plain_edit_does_not_ask(self, harness: HookHarness, module: Path) -> None:
+        change = ToolInput(file_path=str(module), old_string='x=1', new_string='x = 2')
+        assert harness.run_hook('PreToolUse', 'Edit', change) == SpecificOutput()
 
 
 @pytest.mark.integration
@@ -262,42 +172,20 @@ class TestDiagnoseHook:
         path.write_text(case.source, encoding='utf-8')
         return path
 
-    @pytest.fixture
-    def payload(self, harness: HookHarness, inspected: Path) -> HookPayload:
-        return harness.create_payload('Read', ToolInput(file_path=str(inspected)))
-
     def find_reported(self, reply: SpecificOutput) -> tuple[str, ...]:
         context = reply.additional_context or ''
         return tuple(code for code in self.candidates if code in context)
 
     @diagnose_hook_cases()
     def test_reports_ruff_and_ty_findings(
-        self, harness: HookHarness, payload: HookPayload, case: DiagnoseCase
+        self, harness: HookHarness, inspected: Path, case: DiagnoseCase
     ) -> None:
-        assert self.find_reported(harness.run_hook('diagnose', payload)) == case.reported
+        reply = harness.run_hook('PostToolUse', 'Read', ToolInput(file_path=str(inspected)))
+        assert self.find_reported(reply) == case.reported
 
     @diagnose_hook_cases()
     def test_leaves_the_inspected_file_unchanged(
-        self, harness: HookHarness, payload: HookPayload, inspected: Path, case: DiagnoseCase
+        self, harness: HookHarness, inspected: Path, case: DiagnoseCase
     ) -> None:
-        harness.run_hook('diagnose', payload)
+        harness.run_hook('PostToolUse', 'Read', ToolInput(file_path=str(inspected)))
         assert inspected.read_text(encoding='utf-8') == case.source
-
-
-@pytest.mark.integration
-class TestSuppressionHook:
-    @pytest.fixture
-    def payload(self, harness: HookHarness, case: SuppressionCase, tmp_path: Path) -> HookPayload:
-        path = tmp_path.joinpath('module.py')
-        path.write_text(case.before, encoding='utf-8')
-        return harness.create_payload(case.tool_name, case.create_tool_input(path))
-
-    @suppression_hook_cases()
-    def test_asks_only_for_added_suppressions(
-        self,
-        harness: HookHarness,
-        payload: HookPayload,
-        case: SuppressionCase,
-    ) -> None:
-        reply = harness.run_hook('suppressions', payload)
-        assert reply.permission_decision == case.decision

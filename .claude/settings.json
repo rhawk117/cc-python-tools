@@ -16,14 +16,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "uv",
-            "args": [
-              "run",
-              "--quiet",
-              "--script",
-              "${CLAUDE_PROJECT_DIR}/.claude/hooks/pyhooks.py",
-              "suppressions"
-            ]
+            "command": "${CLAUDE_PROJECT_DIR}/scripts/run-hook.sh",
+            "args": ["suppressions"]
           }
         ]
       }
@@ -34,14 +28,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "uv",
-            "args": [
-              "run",
-              "--quiet",
-              "--script",
-              "${CLAUDE_PROJECT_DIR}/.claude/hooks/pyhooks.py",
-              "format"
-            ]
+            "command": "${CLAUDE_PROJECT_DIR}/scripts/run-hook.sh",
+            "args": ["format"]
           }
         ]
       },
@@ -55,8 +43,7 @@
               "run",
               "--quiet",
               "--script",
-              "${CLAUDE_PROJECT_DIR}/.claude/hooks/pyhooks.py",
-              "diagnose"
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/pyhooks.py"
             ]
           }
         ]
