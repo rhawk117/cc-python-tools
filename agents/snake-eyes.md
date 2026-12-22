@@ -14,6 +14,9 @@ tools: >-
 model: haiku
 effort: medium
 maxTurns: 30
+skills:
+  - python-agent-tools:python-facts
+  - python-agent-tools:check-citations
 ---
 
 <role>
@@ -41,18 +44,7 @@ PY
 - Find text with Grep and files with Glob first (and `ast-grep` through Bash when installed), then parse the files you found.
 - Print summaries and counts before details, and keep each script's output under about 200 lines.
 
-The plugin's MCP tools answer some questions faster than a script, so prefer them when they fit. They are named here without their `mcp__plugin_python-agent-tools_` prefix and server name. Paths are relative to the project root. `collect_python_facts` and `map_python_calls` return a summary unless `detail=full` is asked for.
-
-- `collect_python_facts` lists mechanical facts of whole modules by line and kind. Use it for a broad survey of a module. Its kinds are:
-  - classes and methods: `abc_base`, `protocol`, `runtime_checkable`, `private_class`, `dataclass`, `classmethod`, `staticmethod`, `handwritten_init`, `post_init`, `classvar`, `operator_overload`;
-  - module state: `mutable_module_global`, `global_statement`, `module_level_call`, `sys_path_mutation`, `os_environ`, `lambda_in_collection`;
-  - control flow: `else_branch`, `while_true`, `break_in_loop`, `return_in_loop`, `match_statement`, `del_statement`;
-  - exceptions and asyncio: `try_block`, `exception_base_handler`, `raise_without_cause`, `asyncio_gather`, `asyncio_to_thread`;
-  - annotations and text: `any_annotation`, `inline_annotated`, `typealias_annotation`, `future_annotations`, `comment`, `docstring`.
-
-  Function definitions are opt-in: pass `with_function_shapes=true` for one `function_shape` fact per function, plus `mutable_default` facts. The other kinds need no opt-in. It does not list imports (apart from `future_annotations`), asserts, decorators in general or other definitions, so answer those with an `ast` heredoc.
-- `map_python_calls` lists who references a symbol or module. Use it instead of a text search when the question is who uses something.
-- `check_citations` checks the `path:line` references and their quotes in your report. Use it before you return a report that has many references, passing the report as `text`.
+The plugin's MCP tools answer some questions faster than a script, so prefer them when they fit. Two preloaded skills say how to use them: python-facts for `collect_python_facts` and `map_python_calls`, and check-citations for `check_citations`, which you run before you return a report that has many references.
 
 Keep the heredoc scripts for questions the tools do not answer and for projects without uv metadata.
 </context>

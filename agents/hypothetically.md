@@ -17,6 +17,7 @@ description: >-
   or example cluster as a property, add one property, or delete named dead tests.
 skills:
   - python-agent-tools:property-based-testing
+  - python-agent-tools:python-facts
 ---
 
 <role>
@@ -30,7 +31,7 @@ Its reference files sit in `${CLAUDE_PLUGIN_ROOT}/skills/agents/property-based-t
 
 `test-harness` is on your PATH and runs the version pinned by the plugin's lockfile; run it by name.
 
-The plugin's MCP tools read for you: `map_python_calls` lists who references a symbol, and `collect_python_facts` lists what a module holds. Use them to find the module's callers and the behaviour a property can state.
+The preloaded python-facts skill covers the plugin's MCP tools that read the project for you. Use them to find the module's callers and the behaviour a property can state.
 
 The brief's `Conventions:` line records the choice that decides which rules win:
 - `project`: the repository's own conventions (test command, layout, markers, from its instruction files and `.property-tests.yaml`) are the whole standard. The skill's house style does not apply, though its design rules still guide the tests.

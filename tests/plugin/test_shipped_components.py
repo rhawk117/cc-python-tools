@@ -22,6 +22,12 @@ LISTING_CAP = 1_536
 RUN_SETTINGS = frozenset({'model', 'effort', 'maxTurns'})
 MCP_TOOL_PREFIX = 'mcp__plugin_python-agent-tools_'
 DOCS_TOOL_PREFIX = f'{MCP_TOOL_PREFIX}python-docs-mcp__'
+FACTS_TOOL_PREFIX = f'{MCP_TOOL_PREFIX}python-facts-mcp__'
+TOOL_SKILLS = {
+    'collect_python_facts': 'python-agent-tools:python-facts',
+    'map_python_calls': 'python-agent-tools:python-facts',
+    'check_citations': 'python-agent-tools:check-citations',
+}
 
 
 async def list_served_tools() -> set[str]:
@@ -36,6 +42,12 @@ async def list_served_tools() -> set[str]:
 def find_mcp_tools(agent_file: Path) -> set[str]:
     tool_names = read_frontmatter(agent_file).tool_names
     return {name for name in tool_names if name.startswith('mcp__')}
+
+
+def find_unloaded_tool_skills(agent_file: Path) -> set[str]:
+    frontmatter = read_frontmatter(agent_file)
+    needed = {TOOL_SKILLS[name] for name in frontmatter.select_mcp_tools(FACTS_TOOL_PREFIX)}
+    return needed - set(frontmatter.lists.get('skills', ()))
 
 
 def find_missing_paths(document: Path, variable: str, folder: Path) -> set[str]:
@@ -118,6 +130,12 @@ class TestShippedAgents:
             if read_frontmatter(path).select_mcp_tools(DOCS_TOOL_PREFIX)
         }
         assert holders == {'peptalk'}
+
+    def test_every_agent_preloads_the_skill_of_each_facts_tool(
+        self, shipped: ShippedComponents
+    ) -> None:
+        unloaded = {path for path in shipped.agent_files if find_unloaded_tool_skills(path)}
+        assert shipped.name_documents(unloaded) == set()
 
     async def test_every_agent_mcp_tool_is_served(self, shipped: ShippedComponents) -> None:
         listed = set().union(*map(find_mcp_tools, shipped.agent_files))

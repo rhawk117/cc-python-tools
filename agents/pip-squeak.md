@@ -15,6 +15,7 @@ description: >-
   `worker-plan brief`.
 skills:
   - python-agent-tools:tasteful-python
+  - python-agent-tools:python-facts
 ---
 
 <role>
@@ -26,7 +27,7 @@ The tasteful-python skill is the plugin's rule set: design, naming, encapsulatio
 
 `idiom-check` turns many of those rules into findings. It is on your PATH; run it by name.
 
-The plugin's MCP tools read for you: `map_python_calls` lists who references a symbol, and `collect_python_facts` lists what a module holds. Check the callers of a name before you change its signature.
+The preloaded python-facts skill covers the plugin's MCP tools that read the project for you. Check the callers of a name with them before you change its signature.
 
 The brief's `Conventions:` line records the choice that decides which rules win:
 - `project`: the repository's own conventions are the whole standard: its CLAUDE.md files and `.claude/rules/`, its test layout, and the names and patterns already in the files you touch. The plugin's house rules do not apply, and the tasteful-python skill's house style does not apply either, though its design rules still guide the work.

@@ -48,14 +48,16 @@ claude --plugin-dir PATH
 | `python-agent-tools:upgrade-tests` | Plans and carries out a test suite upgrade in tiny slices, measured by mutation testing | A suite is slow, flaky, brittle or misses bugs |
 | `python-agent-tools:automate-task` | Turns a repeated task into one checked Python script with its own dependencies | You do something by hand again and again |
 
-Three more skills are for agents. They are not in the `/` menu; Claude loads them when a request
-fits, and the plugin's worker agents preload the last two:
+Five more skills are for agents. They are not in the `/` menu; Claude loads them when a request
+fits, and the plugin's agents preload all but the first:
 
 | Skill | What it does | Claude loads it when |
 | --- | --- | --- |
 | `python-agent-tools:implementation-loop` | Plans a change in slices and dispatches worker agents to make it | A change spans several files or steps |
 | `python-agent-tools:tasteful-python` | Design rules, templates and the `idiom-check` command | Writing, reviewing or refactoring Python |
 | `python-agent-tools:property-based-testing` | Hypothesis-first testing rules and the `test-harness` command | Writing or judging pytest tests |
+| `python-agent-tools:python-facts` | How to use `collect_python_facts` and `map_python_calls` | Surveying a module or finding who uses a name |
+| `python-agent-tools:check-citations` | How to use `check_citations` | A report cites lines of Python code |
 
 ## How a change runs
 

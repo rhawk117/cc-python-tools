@@ -24,6 +24,10 @@ def select_mcp_tool_names(frontmatter: Frontmatter) -> frozenset[str]:
     return frozenset(name for name in frontmatter.tool_names if name.startswith('mcp__'))
 
 
+def split_sentences(text: str) -> list[str]:
+    return re.split(r'(?<=\.)\s+', text)
+
+
 class TestReviewAgents:
     @pytest.fixture
     def reader(self, repository_root: Path) -> Frontmatter:
@@ -97,7 +101,12 @@ class TestReviewSkill:
 
     @pytest.fixture
     def record_step_sentences(self, record_step_lines: list[str]) -> list[str]:
-        return re.split(r'(?<=\.)\s+', '\n'.join(record_step_lines))
+        return split_sentences('\n'.join(record_step_lines))
+
+    @pytest.fixture
+    def citation_skill_sentences(self, repository_root: Path) -> list[str]:
+        skill = repository_root.joinpath('skills', 'agents', 'check-citations', 'SKILL.md')
+        return split_sentences(skill.read_text('utf-8'))
 
     @pytest.fixture
     def plan_step_text(self, skill_lines: list[str]) -> str:
@@ -120,11 +129,11 @@ class TestReviewSkill:
         assert missing == set()
 
     def test_report_counts_every_reference_to_a_line_of_code(
-        self, record_step_sentences: list[str]
+        self, citation_skill_sentences: list[str]
     ) -> None:
-        assert self.counting_rule in record_step_sentences, (
-            'The counting rule of the record step was changed: item 4 of '
-            'skills/review-python/SKILL.md must keep it as one sentence'
+        assert self.counting_rule in citation_skill_sentences, (
+            'The counting rule was changed: '
+            'skills/agents/check-citations/SKILL.md must keep it as one sentence'
         )
 
     def test_report_is_finished_only_when_every_citation_was_checked(

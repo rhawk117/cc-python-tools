@@ -52,7 +52,7 @@ class TestPipSqueakAgent:
     def test_agent_preloads_the_plugin_skill(
         self, frontmatter: Frontmatter, plugin_skill_name: str
     ) -> None:
-        assert frontmatter.lists['skills'] == (plugin_skill_name,)
+        assert plugin_skill_name in frontmatter.lists['skills']
 
     def test_every_plugin_root_path_exists(self, agent_file: Path, repository_root: Path) -> None:
         referenced = find_variable_paths(agent_file, PLUGIN_ROOT_VARIABLE)

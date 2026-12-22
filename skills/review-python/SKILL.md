@@ -76,8 +76,8 @@ Dispatch one `python-agent-tools:guido-says` with the scope, the cited facts, th
 
 1. Open the cited line of each finding. Record each one that holds with `conventions add --source review`: `--rule` is the reviewer's rule, `--message` its why, `--evidence` the quoted line, `--write` its fix. Critical and high map to `--severity error`; medium and low to `--severity warning`. Drop the rest and say why in the report.
 2. Create `.python-agent-tools/.gitignore` with the single line `*` when it does not exist, then write `.python-agent-tools/reviews/<scope-slug>.md` from `${CLAUDE_SKILL_DIR}/assets/report.template.md`. Use a kebab-case slug of the scope. The report is a draft.
-3. Run `check_citations` with `path` set to the report. Correct or drop each citation it reports, rewrite the report, and run it again.
-4. `passed` is also true when no citation was read, so count every reference to a line of code in the report, in whatever form you wrote it and repeats included, and compare that count with `checked` in the result. Each finding cites at least one line, so a report with findings never has a count of 0. A smaller `checked` means citations were not read: only the form `path.py:line` or `path.py:start-end` is read. Rewrite each unread one in that form, or drop it when it cites a file that is not `.py`, and run `check_citations` again. The report is finished only when `passed` is true and `checked` is not smaller than your count.
+3. Read `${CLAUDE_PLUGIN_ROOT}/skills/agents/check-citations/SKILL.md` and follow it with `path` set to the report, rewriting the report after each correction.
+4. Each finding cites at least one line, so when the report has findings, a `check_citations` result with `checked` at 0 read none of them. The report is finished only when `passed` is true and `checked` is not smaller than your count.
 
 ## 8. Ask which to fix
 
