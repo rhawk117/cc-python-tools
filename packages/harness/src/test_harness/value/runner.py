@@ -32,6 +32,14 @@ def case_failed(case: Element) -> bool:
     return case.find('failure') is not None or case.find('error') is not None
 
 
+def environment(scratch: Path) -> dict[str, str]:
+    inherited = dict(os.environ)
+    return inherited | {
+        'PYTHONPYCACHEPREFIX': str(scratch.joinpath('pycache')),
+        'HYPOTHESIS_STORAGE_DIRECTORY': str(scratch.joinpath('hypothesis')),
+    }
+
+
 type BaselineProblem = NoTestsRanError | BaselineFailedError | BaselineTimedOutError
 
 
@@ -78,7 +86,7 @@ class PytestRunner:
                 subprocess.run(  # noqa: S603 - argv comes from the project's own config
                     self.argv(tests, report),
                     cwd=self.root,
-                    env=self.environment(Path(scratch)),
+                    env=environment(Path(scratch)),
                     capture_output=True,
                     timeout=self.settings.timeout_seconds,
                     check=False,
@@ -104,10 +112,3 @@ class PytestRunner:
             f'--junitxml={report}',
             *profile_option,
         ]
-
-    def environment(self, scratch: Path) -> dict[str, str]:
-        inherited = dict(os.environ)
-        return inherited | {
-            'PYTHONPYCACHEPREFIX': str(scratch.joinpath('pycache')),
-            'HYPOTHESIS_STORAGE_DIRECTORY': str(scratch.joinpath('hypothesis')),
-        }

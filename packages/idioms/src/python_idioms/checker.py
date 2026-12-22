@@ -38,7 +38,10 @@ SKIPPED_PATTERNS = ('.*', '__pycache__/')
 
 
 def read_lines(path: Path) -> list[str]:
-    return path.read_text('utf-8').splitlines(keepends=True) if path.is_file() else []
+    if not path.is_file():
+        return []
+
+    return path.read_text('utf-8').splitlines(keepends=True)
 
 
 def create_self_check_error(report: FindingReport) -> SelfCheckFindingError:

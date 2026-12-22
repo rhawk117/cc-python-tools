@@ -4,6 +4,7 @@ matcher, and the selection a project's overrides and expectations produce.
 
 from dataclasses import dataclass
 from importlib.resources import files
+from itertools import chain
 from typing import TYPE_CHECKING, Literal, Self
 
 import msgspec
@@ -82,4 +83,4 @@ class RuleCatalog:
             '| Rule | Category | Severity | Matches | Intent | Write | Docs |',
             '|---|---|---|---|---|---|---|',
         ]
-        return '\n'.join([*header, *map(describe_rule_row, self.rules)])
+        return '\n'.join(list(chain(header, map(describe_rule_row, self.rules))))

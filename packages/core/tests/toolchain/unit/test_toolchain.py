@@ -196,7 +196,10 @@ class TestReadToolchain:
         )
         folder = self.project_folder(tmp_path_factory, ((PYPROJECT_NAME, pyproject),))
 
-        assert read_toolchain(folder).formatters == ('ruff', 'black')
+        first, second = read_toolchain(folder).formatters
+
+        assert first == 'ruff'
+        assert second == 'black'
 
     def test_black_with_a_ruff_toml_format_table_keeps_both_formatters(
         self, tmp_path_factory: pytest.TempPathFactory
@@ -207,4 +210,7 @@ class TestReadToolchain:
         )
         folder = self.project_folder(tmp_path_factory, files)
 
-        assert read_toolchain(folder).formatters == ('ruff', 'black')
+        first, second = read_toolchain(folder).formatters
+
+        assert first == 'ruff'
+        assert second == 'black'

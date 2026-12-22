@@ -1,10 +1,13 @@
 """Whether a folder is a uv project, and which format, lint, type and test tools it names."""
 
-import re
 import tomllib
+from contextlib import suppress
 from dataclasses import dataclass
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
+
+from packaging.requirements import InvalidRequirement, Requirement
+from packaging.utils import canonicalize_name
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -14,7 +17,21 @@ PYPROJECT_NAME = 'pyproject.toml'
 UV_LOCK_NAME = 'uv.lock'
 UV_SETTINGS_NAME = 'uv.toml'
 UV_TABLE = 'uv'
-DEPENDENCY_NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]*')
+
+type ToolName = Literal[
+    'ruff',
+    'black',
+    'yapf',
+    'autopep8',
+    'flake8',
+    'pylint',
+    'ty',
+    'mypy',
+    'pyright',
+    'basedpyright',
+    'pytest',
+]
+
 CONFIG_FILES = MappingProxyType({
     'uv': (UV_SETTINGS_NAME,),
     'ruff': ('ruff.toml', '.ruff.toml'),
@@ -26,20 +43,20 @@ CONFIG_FILES = MappingProxyType({
     'pylint': ('pylintrc', '.pylintrc', 'pylintrc.toml', '.pylintrc.toml'),
     'yapf': ('.style.yapf',),
 })
-FORMATTERS = ('ruff', 'black', 'yapf', 'autopep8')
-LINTERS = ('ruff', 'flake8', 'pylint')
-TYPE_CHECKERS = ('ty', 'mypy', 'pyright', 'basedpyright')
-TEST_RUNNERS = ('pytest',)
+FORMATTERS: tuple[ToolName, ...] = ('ruff', 'black', 'yapf', 'autopep8')
+LINTERS: tuple[ToolName, ...] = ('ruff', 'flake8', 'pylint')
+TYPE_CHECKERS: tuple[ToolName, ...] = ('ty', 'mypy', 'pyright', 'basedpyright')
+TEST_RUNNERS: tuple[ToolName, ...] = ('pytest',)
 TOOLS = frozenset(FORMATTERS + LINTERS + TYPE_CHECKERS + TEST_RUNNERS)
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
 class Toolchain:
     uv: bool
-    formatters: tuple[str, ...]
-    linters: tuple[str, ...]
-    type_checkers: tuple[str, ...]
-    test_runners: tuple[str, ...]
+    formatters: tuple[ToolName, ...]
+    linters: tuple[ToolName, ...]
+    type_checkers: tuple[ToolName, ...]
+    test_runners: tuple[ToolName, ...]
 
 
 def read_toolchain(folder: Path) -> Toolchain:
@@ -59,7 +76,7 @@ def read_toolchain(folder: Path) -> Toolchain:
 
 def formatters_in_use(
     folder: Path, document: dict[str, Any], configured: frozenset[str]
-) -> tuple[str, ...]:
+) -> tuple[ToolName, ...]:
     formatters = named(FORMATTERS, configured)
     others = tuple(tool for tool in formatters if tool != 'ruff')
     if others and not has_ruff_format_table(folder, document):
@@ -86,7 +103,10 @@ def read_toml(path: Path) -> dict[str, Any]:
 
 def table_of(document: dict[str, Any], key: str) -> dict[str, Any]:
     value = document.get(key)
-    return value if isinstance(value, dict) else {}
+    if isinstance(value, dict):
+        return value
+
+    return {}
 
 
 def is_uv_project(folder: Path, tool: dict[str, Any]) -> bool:
@@ -116,9 +136,10 @@ def dependency_names_in(specs: object) -> Iterator[str]:
         return
 
     for spec in specs:
-        if isinstance(spec, str) and (found := DEPENDENCY_NAME.match(spec)):
-            yield found.group().lower()
+        if isinstance(spec, str):
+            with suppress(InvalidRequirement):
+                yield canonicalize_name(Requirement(spec).name)
 
 
-def named(kind: tuple[str, ...], configured: frozenset[str]) -> tuple[str, ...]:
+def named(kind: tuple[ToolName, ...], configured: frozenset[str]) -> tuple[ToolName, ...]:
     return tuple(tool for tool in kind if tool in configured)

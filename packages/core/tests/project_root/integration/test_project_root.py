@@ -1,5 +1,6 @@
 """Integration tests for keeping the tools' paths inside the project root."""
 
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import pytest
@@ -15,22 +16,30 @@ if TYPE_CHECKING:
 
 @pytest.fixture
 def project(tmp_path: Path) -> ProjectBuilder:
-    return ProjectBuilder(root=tmp_path / 'project')
+    return ProjectBuilder(root=tmp_path.joinpath('project'))
 
 
 @pytest.fixture
 def outside(tmp_path: Path) -> ProjectBuilder:
-    return ProjectBuilder(root=tmp_path / 'outside')
+    return ProjectBuilder(root=tmp_path.joinpath('outside'))
+
+
+@pytest.fixture
+def secret(outside: ProjectBuilder) -> Path:
+    return outside.write('secret.py')
 
 
 class TestResolve:
     depths = st.integers(min_value=1, max_value=5)
 
     @pytest.fixture
-    def linked_project(self, project: ProjectBuilder, outside: ProjectBuilder) -> ProjectBuilder:
+    def module(self, project: ProjectBuilder) -> Path:
+        return project.write('pkg/mod.py')
+
+    @pytest.fixture
+    def linked_project(self, project: ProjectBuilder, secret: Path) -> ProjectBuilder:
         project.write('keep.py')
-        outside.write('secret.py')
-        project.root.joinpath('link').symlink_to(outside.root)
+        project.root.joinpath('link').symlink_to(secret.parent)
         return project
 
     def assert_refused(self, root: Path, path: str) -> None:
@@ -38,9 +47,9 @@ class TestResolve:
             ProjectRoot(path=root).resolve(path)
         assert path in str(caught.value)
 
-    def test_path_inside_the_root_resolves_to_its_file(self, project: ProjectBuilder) -> None:
-        module = project.write('pkg/mod.py')
-
+    def test_path_inside_the_root_resolves_to_its_file(
+        self, project: ProjectBuilder, module: Path
+    ) -> None:
         assert ProjectRoot(path=project.root).resolve('pkg/mod.py') == module.resolve()
 
     @given(depth=depths)
@@ -52,10 +61,8 @@ class TestResolve:
         self.assert_refused(root, '../' * depth + 'secret.py')
 
     def test_absolute_path_outside_the_root_is_refused(
-        self, project: ProjectBuilder, outside: ProjectBuilder
+        self, project: ProjectBuilder, secret: Path
     ) -> None:
-        secret = outside.write('secret.py')
-
         self.assert_refused(project.root, str(secret))
 
     def test_symlink_leaving_the_root_is_refused(self, linked_project: ProjectBuilder) -> None:
@@ -70,20 +77,27 @@ class TestCollectPyprojectPaths:
         project.write('docs/pyproject.toml.md')
         return project
 
-    def test_every_member_is_found_outside_ignored_folders(self, workspace: ProjectBuilder) -> None:
-        expected = {
+    @pytest.fixture
+    def members(self, workspace: ProjectBuilder) -> set[Path]:
+        return {
             workspace.write('pyproject.toml').resolve(),
             workspace.write('packages/member/pyproject.toml').resolve(),
         }
 
-        assert set(ProjectRoot(path=workspace.root).collect_pyproject_paths()) == expected
-
-    def test_link_leaving_the_root_is_left_out(
+    @pytest.fixture
+    def linked_workspace(
         self, workspace: ProjectBuilder, outside: ProjectBuilder
-    ) -> None:
+    ) -> ProjectBuilder:
         workspace.root.joinpath('pyproject.toml').symlink_to(outside.write('pyproject.toml'))
+        return workspace
 
-        assert ProjectRoot(path=workspace.root).collect_pyproject_paths() == ()
+    def test_every_member_is_found_outside_ignored_folders(
+        self, workspace: ProjectBuilder, members: set[Path]
+    ) -> None:
+        assert set(ProjectRoot(path=workspace.root).collect_pyproject_paths()) == members
+
+    def test_link_leaving_the_root_is_left_out(self, linked_workspace: ProjectBuilder) -> None:
+        assert ProjectRoot(path=linked_workspace.root).collect_pyproject_paths() == ()
 
 
 class TestIgnoreFileRules:
@@ -111,84 +125,113 @@ class TestIgnoreFileRules:
             root.get_ignore_file_rules('..')
 
 
-class TestPythonFiles:
+@dataclass(slots=True, kw_only=True, frozen=True)
+class SourceTree:
+    root: Path
+    visible: Path
+    nested: Path
+
+
+def find_python_files(root: Path, path: str) -> set[Path]:
+    return set(ProjectRoot(path=root).python_files(path))
+
+
+@pytest.fixture
+def sources(project: ProjectBuilder) -> set[Path]:
+    project.write('src/notes.txt')
+    return {
+        project.write('src/a.py').resolve(),
+        project.write('src/pkg/b.py').resolve(),
+    }
+
+
+class TestPythonFolders:
     skipped_folders = st.sampled_from(('.hidden', '.git', '.venv', '__pycache__'))
     listed_folders = st.sampled_from(('build', 'dist', 'node_modules', 'venv'))
 
-    def find_python_files(self, root: Path, path: str) -> set[Path]:
-        return set(ProjectRoot(path=root).python_files(path))
+    @pytest.fixture
+    def hidden(self, project: ProjectBuilder) -> Path:
+        return project.write('.hidden/x.py')
 
-    def test_folder_expands_to_the_python_files_under_it(self, project: ProjectBuilder) -> None:
-        first = project.write('src/a.py')
-        second = project.write('src/pkg/b.py')
-        project.write('src/notes.txt')
+    def create_source_tree(
+        self, factory: pytest.TempPathFactory, folder: str, *, gitignore: str = ''
+    ) -> SourceTree:
+        project = ProjectBuilder(root=factory.mktemp('project'))
+        project.write('.gitignore', gitignore)
+        return SourceTree(
+            root=project.root,
+            visible=project.write('src/a.py').resolve(),
+            nested=project.write(f'src/{folder}/x.py').resolve(),
+        )
 
-        found = self.find_python_files(project.root, 'src')
-
-        assert found == {first.resolve(), second.resolve()}
+    def test_folder_expands_to_the_python_files_under_it(
+        self, project: ProjectBuilder, sources: set[Path]
+    ) -> None:
+        assert find_python_files(project.root, 'src') == sources
 
     @given(folder=skipped_folders)
     def test_hidden_and_bytecode_folders_are_skipped(
         self, tmp_path_factory: pytest.TempPathFactory, *, folder: str
     ) -> None:
-        project = ProjectBuilder(root=tmp_path_factory.mktemp('project'))
-        visible = project.write('src/a.py')
-        project.write(f'src/{folder}/x.py')
+        tree = self.create_source_tree(tmp_path_factory, folder)
 
-        found = self.find_python_files(project.root, 'src')
-
-        assert found == {visible.resolve()}
+        assert find_python_files(tree.root, 'src') == {tree.visible}
 
     @given(folder=listed_folders)
     def test_folder_is_skipped_only_when_the_gitignore_lists_it(
         self, tmp_path_factory: pytest.TempPathFactory, *, folder: str
     ) -> None:
-        project = ProjectBuilder(root=tmp_path_factory.mktemp('project'))
-        visible = project.write('src/a.py')
-        listed = project.write(f'src/{folder}/x.py')
-        before = self.find_python_files(project.root, 'src')
-        project.write('.gitignore', f'{folder}/\n')
+        unlisted = self.create_source_tree(tmp_path_factory, folder)
+        listed = self.create_source_tree(tmp_path_factory, folder, gitignore=f'{folder}/\n')
 
-        after = self.find_python_files(project.root, 'src')
+        kept_unlisted = find_python_files(unlisted.root, 'src')
+        kept_listed = find_python_files(listed.root, 'src')
 
-        assert before == {visible.resolve(), listed.resolve()}
-        assert after == {visible.resolve()}
+        assert kept_unlisted == {unlisted.visible, unlisted.nested}
+        assert kept_listed == {listed.visible}
 
-    def test_explicit_hidden_folder_is_still_read(self, project: ProjectBuilder) -> None:
-        hidden = project.write('.hidden/x.py')
+    def test_explicit_hidden_folder_is_still_read(
+        self, project: ProjectBuilder, hidden: Path
+    ) -> None:
+        assert find_python_files(project.root, '.hidden') == {hidden.resolve()}
 
-        found = self.find_python_files(project.root, '.hidden')
 
-        assert found == {hidden.resolve()}
+class TestPythonFiles:
+    @pytest.fixture
+    def module(self, project: ProjectBuilder) -> Path:
+        return project.write('src/a.py')
 
-    def test_python_file_path_is_returned_itself(self, project: ProjectBuilder) -> None:
-        module = project.write('src/a.py')
+    @pytest.fixture
+    def module_beside_outside_link(
+        self, project: ProjectBuilder, module: Path, secret: Path
+    ) -> Path:
+        project.root.joinpath('src/linked.py').symlink_to(secret)
+        return module
 
-        found = self.find_python_files(project.root, 'src/a.py')
+    @pytest.fixture
+    def module_beside_dangling_link(self, project: ProjectBuilder, module: Path) -> Path:
+        project.root.joinpath('src/.#a.py').symlink_to('missing')
+        return module
 
-        assert found == {module.resolve()}
+    def test_python_file_path_is_returned_itself(
+        self, project: ProjectBuilder, module: Path
+    ) -> None:
+        assert find_python_files(project.root, 'src/a.py') == {module.resolve()}
 
+    @pytest.mark.usefixtures('sources')
     def test_other_file_path_has_no_python_files(self, project: ProjectBuilder) -> None:
-        project.write('src/notes.txt')
-
-        found = self.find_python_files(project.root, 'src/notes.txt')
-
-        assert found == set()
+        assert find_python_files(project.root, 'src/notes.txt') == set()
 
     def test_symlinked_file_leaving_the_root_is_skipped(
-        self, project: ProjectBuilder, outside: ProjectBuilder
+        self, project: ProjectBuilder, module_beside_outside_link: Path
     ) -> None:
-        kept = project.write('src/a.py')
-        project.root.joinpath('src/linked.py').symlink_to(outside.write('secret.py'))
+        found = find_python_files(project.root, 'src')
 
-        found = self.find_python_files(project.root, 'src')
+        assert found == {module_beside_outside_link.resolve()}
 
-        assert found == {kept.resolve()}
+    def test_dangling_symlink_is_skipped(
+        self, project: ProjectBuilder, module_beside_dangling_link: Path
+    ) -> None:
+        found = find_python_files(project.root, 'src')
 
-    def test_dangling_symlink_is_skipped(self, project: ProjectBuilder) -> None:
-        kept = project.write('src/a.py')
-        project.root.joinpath('src/.#a.py').symlink_to('missing')
-
-        found = self.find_python_files(project.root, 'src')
-
-        assert found == {kept.resolve()}
+        assert found == {module_beside_dangling_link.resolve()}

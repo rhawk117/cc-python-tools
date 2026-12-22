@@ -6,6 +6,7 @@ conftest.py between its module and the repository root.
 
 import ast
 from dataclasses import dataclass, field
+from itertools import chain
 from pathlib import PurePath
 from typing import TYPE_CHECKING, Self
 
@@ -65,12 +66,14 @@ class ModuleFunction:
 
     @property
     def owner_name(self) -> str | None:
-        return self.owner.name if self.owner else None
+        if self.owner:
+            return self.owner.name
+        return None
 
     @property
     def parameter_names(self) -> tuple[str, ...]:
         arguments = self.node.args
-        every = [*arguments.posonlyargs, *arguments.args, *arguments.kwonlyargs]
+        every = list(chain(arguments.posonlyargs, arguments.args, arguments.kwonlyargs))
         return tuple(argument.arg for argument in every if argument.arg not in {'self', 'cls'})
 
     def decorators(self, imports: ImportMap) -> frozenset[str]:
@@ -197,7 +200,9 @@ def read_conftest_fixtures(conftest: Path) -> frozenset[str]:
     if not conftest.is_file():
         return frozenset()
     module = ParsedModule.parse(conftest.read_text(encoding='utf-8'), conftest)
-    return module.module_level_function_fixtures if module else frozenset()
+    if module:
+        return module.module_level_function_fixtures
+    return frozenset()
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)

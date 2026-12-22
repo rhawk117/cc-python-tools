@@ -49,6 +49,17 @@ class CampaignSummary:
     outcomes: tuple[MutantOutcome, ...]
 
 
+def iter_text_lines(summary: CampaignSummary) -> Iterator[str]:
+    yield (
+        f'mutants: {summary.mutants}\tkilled: {summary.killed}'
+        f'\ttimed out: {summary.timed_out}\tscore: {summary.score:.0%}'
+    )
+    yield 'kills\tunique\ttest'
+    yield from (f'{item.kills}\t{item.unique_kills}\t{item.test}' for item in summary.tests)
+    yield f'survivors ({len(summary.survivors)}):'
+    yield from (f'\t{label}' for label in summary.survivors)
+
+
 @dataclass(slots=True, kw_only=True, frozen=True)
 class CampaignReport:
     results: Sequence[MutantResult]
@@ -78,17 +89,7 @@ class CampaignReport:
         return msgspec.json.encode(self.summarize()).decode()
 
     def render_text(self) -> str:
-        return '\n'.join(self.iter_text_lines(self.summarize()))
-
-    def iter_text_lines(self, summary: CampaignSummary) -> Iterator[str]:
-        yield (
-            f'mutants: {summary.mutants}\tkilled: {summary.killed}'
-            f'\ttimed out: {summary.timed_out}\tscore: {summary.score:.0%}'
-        )
-        yield 'kills\tunique\ttest'
-        yield from (f'{item.kills}\t{item.unique_kills}\t{item.test}' for item in summary.tests)
-        yield f'survivors ({len(summary.survivors)}):'
-        yield from (f'\t{label}' for label in summary.survivors)
+        return '\n'.join(iter_text_lines(self.summarize()))
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)

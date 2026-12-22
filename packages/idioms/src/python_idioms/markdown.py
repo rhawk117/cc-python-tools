@@ -37,7 +37,10 @@ class MarkdownRenderer:
             return str(converted)
 
         text = self.prepare_text(str(converted))
-        return format_code_span(text) if interpolation.format_spec == 'code' else text
+        if interpolation.format_spec == 'code':
+            return format_code_span(text)
+
+        return text
 
     def render_part(self, part: str | Interpolation[object]) -> str:
         if isinstance(part, str):

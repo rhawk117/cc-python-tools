@@ -105,7 +105,10 @@ def compile_pattern(rule_name: str, pattern: str) -> PatternNode:
     with translate_syntax_errors(rule_name, pattern):
         (statement,) = ast.parse(replace_metavariables(pattern)).body
 
-    return statement.value if isinstance(statement, ast.Expr) else statement
+    if isinstance(statement, ast.Expr):
+        return statement.value
+
+    return statement
 
 
 def parse_example(rule_name: str, example: str) -> ast.Module:

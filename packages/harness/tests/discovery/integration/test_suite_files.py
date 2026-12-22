@@ -30,6 +30,7 @@ class TestSuiteWalk:
 
     def create_layout(self, root: Path, layout: set[tuple[str, str]]) -> set[PurePosixPath]:
         created = {PurePosixPath(folder, name) for folder, name in layout}
+        root.joinpath('.gitignore').write_text('generated/\n', encoding='utf-8')
         for relative in created:
             target = root.joinpath(relative)
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -45,7 +46,6 @@ class TestSuiteWalk:
         self, tmp_path_factory: pytest.TempPathFactory, *, layout: set[tuple[str, str]]
     ) -> None:
         root = tmp_path_factory.mktemp('suite')
-        root.joinpath('.gitignore').write_text('generated/\n', encoding='utf-8')
         created = self.create_layout(root, layout)
         found = {
             PurePosixPath(path.relative_to(root).as_posix())

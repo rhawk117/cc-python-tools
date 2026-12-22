@@ -122,15 +122,23 @@ class TestRulesAboveTheStart:
         repository.write('member/src/generated/b.py')
         return repository
 
+    @pytest.fixture
+    def rules_outside_the_repository(self, tmp_path: Path) -> None:
+        ProjectBuilder(root=tmp_path).write('.gitignore', '*.py\n')
+
+    def create_ignoring_project(self, root: Path, pattern: str) -> ProjectBuilder:
+        project = ProjectBuilder(root=root)
+        project.write('.gitignore', f'{pattern}\n')
+        project.write('generated/pkg/b.py')
+        return project
+
     def test_repository_rules_reach_a_member_project(self, repository: ProjectBuilder) -> None:
         walker = ProjectWalker(root=repository.root.joinpath('member'))
 
         assert list_walked(walker, walker.root) == {'src/a.py'}
 
-    def test_rules_outside_the_repository_are_not_read(
-        self, repository: ProjectBuilder, tmp_path: Path
-    ) -> None:
-        tmp_path.joinpath('.gitignore').write_text('*.py\n', encoding='utf-8')
+    @pytest.mark.usefixtures('rules_outside_the_repository')
+    def test_rules_outside_the_repository_are_not_read(self, repository: ProjectBuilder) -> None:
         walker = ProjectWalker(root=repository.root)
 
         assert list_walked(walker, walker.root) == {'.gitignore', 'member/src/a.py'}
@@ -139,9 +147,7 @@ class TestRulesAboveTheStart:
     def test_ignored_folder_named_as_the_start_is_walked(
         self, tmp_path_factory: pytest.TempPathFactory, *, pattern: str
     ) -> None:
-        project = ProjectBuilder(root=tmp_path_factory.mktemp('project'))
-        project.write('.gitignore', f'{pattern}\n')
-        project.write('generated/pkg/b.py')
+        project = self.create_ignoring_project(tmp_path_factory.mktemp('project'), pattern)
         walker = ProjectWalker(root=project.root)
 
         found = list_walked(walker, project.root.joinpath('generated/pkg'))
@@ -167,12 +173,17 @@ class TestDefaultPatterns:
         project.write('__pycache__/c.py')
         return project
 
+    @pytest.fixture
+    def restoring_project(self, project: ProjectBuilder) -> ProjectBuilder:
+        project.write('.gitignore', '!.github/\n')
+        return project
+
     def test_hidden_folders_and_bytecode_are_skipped(self, project: ProjectBuilder) -> None:
         assert list_walked(ProjectWalker(root=project.root), project.root) == {'a.py'}
 
-    def test_project_can_bring_a_default_back(self, project: ProjectBuilder) -> None:
-        project.write('.gitignore', '!.github/\n')
+    def test_project_can_bring_a_default_back(self, restoring_project: ProjectBuilder) -> None:
+        walker = ProjectWalker(root=restoring_project.root)
 
-        found = list_walked(ProjectWalker(root=project.root), project.root)
+        found = list_walked(walker, walker.root)
 
         assert found == {'.gitignore', 'a.py', '.github/b.py'}

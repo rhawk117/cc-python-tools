@@ -39,7 +39,10 @@ type SequenceBindings = dict[str, list[object]]
 
 
 def render_bound_node(node: object) -> str:
-    return ast.unparse(node) if isinstance(node, ast.AST) else str(node)
+    if isinstance(node, ast.AST):
+        return ast.unparse(node)
+
+    return str(node)
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)

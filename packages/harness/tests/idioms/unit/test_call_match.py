@@ -62,7 +62,8 @@ class TestStrategyCallRules:
     def test_regex_flagged_for_unicode_classes_without_ascii_flag(
         self, rule_catalog: RuleCatalog, *, pieces: list[str], ascii_flag: bool
     ) -> None:
-        pattern = ('(?a)' if ascii_flag else '') + ''.join(pieces)
+        prefix = '(?a)' if ascii_flag else ''
+        pattern = prefix + ''.join(pieces)
         source = f'import hypothesis.strategies as st\nst.from_regex(r{pattern!r})\n'
         unicode_class = re.search(r'\\[dws]', pattern) is not None
         expected = int(unicode_class and not ascii_flag)

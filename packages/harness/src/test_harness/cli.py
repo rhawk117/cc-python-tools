@@ -8,7 +8,7 @@ findings, 2 a command could not run.
 import argparse
 from dataclasses import dataclass
 from enum import IntEnum
-from itertools import islice
+from itertools import chain, islice
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal, Protocol, runtime_checkable
 
@@ -99,7 +99,9 @@ class CheckCommand:
         )
         report = checker.check(files)
         context.emit(report)
-        return ExitCode.FINDINGS if report.has_errors else ExitCode.CLEAN
+        if report.has_errors:
+            return ExitCode.FINDINGS
+        return ExitCode.CLEAN
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -175,7 +177,7 @@ class ReplayCommand:
             tests=tuple(self.tests),
         )
         try:
-            results = replay.replay_commits([*commits, *found])
+            results = replay.replay_commits(list(chain(commits, found)))
         except CarryChangesError as problem:
             return context.refuse(problem)
         context.emit(ReplayReport(results=results))

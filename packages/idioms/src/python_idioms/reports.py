@@ -5,14 +5,14 @@ JSON writer prints one array, empty when nothing was found, so an agent can alwa
 decode the output whole.
 """
 
-from enum import StrEnum, auto
 from itertools import groupby
 from operator import attrgetter
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Literal, Protocol, runtime_checkable
 
 import msgspec
 import msgspec.json
 
+from python_idioms.domain import Category
 from python_idioms.markdown import DOCUMENT_RENDERER
 from python_idioms.rules import Severity
 
@@ -21,10 +21,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 
-class ReportFormat(StrEnum):
-    TEXT = auto()
-    JSON = auto()
-    MARKDOWN = auto()
+type ReportFormat = Literal['text', 'json', 'markdown']
 
 
 class FindingReport(msgspec.Struct, frozen=True, kw_only=True):
@@ -34,7 +31,7 @@ class FindingReport(msgspec.Struct, frozen=True, kw_only=True):
     end_line: int
     end_column: int
     rule: str
-    category: str
+    category: Category | Literal['syntax']
     severity: Severity
     intent: str
     matched: str
@@ -75,7 +72,10 @@ class ReportWriter(Protocol):
 class TextReportWriter:
     def render_report(self, report: FindingReport) -> str:
         heading = f'{report.location}\t{report.rule}\t{report.intent}'
-        return f'{heading}\n\twrite: {report.write}\n' if report.write else f'{heading}\n'
+        if report.write:
+            return f'{heading}\n\twrite: {report.write}\n'
+
+        return f'{heading}\n'
 
     def render_reports(self, reports: Sequence[FindingReport]) -> str:
         return ''.join(map(self.render_report, reports))
@@ -114,7 +114,7 @@ class MarkdownReportWriter:
 
 def create_report_writers() -> dict[ReportFormat, ReportWriter]:
     return {
-        ReportFormat.TEXT: TextReportWriter(),
-        ReportFormat.JSON: JsonReportWriter(),
-        ReportFormat.MARKDOWN: MarkdownReportWriter(),
+        'text': TextReportWriter(),
+        'json': JsonReportWriter(),
+        'markdown': MarkdownReportWriter(),
     }

@@ -19,7 +19,7 @@ import argparse
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Self, TextIO
+from typing import TYPE_CHECKING, Self, TextIO, get_args
 
 from python_idioms.checker import CatalogVerification, IdiomChecker
 from python_idioms.errors import IdiomCheckError
@@ -77,7 +77,10 @@ class IdiomCommands:
         reports = self.idiom_checker.find_reports(paths)
         report_writer = self.report_writers[report_format]
         self.streams.write_output(report_writer.render_reports(reports))
-        return 1 if reports else 0
+        if reports:
+            return 1
+
+        return 0
 
     def run_verify(self, reference_path: Path) -> int:
         verification = CatalogVerification(
@@ -89,7 +92,10 @@ class IdiomCommands:
         self.streams.write_error(''.join(f'{issue}\n' for issue in issues))
         rule_count = len(self.idiom_checker.catalog.rules)
         self.streams.write_output(f'rules: {rule_count}\tissues: {len(issues)}\n')
-        return 1 if issues else 0
+        if issues:
+            return 1
+
+        return 0
 
     def run_table(self) -> int:
         self.streams.write_output(render_reference_table(self.idiom_checker.catalog))
@@ -110,9 +116,8 @@ def create_parser() -> argparse.ArgumentParser:
     check_parser.add_argument('paths', type=Path, nargs='+')
     check_parser.add_argument(
         '--format',
-        type=ReportFormat,
-        choices=list(ReportFormat),
-        default=ReportFormat.TEXT,
+        choices=get_args(ReportFormat.__value__),
+        default='text',
     )
     commands.add_parser('verify', help='test every rule and the reference table')
     commands.add_parser('table', help='print the reference table as Markdown')

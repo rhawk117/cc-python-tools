@@ -25,8 +25,10 @@ GIT_ONLY_SYNTAX = re.compile(r'\\(?P<escaped>.)|\[\^')
 
 
 def translate_syntax(found: re.Match[str]) -> str:
-    escaped = found['escaped']
-    return escape(escaped) if escaped else '[!'
+    if escaped := found['escaped']:
+        return escape(escaped)
+
+    return '[!'
 
 
 def strip_markers(pattern: str) -> str:
@@ -113,7 +115,10 @@ def read_inherited_rules(top: Path, start: Path) -> IgnoreRules:
         rules.ignores(folder, is_folder=True)
         for rules, folder in zip(levels, lineage, strict=False)
     )
-    return IgnoreRules() if is_ignored else levels[-2]
+    if is_ignored:
+        return IgnoreRules()
+
+    return levels[-2]
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)

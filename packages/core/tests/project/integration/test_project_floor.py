@@ -1,12 +1,20 @@
 from pathlib import Path
+from string import ascii_lowercase
 
 import pytest
+from hypothesis import example, given
+from hypothesis import strategies as st
 from python_agent_tools_core.exception import VersionRequiredError
 from python_agent_tools_core.project import PROJECT_ROOT_VARIABLE, resolve_floor
 from python_agent_tools_core.version import PythonVersion
 
 
 class TestResolveFloor:
+    unusable_requires_python = st.one_of(
+        st.integers().map(str),
+        st.text(alphabet=ascii_lowercase, min_size=1).map('"{}"'.format),
+    )
+
     @pytest.fixture
     def environment(self, tmp_path: Path) -> dict[str, str]:
         return {PROJECT_ROOT_VARIABLE: str(tmp_path)}
@@ -33,16 +41,17 @@ class TestResolveFloor:
         assert isinstance(resolve_floor(environment), VersionRequiredError)
 
     def test_a_pyproject_that_is_not_utf8_asks_for_version(
-        self, environment: dict[str, str]
+        self, undecodable_environment: dict[str, str]
     ) -> None:
-        root = environment[PROJECT_ROOT_VARIABLE]
-        Path(root).joinpath('pyproject.toml').write_bytes(b'[project]\nname = "\xff\xfe"\n')
-        assert isinstance(resolve_floor(environment), VersionRequiredError)
+        assert isinstance(resolve_floor(undecodable_environment), VersionRequiredError)
 
-    @pytest.mark.parametrize('requires_python', ['3', '"nonsense"'])
+    @given(requires_python=unusable_requires_python)
+    @example(requires_python='3').via('not-a-string')
+    @example(requires_python='"nonsense"').via('not-a-range')
     def test_an_unusable_requires_python_asks_for_version(
-        self, environment: dict[str, str], requires_python: str
+        self, tmp_path_factory: pytest.TempPathFactory, *, requires_python: str
     ) -> None:
+        environment = {PROJECT_ROOT_VARIABLE: str(tmp_path_factory.mktemp('project'))}
         self.write_pyproject(environment, f'[project]\nrequires-python = {requires_python}\n')
         assert isinstance(resolve_floor(environment), VersionRequiredError)
 

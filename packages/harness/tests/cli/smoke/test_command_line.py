@@ -29,6 +29,12 @@ def streams() -> CapturedStreams:
     return CapturedStreams(stdout=io.StringIO(), stderr=io.StringIO())
 
 
+def assert_cannot_run(arguments: list[str], streams: CapturedStreams, message: str) -> None:
+    exit_code = main(arguments, std=streams.std)
+    assert exit_code == ExitCode.CANNOT_RUN
+    assert message in streams.stderr.getvalue()
+
+
 class TestCheckCommand:
     @pytest.fixture
     def flawed_suite(self, tmp_path: Path) -> Path:
@@ -78,9 +84,8 @@ class TestCheckCommand:
     def test_malformed_config_stops_with_cannot_run(
         self, malformed_config: Path, streams: CapturedStreams
     ) -> None:
-        exit_code = main(['check', '--root', str(malformed_config)], std=streams.std)
-        assert exit_code == ExitCode.CANNOT_RUN
-        assert '.property-tests.yaml' in streams.stderr.getvalue()
+        arguments = ['check', '--root', str(malformed_config)]
+        assert_cannot_run(arguments, streams, '.property-tests.yaml')
 
     def test_disabled_rules_do_not_report(
         self, lenient_config: Path, streams: CapturedStreams
@@ -92,9 +97,7 @@ class TestCheckCommand:
         self, flawed_suite: Path, streams: CapturedStreams
     ) -> None:
         arguments = ['check', '--root', str(flawed_suite), 'no/such/dir']
-        exit_code = main(arguments, std=streams.std)
-        assert exit_code == ExitCode.CANNOT_RUN
-        assert 'no such file or folder' in streams.stderr.getvalue()
+        assert_cannot_run(arguments, streams, 'no such file or folder')
 
 
 class TestRulesCommand:
@@ -174,9 +177,8 @@ class TestValueCommands:
         self, bounded_project: SampleRepository, streams: CapturedStreams
     ) -> None:
         outside = str(bounded_project.root.parent.joinpath('elsewhere.py'))
-        exit_code = main(self.mutants_arguments(bounded_project.root, outside), std=streams.std)
-        assert exit_code == ExitCode.CANNOT_RUN
-        assert 'outside the repository root' in streams.stderr.getvalue()
+        arguments = self.mutants_arguments(bounded_project.root, outside)
+        assert_cannot_run(arguments, streams, 'outside the repository root')
 
     def test_unknown_commit_stops_with_cannot_run(
         self, bounded_project: SampleRepository, streams: CapturedStreams
@@ -189,14 +191,10 @@ class TestValueCommands:
             'nope',
             'tests',
         ]
-        exit_code = main(arguments, std=streams.std)
-        assert exit_code == ExitCode.CANNOT_RUN
-        assert "no commit named 'nope'" in streams.stderr.getvalue()
+        assert_cannot_run(arguments, streams, "no commit named 'nope'")
 
     def test_outside_a_repository_stops_with_cannot_run(
         self, tmp_path: Path, streams: CapturedStreams
     ) -> None:
         arguments = ['replay', '--root', str(tmp_path), '--commit', 'HEAD', 'tests']
-        exit_code = main(arguments, std=streams.std)
-        assert exit_code == ExitCode.CANNOT_RUN
-        assert 'not inside a git repository' in streams.stderr.getvalue()
+        assert_cannot_run(arguments, streams, 'not inside a git repository')

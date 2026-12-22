@@ -9,10 +9,12 @@ since changing them rarely changes behaviour a test can observe.
 import ast
 from dataclasses import dataclass, field
 from itertools import islice
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Literal, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
+
+type MutantKind = Literal['comparison', 'arithmetic', 'boolean', 'constant', 'return']
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -25,7 +27,7 @@ class Replacement:
 @runtime_checkable
 class MutationOperator(Protocol):
     @property
-    def kind(self) -> str: ...
+    def kind(self) -> MutantKind: ...
 
     def propose(self, node: ast.AST) -> Iterator[Replacement]: ...
 
@@ -62,7 +64,7 @@ def arithmetic_swaps() -> dict[type[ast.operator], type[ast.operator]]:
 
 @dataclass(slots=True, kw_only=True, frozen=True)
 class ComparisonSwap:
-    kind: str = 'comparison'
+    kind: MutantKind = 'comparison'
     swaps: dict[type[ast.cmpop], type[ast.cmpop]] = field(default_factory=comparison_swaps)
 
     def propose(self, node: ast.AST) -> Iterator[Replacement]:
@@ -78,7 +80,7 @@ class ComparisonSwap:
 
 @dataclass(slots=True, kw_only=True, frozen=True)
 class ArithmeticSwap:
-    kind: str = 'arithmetic'
+    kind: MutantKind = 'arithmetic'
     swaps: dict[type[ast.operator], type[ast.operator]] = field(default_factory=arithmetic_swaps)
 
     def propose(self, node: ast.AST) -> Iterator[Replacement]:
@@ -94,7 +96,7 @@ class ArithmeticSwap:
 
 @dataclass(slots=True, kw_only=True, frozen=True)
 class BooleanSwap:
-    kind: str = 'boolean'
+    kind: MutantKind = 'boolean'
 
     def propose(self, node: ast.AST) -> Iterator[Replacement]:
         if not isinstance(node, ast.BoolOp):
@@ -117,7 +119,7 @@ def bumped_constant(value: object) -> object | None:
 
 @dataclass(slots=True, kw_only=True, frozen=True)
 class ConstantBump:
-    kind: str = 'constant'
+    kind: MutantKind = 'constant'
 
     def propose(self, node: ast.AST) -> Iterator[Replacement]:
         if not isinstance(node, ast.Constant):
@@ -132,7 +134,7 @@ class ConstantBump:
 
 @dataclass(slots=True, kw_only=True, frozen=True)
 class ReturnNone:
-    kind: str = 'return'
+    kind: MutantKind = 'return'
 
     def propose(self, node: ast.AST) -> Iterator[Replacement]:
         if not isinstance(node, ast.Return) or node.value is None:
@@ -163,14 +165,16 @@ class MutationSite:
 
     @property
     def line(self) -> int:
-        return self.node.lineno if isinstance(self.node, ast.stmt | ast.expr) else 0
+        if isinstance(self.node, ast.stmt | ast.expr):
+            return self.node.lineno
+        return 0
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
 class Mutant:
     node_index: int
     line: int
-    kind: str
+    kind: MutantKind
     replacement: Replacement
     source: str
 
