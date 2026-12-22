@@ -11,9 +11,9 @@ from hypothesis import strategies as st
 from python_agent_hooks.edits import TextChange
 from python_agent_hooks.payload import (
     AskAnswer,
+    ContextAnswer,
     HookHandler,
     HookInput,
-    NoteAnswer,
     parse_hook_input,
 )
 from python_agent_hooks.suppressions import SuppressionHandler, SuppressionPolicy
@@ -235,9 +235,10 @@ class TestEditOfAFileOnDisk:
         assert self.answer(hook_input) is None
 
 
-class TestNoteAnswer:
+class TestContextAnswer:
     def test_document_adds_context_without_a_permission_decision(self) -> None:
-        assert NoteAnswer(additional_context='note').document == {
+        answer = ContextAnswer(event='PreToolUse', additional_context='note')
+        assert answer.document == {
             'hookSpecificOutput': {
                 'hookEventName': 'PreToolUse',
                 'additionalContext': 'note',

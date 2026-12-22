@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 import pytest
 from hypothesis import example, given
 from hypothesis import strategies as st
-from python_agent_hooks.payload import AskAnswer, HookInput, NoteAnswer
+from python_agent_hooks.payload import AskAnswer, ContextAnswer, HookInput
 from python_agent_hooks.shell_commands import ShellHandler
 from python_agent_hooks.shell_parsing import parse_shell_commands
 
@@ -172,7 +172,9 @@ class TestBarePythonNote:
     @example(command='python x.py').via('regression: bare python in a uv project')
     @given(command=noted_commands)
     def test_bare_python_gets_the_uv_run_note(self, *, command: str, uv_project: Path) -> None:
-        assert isinstance(answer_in(uv_project, command), NoteAnswer)
+        answer = answer_in(uv_project, command)
+        assert isinstance(answer, ContextAnswer)
+        assert answer.event == 'PreToolUse'
 
     @given(command=quiet_commands)
     def test_python_mentions_and_uv_run_get_no_note(
@@ -182,7 +184,7 @@ class TestBarePythonNote:
 
     def test_note_names_uv_run_python(self, uv_project: Path) -> None:
         answer = answer_in(uv_project, 'python x.py')
-        assert isinstance(answer, NoteAnswer)
+        assert isinstance(answer, ContextAnswer)
         assert 'uv run python' in answer.additional_context
 
     def test_bare_python_outside_a_uv_project_gets_no_note(self, tmp_path: Path) -> None:

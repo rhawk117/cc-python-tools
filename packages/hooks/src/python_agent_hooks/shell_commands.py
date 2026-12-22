@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 from python_agent_tools_core.toolchain import read_toolchain
 
-from python_agent_hooks.payload import AskAnswer, NoteAnswer
+from python_agent_hooks.payload import AskAnswer, ContextAnswer
 from python_agent_hooks.shell_parsing import parse_shell_commands
 
 if TYPE_CHECKING:
@@ -68,6 +68,6 @@ class ShellHandler:
             return AskAnswer(reason=ASK_REASON)
 
         if any(map(is_bare_python, commands)) and read_toolchain(self.project_dir).uv:
-            return NoteAnswer(additional_context=NOTE_TEXT)
+            return ContextAnswer(event='PreToolUse', additional_context=NOTE_TEXT)
 
         return None

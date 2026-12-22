@@ -2,9 +2,11 @@
 
 import json
 from dataclasses import dataclass
-from typing import Protocol, runtime_checkable
+from typing import Literal, Protocol, runtime_checkable
 
 TOOL_TEXT_FIELDS = ('file_path', 'command', 'content', 'old_string', 'new_string')
+
+type ContextEvent = Literal['PreToolUse', 'PostToolUse']
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -21,25 +23,13 @@ class HookInput:
 
 @dataclass(slots=True, kw_only=True, frozen=True)
 class ContextAnswer:
+    event: ContextEvent
     additional_context: str
 
     @property
     def document(self) -> dict[str, dict[str, str]]:
         output = {
-            'hookEventName': 'PostToolUse',
-            'additionalContext': self.additional_context,
-        }
-        return {'hookSpecificOutput': output}
-
-
-@dataclass(slots=True, kw_only=True, frozen=True)
-class NoteAnswer:
-    additional_context: str
-
-    @property
-    def document(self) -> dict[str, dict[str, str]]:
-        output = {
-            'hookEventName': 'PreToolUse',
+            'hookEventName': self.event,
             'additionalContext': self.additional_context,
         }
         return {'hookSpecificOutput': output}
@@ -59,12 +49,17 @@ class AskAnswer:
         return {'hookSpecificOutput': output}
 
 
-type HookAnswer = ContextAnswer | NoteAnswer | AskAnswer
+type HookAnswer = ContextAnswer | AskAnswer
 
 
 @runtime_checkable
 class HookHandler(Protocol):
     async def handle(self, hook_input: HookInput) -> HookAnswer | None: ...
+
+
+def read_texts(source: dict[object, object], names: tuple[str, ...]) -> dict[str, str] | None:
+    texts = {name: text for name in names if isinstance(text := source.get(name, ''), str)}
+    return texts if len(texts) == len(names) else None
 
 
 def parse_hook_input(payload: bytes) -> HookInput | None:
@@ -80,24 +75,10 @@ def parse_hook_input(payload: bytes) -> HookInput | None:
     if not isinstance(tool_input, dict):
         return None
 
-    tool_name = document.get('tool_name', '')
-    cwd = document.get('cwd', '')
+    envelope = read_texts(document, ('tool_name', 'cwd'))
+    texts = read_texts(tool_input, TOOL_TEXT_FIELDS)
     replace_all = tool_input.get('replace_all', False)
-    texts = {name: tool_input.get(name, '') for name in TOOL_TEXT_FIELDS}
-
-    if not all(isinstance(text, str) for text in (tool_name, cwd, *texts.values())):
+    if envelope is None or texts is None or not isinstance(replace_all, bool):
         return None
 
-    if not isinstance(replace_all, bool):
-        return None
-
-    return HookInput(
-        tool_name=tool_name,
-        cwd=cwd,
-        replace_all=replace_all,
-        file_path=texts['file_path'],
-        command=texts['command'],
-        content=texts['content'],
-        old_string=texts['old_string'],
-        new_string=texts['new_string'],
-    )
+    return HookInput(**envelope, **texts, replace_all=replace_all)

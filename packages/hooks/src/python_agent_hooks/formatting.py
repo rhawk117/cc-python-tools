@@ -126,6 +126,9 @@ class FormatHandler:
 
         changed = read_content(target) != content
         if changed and formatting.exit_code < self.options.failure_exit_code:
-            return ContextAnswer(additional_context=self.options.formatted_notice)
+            return ContextAnswer(
+                event='PostToolUse',
+                additional_context=self.options.formatted_notice,
+            )
 
-        return ContextAnswer(additional_context=formatting.failure)
+        return ContextAnswer(event='PostToolUse', additional_context=formatting.failure)

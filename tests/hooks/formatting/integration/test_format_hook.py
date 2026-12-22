@@ -69,7 +69,7 @@ class TestFailedRun:
         project = create_stand_in_project(tmp_path_factory, run.script)
         answer = self.format_source(project, project.write_source('module.py'))
         failure = f'ruff format exited {run.exit_code}: no error output'
-        assert answer == ContextAnswer(additional_context=failure)
+        assert answer == ContextAnswer(event='PostToolUse', additional_context=failure)
 
     def test_unreadable_file_reports_the_failure(
         self, tmp_path_factory: pytest.TempPathFactory
@@ -78,7 +78,9 @@ class TestFailedRun:
         source = project.write_source('module.py')
         source.chmod(0o000)
         answer = self.format_source(project, source)
-        assert answer == ContextAnswer(additional_context='ruff format exited 2: no error output')
+        assert answer == ContextAnswer(
+            event='PostToolUse', additional_context='ruff format exited 2: no error output'
+        )
 
 
 class TestFormatHook:
