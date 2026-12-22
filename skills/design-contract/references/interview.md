@@ -76,7 +76,7 @@ class ImportOrders:
     def execute(self, orders: Iterable[OrderDraft]) -> ImportResult: ...
 ```
 
-Writing the test that a batch containing one ID twice exposed the problem: the result has to say which occurrence was accepted and which was the duplicate, and a one-shot iterable cannot be revisited safely to match outcomes to inputs.
+Working through a batch that contains one ID twice exposed the problem: the result has to say which occurrence was accepted and which was the duplicate, and a one-shot iterable cannot be revisited safely to match outcomes to inputs.
 
 The follow-up question was: "Must the caller recover by original input position, or is the order ID alone enough?" The answer was: original position is required.
 

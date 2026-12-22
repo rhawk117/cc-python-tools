@@ -2,10 +2,10 @@
 
 Write the contract file with this template after the user has accepted the declarations. It is a design record that a plan points to through `contract_file`. Keep the section headings and the field names, and write `none` where a field does not apply.
 
-````markdown
+```markdown
 # Contract: <operation>
 
-- **Status:** ready
+- **Status:** `ready | blocked`
 - **Operation:** `<domain operation>`
 - **Caller:** `<consumer>`
 - **Vocabulary:** `<term: meaning pairs>`
@@ -30,6 +30,10 @@ For each component, record:
 - **Precondition:** `<condition>`
 - **Postcondition:** `<observable result>`
 - **Side effects:** `<effects or none>`
+- **Errors:** `<each error class and the condition that raises it>`
+- **Dependency direction:** `<caller to use case to domain and ports, adapters to ports>`
+- **Concurrency:** `<whether calls may overlap and which state they share>`
+- **Compatibility:** `<existing callers or data the change must keep working>`
 
 ## Outcomes and ownership
 
@@ -55,7 +59,7 @@ Keep these four apart. Do not reuse one representation for two of them.
 - **Interface shown to user:** `true | false`
 - **Consequential choices accepted:** `true | false`
 - **Unresolved:** `<choice and whether it blocks implementation, or none>`
-````
+```
 
 ## Worked example: batch import
 
@@ -66,9 +70,26 @@ A repository protocol is justified because persistence is owned by the caller an
 Filled in, the declarations section reads:
 
 ```python
+from collections.abc import Sequence
+from dataclasses import dataclass
+from enum import StrEnum
+from typing import Protocol
+
+
+@dataclass(frozen=True, slots=True)
+class OrderDraft:
+    order_id: str
+
+
 @dataclass(frozen=True, slots=True)
 class ImportOrdersRequest:
     orders: Sequence[OrderDraft]
+
+
+class ItemOutcomeKind(StrEnum):
+    ACCEPTED = 'accepted'
+    DUPLICATE = 'duplicate'
+    REJECTED = 'rejected'
 
 
 @dataclass(frozen=True, slots=True)
@@ -76,6 +97,24 @@ class ItemOutcome:
     input_index: int
     order_id: str
     kind: ItemOutcomeKind
+
+
+@dataclass(frozen=True, slots=True)
+class ImportResult:
+    items: tuple[ItemOutcome, ...]
+
+    @property
+    def partial_success(self) -> bool: ...
+
+
+class DependencyFailureError(Exception):
+    def __init__(self, operation: str, *, retry_is_safe: bool) -> None: ...
+
+
+class OrderRepository(Protocol):
+    def find_existing(self, order_ids: set[str]) -> set[str]: ...
+
+    def add(self, order: OrderDraft) -> None: ...
 
 
 class ImportOrders:

@@ -9,20 +9,22 @@ allowed-tools:
   - Read
   - Grep
   - Glob
-  - Write
   - AskUserQuestion
+disallowed-tools:
+  - Edit
+  - NotebookEdit
 ---
 
 # Design contract
 
 This skill turns a request into a contract a caller can use before any code exists: importable public types, exact signatures, the errors each one raises, and the rules behind them. It shows the declarations to the user, gets their approval, and then writes one Markdown contract file. A plan records that file as its `contract_file`.
 
-The skill edits no project code. Its only write is the contract file.
+The skill edits no project code. It writes only under `.python-agent-tools/`: the contract file and, when it is missing, that folder's `.gitignore`.
 
 ## Inputs
 
 - The request: the operation, its caller, one accepted example and one example that must be rejected. When any of these is missing, ask through AskUserQuestion in one call.
-- Repository evidence: Read, Grep and Glob the code the contract touches, and record what you found in the contract. Do not design against a guess about existing code.
+- Repository evidence: Read, Grep and Glob the code the contract touches, and record what you found in the contract. Do not design against a guess about existing code. Take the Python version and the check commands from the project's configuration, instruction files and CI.
 - Skip every question the request or the repository already answers, and record that evidence instead.
 
 ## Workflow
@@ -66,7 +68,7 @@ class ImportOrders:
     def execute(self, request: ImportOrdersRequest) -> ImportResult: ...
 ```
 
-Explain why each boundary exists, who constructs it, and which side owns transactions and error translation. Then ask through AskUserQuestion: accept, adjust, or stop. Ask about a choice only where an alternative changes caller behavior or dependency ownership. Do not write the file until the user accepts.
+Explain why each boundary exists, who constructs it, and which side owns transactions and error translation. Then ask through AskUserQuestion: accept, adjust, or stop. Ask about a choice only where an alternative changes caller behavior or dependency ownership. Write no file until the user accepts. On stop, write nothing and say that no contract file exists.
 
 ### 5. Check caller ergonomics
 
@@ -74,9 +76,11 @@ Walk the representative caller through normal use and through expected recovery,
 
 ### 6. Write the contract file
 
-After the user accepts, write one file, `.python-agent-tools/contracts/<name>.md`, where `<name>` is a short kebab-case name for the operation. Use the template in `references/contract-format.md`, with status `ready`, and fill every section or write `none`. List each unresolved choice and say whether it blocks implementation.
+After the user accepts, make sure the folder ignores itself in git, as the plugin's commands do: when `.python-agent-tools/.gitignore` does not exist, write it with the single line `*`, and leave an existing one unchanged.
 
-If the file already exists, ask through AskUserQuestion before replacing it. Leave the file unstaged and uncommitted.
+Then write one contract file, `.python-agent-tools/contracts/<name>.md`, where `<name>` is a short kebab-case name for the operation. Use the template in `references/contract-format.md` and fill every section or write `none`. List each unresolved choice and say whether it blocks implementation. The status is `blocked` when any of them does, and `ready` otherwise.
+
+If the contract file already exists, ask through AskUserQuestion before replacing it.
 
 ### 7. Print the path
 
@@ -85,7 +89,7 @@ End the chat summary with the path of the contract file, relative to the project
 ## Done when
 
 - the user has accepted the declarations shown in step 4;
-- the contract file exists, has status `ready`, and keeps partial success, duplicate, expected rejection and dependency failure as separate entries;
+- the contract file exists, has status `ready` or `blocked`, and keeps partial success, duplicate, expected rejection and dependency failure as separate entries;
 - every unresolved choice is listed, with whether it blocks implementation;
 - the path has been printed.
 
