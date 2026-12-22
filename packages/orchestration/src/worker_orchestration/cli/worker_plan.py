@@ -5,7 +5,8 @@ start     check the plan, record the working tree as the baseline, print the wav
 brief     print one slice's brief, ready to hand to its worker agent
 scope     list the files changed since start: in the slice, in other slices, and
           outside the plan
-project   print the project's detected tools and the check commands to put in a plan
+project   say whether the folder is in git, then find the uv project at or above it and
+          print its tools and the check commands to put in a plan
 
 The plan defaults to .python-agent-tools/plan.yaml at the repository root. Exit codes:
 0 done, 1 the plan has problems or files changed outside it, 2 the command could not
@@ -45,6 +46,8 @@ from worker_orchestration.workspace.state import decode_document
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
+
+    from python_agent_tools_core.toolchain import Toolchain
 
     from worker_orchestration.plans.graph import Waves
     from worker_orchestration.workspace.state import StateFolder
@@ -187,13 +190,29 @@ class ScopeCommand:
         return ExitCode.PROBLEMS if scope_report.strayed else ExitCode.CLEAN
 
 
+def find_uv_project(start: Path, last: Path | None) -> tuple[Path, Toolchain] | None:
+    folders = (start, *start.parents)
+    if last in folders:
+        folders = folders[: folders.index(last) + 1]
+
+    if locked := next((f for f in folders if f.joinpath(UV_LOCK_NAME).is_file()), None):
+        return locked, read_toolchain(locked)
+
+    candidates = ((folder, read_toolchain(folder)) for folder in folders)
+    return next((found for found in candidates if found[1].uv), None)
+
+
 @dataclass(slots=True, kw_only=True, frozen=True)
 class ProjectCommand:
     root: Path
 
     def run(self, std: StandardIO) -> ExitCode:
-        toolchain = read_toolchain(self.root)
-        if not toolchain.uv:
+        workspace = GitWorkspace.discover(self.root)
+        repository_root = workspace.root if isinstance(workspace, GitWorkspace) else None
+        answer = 'yes' if repository_root else 'no'
+        std.write_line(f'git repository: {answer}')
+        found = find_uv_project(self.root, repository_root)
+        if found is None:
             std.write_error(
                 f'worker-plan: only uv projects are supported: {self.root} has no '
                 f'{UV_LOCK_NAME}, {UV_SETTINGS_NAME} or [tool.{UV_TABLE}] table; '
@@ -201,6 +220,8 @@ class ProjectCommand:
             )
             return ExitCode.CANNOT_RUN
 
+        folder, toolchain = found
+        std.write_line(f'project folder: {folder} (run the check commands there)')
         std.write_line(describe_project(ProjectChecks(toolchain=toolchain)))
         return ExitCode.CLEAN
 

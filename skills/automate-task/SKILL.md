@@ -24,11 +24,11 @@ Say the task in two or three sentences, with every technical choice the user has
 
 ## 2. Check for a project
 
-Run `worker-plan project`.
+Run `worker-plan project`. It prints `git repository: yes` or `git repository: no`, whether or not it finds a uv project.
 
-- Exit 0: a uv project. The check commands it prints join the plan in step 6.
+- Exit 0: a uv project, in the folder named on the `project folder:` line. The check commands it prints run in that folder, and join the plan in step 6.
 - Any other exit: no uv project here. Say so in one line and go on. The script declares its own Python version and dependencies, so the recipe's project stop is skipped; uv is still needed to run the script.
-- Output `PATH is not inside a git repository`: the folder is not a git repository, and step 6 takes its no-git path.
+- `git repository: no`, with either exit: the folder is not a git repository, and step 6 takes its no-git path.
 
 ## 3. Choose the kind of task
 
@@ -67,7 +67,7 @@ If `.python-agent-tools/.gitignore` does not exist, create it with one line, `*`
 
 ## 6. Enter the recipe at build
 
-With a git repository, write `.python-agent-tools/plan.yaml` with:
+When step 2 printed `git repository: yes`, write `.python-agent-tools/plan.yaml` with:
 
 - `goal`, one sentence;
 - `conventions`, the choice from step 4 (`plugin` when there is no project);
@@ -75,13 +75,13 @@ With a git repository, write `.python-agent-tools/plan.yaml` with:
 - `contract_file` set to the contract path;
 - `stages: [contract, build]`, plus `review` when the user wants a review and there is a uv project;
 - `reuse` naming the template, `${CLAUDE_SKILL_DIR}/assets/script.template.py`;
-- `check_commands`: `uv run ${CLAUDE_SKILL_DIR}/scripts/check_script.py SCRIPT` and `uv run SCRIPT --help`, plus the commands `worker-plan project` printed in a uv project.
+- `check_commands`: `uv run ${CLAUDE_SKILL_DIR}/scripts/check_script.py SCRIPT` and `uv run SCRIPT --help`, plus, in a uv project, the commands `worker-plan project` printed, each written as `cd FOLDER && COMMAND` with the folder from its `project folder:` line.
 
 A brief does not expand `${CLAUDE_SKILL_DIR}`. Write the absolute path of this skill's folder in place of the variable in every plan command and in `reuse`.
 
 Run `worker-plan check`, fix every problem it reports, and show the user the slice's files and its done check. The brief accepted in step 5 is the approval of this one-slice plan. Then follow `${CLAUDE_PLUGIN_ROOT}/skills/implement/references/recipe.md` from `## Enter at build`. The contract stage is already done, so the recipe starts at build.
 
-**No git repository.** Every `worker-plan` command exits 2 with `PATH is not inside a git repository`. Then write no plan and run no `worker-plan` command. Hand one `python-agent-tools:python-worker` a brief written by hand, with these lines: `Goal:`, `Files:`, `Conventions:` (always `plugin` here), `Check commands:` (the two script commands with the absolute path), `Contract file:`, `Behavior:` and `Done when:`. Then run the check commands yourself. Never run `git init` for the user; say the folder is not a repository and the plan was skipped.
+**No git repository.** When step 2 printed `git repository: no`, the other `worker-plan` commands cannot run: each exits 2 with `PATH is not inside a git repository`. Write no plan and run no `worker-plan` command. Hand one `python-agent-tools:python-worker` a brief written by hand, with these lines: `Goal:`, `Files:`, `Conventions:` (always `plugin` here), `Check commands:` (the two script commands with the absolute path), `Contract file:`, `Behavior:` and `Done when:`. Then run the check commands yourself. Never run `git init` for the user; say the folder is not a repository and the plan was skipped.
 
 ## 7. Run and report
 
