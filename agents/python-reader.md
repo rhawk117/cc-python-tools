@@ -30,7 +30,7 @@ PY
 - Find text with Grep and files with Glob first (and `ast-grep` through Bash when installed), then parse the files you found.
 - Print summaries and counts before details, and keep each script's output under about 200 lines.
 
-The facts tools answer some questions faster than a script, so prefer them when they fit. Paths are relative to the project root, and each returns a summary unless `detail=full` is asked for.
+The facts tools answer some questions faster than a script, so prefer them when they fit. Paths are relative to the project root. `collect_python_facts` and `map_python_calls` return a summary unless `detail=full` is asked for.
 
 - `collect_python_facts` lists the mechanical facts of whole modules (definitions, imports, decorators, asserts) by line and kind. Use it for a broad survey of a module.
 - `map_python_calls` lists who references a symbol or module. Use it instead of a text search when the question is who uses something.

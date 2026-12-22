@@ -18,6 +18,10 @@ EDITING_TOOLS = frozenset({'Edit', 'Write', 'NotebookEdit'})
 REVIEWER_FORBIDDEN_TOOLS = frozenset({'Bash', 'Edit', 'Write', 'NotebookEdit'})
 
 
+def select_mcp_tool_names(frontmatter: Frontmatter) -> frozenset[str]:
+    return frozenset(name for name in frontmatter.tool_names if name.startswith('mcp__'))
+
+
 class TestReviewAgents:
     @pytest.fixture
     def reader(self, repository_root: Path) -> Frontmatter:
@@ -40,14 +44,16 @@ class TestReviewAgents:
         self, reader: Frontmatter, facts_tool_prefix: str
     ) -> None:
         listed = await server.list_tools()
-        assert reader.select_mcp_tools(facts_tool_prefix) == {tool.name for tool in listed}
+        expected = {facts_tool_prefix + tool.name for tool in listed}
+        assert select_mcp_tool_names(reader) == expected
 
     async def test_reviewer_lists_only_a_facts_tool_the_server_provides(
         self, reviewer: Frontmatter, facts_tool_prefix: str
     ) -> None:
         listed = await server.list_tools()
         provided = {tool.name for tool in listed}
-        assert reviewer.select_mcp_tools(facts_tool_prefix) == {'check_citations'} & provided
+        expected = {facts_tool_prefix + name for name in {'check_citations'} & provided}
+        assert select_mcp_tool_names(reviewer) == expected
 
     def test_reader_has_no_editing_tool(self, reader: Frontmatter) -> None:
         assert reader.tool_names.isdisjoint(EDITING_TOOLS)
