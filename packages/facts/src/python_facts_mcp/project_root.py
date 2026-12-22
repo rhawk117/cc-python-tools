@@ -1,10 +1,13 @@
 """Paths and Python files the facts tools may read, held inside the project root."""
 
-from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from python_agent_tools_core.exception import PythonAgentToolsError
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 IGNORED_DIRECTORY_NAMES = frozenset({'__pycache__', 'build', 'dist', 'node_modules', 'venv'})
 
@@ -25,7 +28,8 @@ def walk_python_files(base: Path, *, root: Path) -> Iterator[Path]:
     for directory, subdirectories, filenames in base.walk():
         subdirectories[:] = [name for name in subdirectories if not is_skipped_directory_name(name)]
         candidates = (directory.joinpath(name) for name in filenames if name.endswith('.py'))
-        yield from (path for path in candidates if path.resolve().is_relative_to(root))
+        existing = filter(Path.is_file, candidates)
+        yield from (path for path in existing if path.resolve().is_relative_to(root))
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)

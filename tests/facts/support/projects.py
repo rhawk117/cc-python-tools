@@ -1,7 +1,10 @@
 """Builder for a temporary Python project: named files written under one root directory."""
 
 from dataclasses import dataclass
-from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)

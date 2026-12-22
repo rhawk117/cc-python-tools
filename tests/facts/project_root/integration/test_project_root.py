@@ -12,110 +12,128 @@ from tests.facts.support.projects import ProjectBuilder
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from pytest import TempPathFactory
+
+@pytest.fixture
+def project(tmp_path: Path) -> ProjectBuilder:
+    return ProjectBuilder(root=tmp_path / 'project')
 
 
-def escape_path(depth: int) -> str:
-    return '/'.join(['..'] * depth + ['secret.py'])
+@pytest.fixture
+def outside(tmp_path: Path) -> ProjectBuilder:
+    return ProjectBuilder(root=tmp_path / 'outside')
 
 
 class TestResolve:
-    @pytest.fixture
-    def project(self, tmp_path: Path) -> ProjectBuilder:
-        return ProjectBuilder(root=tmp_path / 'project')
+    depths = st.integers(min_value=1, max_value=5)
 
     @pytest.fixture
-    def outside(self, tmp_path: Path) -> ProjectBuilder:
-        return ProjectBuilder(root=tmp_path / 'outside')
+    def linked_project(self, project: ProjectBuilder, outside: ProjectBuilder) -> ProjectBuilder:
+        project.write('keep.py')
+        outside.write('secret.py')
+        project.root.joinpath('link').symlink_to(outside.root)
+        return project
+
+    def assert_refused(self, root: Path, path: str) -> None:
+        __tracebackhide__ = True
+        with pytest.raises(PathOutsideProjectError) as caught:
+            ProjectRoot(path=root).resolve(path)
+        assert path in str(caught.value)
 
     def test_path_inside_the_root_resolves_to_its_file(self, project: ProjectBuilder) -> None:
         module = project.write('pkg/mod.py')
 
         assert ProjectRoot(path=project.root).resolve('pkg/mod.py') == module.resolve()
 
-    @given(depth=st.integers(min_value=1, max_value=5))
+    @given(depth=depths)
     def test_dot_dot_path_out_of_the_root_is_refused(
-        self, tmp_path_factory: TempPathFactory, *, depth: int
+        self, tmp_path_factory: pytest.TempPathFactory, *, depth: int
     ) -> None:
         root = tmp_path_factory.mktemp('project')
-        relative = escape_path(depth)
 
-        with pytest.raises(PathOutsideProjectError) as caught:
-            ProjectRoot(path=root).resolve(relative)
-
-        assert relative in str(caught.value)
+        self.assert_refused(root, '../' * depth + 'secret.py')
 
     def test_absolute_path_outside_the_root_is_refused(
         self, project: ProjectBuilder, outside: ProjectBuilder
     ) -> None:
-        project.write('keep.py')
-        secret = str(outside.write('secret.py'))
+        secret = outside.write('secret.py')
 
-        with pytest.raises(PathOutsideProjectError) as caught:
-            ProjectRoot(path=project.root).resolve(secret)
+        self.assert_refused(project.root, str(secret))
 
-        assert secret in str(caught.value)
-
-    def test_symlink_leaving_the_root_is_refused(
-        self, project: ProjectBuilder, outside: ProjectBuilder
-    ) -> None:
-        project.write('keep.py')
-        outside.write('secret.py')
-        (project.root / 'link').symlink_to(outside.root)
-
-        with pytest.raises(PathOutsideProjectError) as caught:
-            ProjectRoot(path=project.root).resolve('link/secret.py')
-
-        assert 'link/secret.py' in str(caught.value)
+    def test_symlink_leaving_the_root_is_refused(self, linked_project: ProjectBuilder) -> None:
+        self.assert_refused(linked_project.root, 'link/secret.py')
 
 
 class TestPythonFiles:
-    @pytest.fixture
-    def project(self, tmp_path: Path) -> ProjectBuilder:
-        return ProjectBuilder(root=tmp_path / 'project')
+    skipped_folders = st.sampled_from((
+        '.hidden',
+        '.git',
+        '.venv',
+        '__pycache__',
+        'build',
+        'dist',
+        'node_modules',
+        'venv',
+    ))
+
+    def find_python_files(self, root: Path, path: str) -> set[Path]:
+        return set(ProjectRoot(path=root).python_files(path))
 
     def test_folder_expands_to_the_python_files_under_it(self, project: ProjectBuilder) -> None:
         first = project.write('src/a.py')
         second = project.write('src/pkg/b.py')
         project.write('src/notes.txt')
 
-        found = ProjectRoot(path=project.root).python_files('src')
+        found = self.find_python_files(project.root, 'src')
 
-        assert set(found) == {first.resolve(), second.resolve()}
+        assert found == {first.resolve(), second.resolve()}
 
-    def test_hidden_and_ignored_folders_are_skipped(self, project: ProjectBuilder) -> None:
+    @given(folder=skipped_folders)
+    def test_hidden_and_ignored_folders_are_skipped(
+        self, tmp_path_factory: pytest.TempPathFactory, *, folder: str
+    ) -> None:
+        project = ProjectBuilder(root=tmp_path_factory.mktemp('project'))
         visible = project.write('src/a.py')
-        project.write('src/.hidden/x.py')
-        project.write('src/__pycache__/y.py')
-        project.write('src/node_modules/z.py')
-        project.write('src/venv/w.py')
+        project.write(f'src/{folder}/x.py')
 
-        found = ProjectRoot(path=project.root).python_files('src')
+        found = self.find_python_files(project.root, 'src')
 
-        assert set(found) == {visible.resolve()}
+        assert found == {visible.resolve()}
 
     def test_explicit_hidden_folder_is_still_read(self, project: ProjectBuilder) -> None:
         hidden = project.write('.hidden/x.py')
 
-        found = ProjectRoot(path=project.root).python_files('.hidden')
+        found = self.find_python_files(project.root, '.hidden')
 
-        assert set(found) == {hidden.resolve()}
+        assert found == {hidden.resolve()}
 
-    def test_single_file_is_returned_only_when_it_is_python(self, project: ProjectBuilder) -> None:
+    def test_python_file_path_is_returned_itself(self, project: ProjectBuilder) -> None:
         module = project.write('src/a.py')
-        project.write('src/notes.txt')
-        root = ProjectRoot(path=project.root)
 
-        assert root.python_files('src/a.py') == (module.resolve(),)
-        assert root.python_files('src/notes.txt') == ()
+        found = self.find_python_files(project.root, 'src/a.py')
+
+        assert found == {module.resolve()}
+
+    def test_other_file_path_has_no_python_files(self, project: ProjectBuilder) -> None:
+        project.write('src/notes.txt')
+
+        found = self.find_python_files(project.root, 'src/notes.txt')
+
+        assert found == set()
 
     def test_symlinked_file_leaving_the_root_is_skipped(
-        self, project: ProjectBuilder, tmp_path: Path
+        self, project: ProjectBuilder, outside: ProjectBuilder
     ) -> None:
         kept = project.write('src/a.py')
-        secret = ProjectBuilder(root=tmp_path / 'outside').write('secret.py')
-        (project.root / 'src' / 'linked.py').symlink_to(secret)
+        project.root.joinpath('src/linked.py').symlink_to(outside.write('secret.py'))
 
-        found = ProjectRoot(path=project.root).python_files('src')
+        found = self.find_python_files(project.root, 'src')
 
-        assert set(found) == {kept.resolve()}
+        assert found == {kept.resolve()}
+
+    def test_dangling_symlink_is_skipped(self, project: ProjectBuilder) -> None:
+        kept = project.write('src/a.py')
+        project.root.joinpath('src/.#a.py').symlink_to('missing')
+
+        found = self.find_python_files(project.root, 'src')
+
+        assert found == {kept.resolve()}
