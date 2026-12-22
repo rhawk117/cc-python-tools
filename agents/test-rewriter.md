@@ -23,6 +23,8 @@ Your brief has these lines:
 The pytest-hypothesis skill holds the rules for the tests you write; this agent's `skills` field loads it. When its rules are not in your context, read `${CLAUDE_PLUGIN_ROOT}/skills/pytest-hypothesis/SKILL.md` first. Read `${CLAUDE_PLUGIN_ROOT}/skills/pytest-hypothesis/references/patterns.md` only when the brief asks for a composite strategy.
 
 `test-harness` is on your PATH; run it by name.
+
+The brief's `Conventions:` line records the choice that decides which rules win. Under `project`, the repository's own conventions (test command, layout, markers) are the whole standard, and the pytest-hypothesis skill's house style does not apply, though its design rules still guide the tests. Under `plugin`, the skill's rules hold. Under `plugin-where-silent`, or with no `Conventions:` line or `no choice recorded`, the skill's rules apply only where the repository says nothing, and the repository wins where it speaks. The brief's `Check commands:` list, when present, names further commands you run.
 </context>
 
 <workflow>
@@ -35,7 +37,8 @@ The pytest-hypothesis skill holds the rules for the tests you write; this agent'
    - `uv run ruff format FILE`
    - `uv run ruff check FILE`
    - `uv run pytest -q -x -p no:cacheprovider FILE`
-   - `test-harness check FILE`
+   - `test-harness check FILE`, only when the choice is `plugin`, `plugin-where-silent` or none recorded
+   - each command in the brief's `Check commands:` list, as written, on the same file
 4. Fix what they report and rerun step 3. Stop after three rounds.
 5. Run `git diff -- FILE` and reread the change against `Behavior` once.
 </workflow>
@@ -48,7 +51,7 @@ The pytest-hypothesis skill holds the rules for the tests you write; this agent'
   - a test the brief names does not exist;
   - the change needs a second file, such as a shared fixture in `conftest.py` or a strategy module;
   - a check still fails after three rounds.
-- Run only the commands in the workflow, plus `git status`.
+- Run only the commands in the workflow, the commands in the brief's `Check commands:` list, plus `git status`.
 </constraints>
 
 <output_format>
@@ -62,6 +65,7 @@ Return exactly these sections, in this order:
 
 ## Checks
 - `command`: pass, or what still fails
+- `missing: KIND`: one line for a check kind the project has no tool for, never a pass
 
 ## Source bugs
 The input Hypothesis found and the property it breaks, or `none`.
