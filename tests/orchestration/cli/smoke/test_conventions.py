@@ -157,6 +157,13 @@ class TestAdd:
 
 
 class TestScanConventionChoice:
+    def test_verify_keeps_the_project_choice_of_the_scan(self, conventions: ConventionsRun) -> None:
+        conventions.run_command('scan', '--conventions', 'project')
+        conventions.add_finding('--instruction-file', 'CLAUDE.md')
+        conventions.run_command('plan', '--pick', 'all')
+        exit_code, output = conventions.run_command('verify')
+        assert (exit_code, 'New: 0.' in output) == (ExitCode.CLEAN, True)
+
     def test_the_project_choice_reports_no_plugin_finding(
         self, conventions: ConventionsRun
     ) -> None:

@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Literal
 import msgspec
 
 from worker_orchestration.errors import OrchestrationError
+from worker_orchestration.plans.domain import ConventionChoice
 from worker_orchestration.structs import FrozenStruct
 
 if TYPE_CHECKING:
@@ -81,6 +82,7 @@ class FindingsRecord(FrozenStruct, frozen=True):
     instruction_files: dict[str, tuple[str, ...]]
     findings: tuple[Finding, ...] = ()
     picked: tuple[int, ...] = ()
+    conventions: ConventionChoice | None = None
 
     @property
     def numbers(self) -> frozenset[int]:

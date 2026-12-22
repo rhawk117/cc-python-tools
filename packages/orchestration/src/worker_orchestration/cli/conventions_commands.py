@@ -108,7 +108,8 @@ class ScanCommand:
         if isinstance(python_files, OrchestrationError):
             return context.refuse(python_files)
 
-        record = context.scanner_for(self.conventions).scan_files(python_files)
+        scanned = context.scanner_for(self.conventions).scan_files(python_files)
+        record = msgspec.structs.replace(scanned, conventions=self.conventions)
         context.save_record(record)
         context.emit_record(record)
         has_open = any(finding.is_open for finding in record.findings)
@@ -227,7 +228,9 @@ class VerifyCommand:
 
         picked_paths = sorted({finding.path for finding in record.picked_findings})
         picked_files = map(context.workspace.root.joinpath, picked_paths)
-        rescanned = context.scanner_for(None).scan_files(list(filter(Path.is_file, picked_files)))
+        rescanned = context.scanner_for(record.conventions).scan_files(
+            list(filter(Path.is_file, picked_files))
+        )
         verification = FixVerification(record=record, rescanned=rescanned)
         verification_report = verification.verify_fixes()
         context.std.write_line(describe_verification(verification_report))
