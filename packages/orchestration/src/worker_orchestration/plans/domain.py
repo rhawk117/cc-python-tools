@@ -18,6 +18,8 @@ type AgentName = Literal['python-worker', 'property-test-writer', 'test-rewriter
 SliceName = Annotated[str, msgspec.Meta(pattern=r'^[a-z0-9][a-z0-9-]*$')]
 SlicePaths = Annotated[tuple[str, ...], msgspec.Meta(min_length=1)]
 PlanText = Annotated[str, msgspec.Meta(min_length=1)]
+type ConventionChoice = Literal['project', 'plugin', 'plugin-where-silent']
+type AgreedStage = Literal['contract', 'build', 'tests', 'review']
 
 
 class WorkSlice(FrozenStruct, frozen=True):
@@ -40,6 +42,10 @@ class WorkSlice(FrozenStruct, frozen=True):
 class WorkPlan(FrozenStruct, frozen=True):
     goal: PlanText
     slices: tuple[WorkSlice, ...]
+    conventions: ConventionChoice | None = None
+    check_commands: tuple[PlanText, ...] = ()
+    stages: tuple[AgreedStage, ...] = ()
+    contract_file: PlanText | None = None
 
     @property
     def slice_names(self) -> frozenset[str]:

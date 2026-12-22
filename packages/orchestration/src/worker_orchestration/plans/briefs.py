@@ -35,8 +35,36 @@ class BriefWriter:
 
         return f'Plugin tools: {self.tools_folder} (idiom-check, test-harness).'
 
+    def describe_conventions(self) -> str:
+        if self.plan.conventions is None:
+            return 'Conventions: no choice recorded.'
+
+        return f'Conventions: {self.plan.conventions}.'
+
+    def describe_stages(self) -> str:
+        if not self.plan.stages:
+            return ''
+
+        stages = ', '.join(self.plan.stages)
+        return f'Agreed stages: {stages}.'
+
+    def describe_contract(self) -> str:
+        if self.plan.contract_file is None:
+            return ''
+
+        return f'Contract file: {self.plan.contract_file}.'
+
+    def describe_plan_choices(self) -> list[str]:
+        return [
+            self.describe_conventions(),
+            describe_list('Check commands', self.plan.check_commands),
+            self.describe_stages(),
+            self.describe_contract(),
+        ]
+
     def describe_shared_sections(self, work_slice: WorkSlice) -> list[str]:
         return [
+            *self.describe_plan_choices(),
             f'Behavior: {work_slice.behavior}',
             describe_list('Reuse', work_slice.reuse),
             describe_list('Findings to fix', work_slice.findings),
