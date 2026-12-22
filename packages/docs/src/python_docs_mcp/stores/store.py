@@ -11,7 +11,7 @@ import anyio
 from python_docs_mcp.core.exception import (
     FillInterruptedError,
     FillTimeoutError,
-    PermanentMissError,
+    VersionNotPublishedError,
 )
 
 if TYPE_CHECKING:
@@ -61,7 +61,7 @@ class PendingFill[V]:
 @dataclass(frozen=True, slots=True, kw_only=True, eq=False)
 class CachedLoader[K: Hashable, V]:
     values: TTLCache[K, V]
-    misses: TTLCache[K, PermanentMissError]
+    misses: TTLCache[K, VersionNotPublishedError]
     loader: Loader[K, V]
     fills: TaskGroup
     fill_timeout_seconds: float
@@ -100,7 +100,7 @@ class CachedLoader[K: Hashable, V]:
             with anyio.fail_after(self.fill_timeout_seconds):
                 return FillSucceeded(value=await self.loader.load(key))
         except TimeoutError as error:
-            raise FillTimeoutError(self.fill_timeout_seconds) from error
+            raise FillTimeoutError(seconds=self.fill_timeout_seconds) from error
 
     def settle(self, key: K, pending: PendingFill[V]) -> None:
         self.pending.pop(key, None)
@@ -114,5 +114,5 @@ class CachedLoader[K: Hashable, V]:
         if isinstance(outcome, FillSucceeded) and self.fits(outcome.value):
             self.values[key] = outcome.value
 
-        if isinstance(outcome, FillFailed) and isinstance(outcome.error, PermanentMissError):
+        if isinstance(outcome, FillFailed) and isinstance(outcome.error, VersionNotPublishedError):
             self.misses[key] = outcome.error

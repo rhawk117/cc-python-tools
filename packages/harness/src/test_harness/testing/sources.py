@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 from hypothesis import strategies as st
 
 from test_harness.config import ProjectConfig
+from test_harness.exception import HarnessError
 from test_harness.idioms.source import ParsedModule
 
 if TYPE_CHECKING:
@@ -18,27 +19,29 @@ if TYPE_CHECKING:
 identifiers = st.from_regex(r'x[a-z0-9_]{0,10}', fullmatch=True)
 
 
-class SampleSyntaxError(Exception):
-    def __init__(self, source: str) -> None:
+class SampleSyntaxError(HarnessError):
+    def __init__(self, *, source: str) -> None:
+        self.source = source
         super().__init__(f'sample source does not parse:\n{source}')
 
 
-class SampleShapeError(Exception):
-    def __init__(self, module: ParsedModule) -> None:
-        super().__init__(f'{module.relative} does not end with an expression statement')
+class SampleShapeError(HarnessError):
+    def __init__(self, *, relative: PurePath) -> None:
+        self.relative = relative
+        super().__init__(f'{relative} does not end with an expression statement')
 
 
 def parse_sample(source: str, relative: str = 'tests/unit/test_sample.py') -> ParsedModule:
     text = textwrap.dedent(source)
     if (module := ParsedModule.parse(text, PurePath(relative))) is None:
-        raise SampleSyntaxError(text)
+        raise SampleSyntaxError(source=text)
     return module
 
 
 def last_expression(module: ParsedModule) -> ast.expr:
     statement = module.tree.body[-1]
     if not isinstance(statement, ast.Expr):
-        raise SampleShapeError(module)
+        raise SampleShapeError(relative=module.relative)
     return statement.value
 
 

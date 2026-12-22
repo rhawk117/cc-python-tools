@@ -101,13 +101,13 @@ def suggested_names(catalog: SymbolCatalog, symbol: str, settings: Settings) -> 
 def find_catalog_symbol(catalog: SymbolCatalog, name: str, settings: Settings) -> Symbol:
     symbol = catalog.index.symbols.get(name)
     if symbol is None:
-        raise UnknownSymbolError(name, suggested_names(catalog, name, settings))
+        raise UnknownSymbolError(symbol=name, suggestions=suggested_names(catalog, name, settings))
     return symbol
 
 
 def get_offset_problem(offset: int, text: str) -> OffsetOutOfRangeError | None:
     if offset and offset >= len(text):
-        return OffsetOutOfRangeError(offset, len(text))
+        return OffsetOutOfRangeError(offset=offset, length=len(text))
 
     return None
 

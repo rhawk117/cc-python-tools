@@ -10,7 +10,7 @@ VERSION_PATTERN = r'3\.(0|[1-9][0-9]?)'
 
 def python_version_violation(text: str) -> InvalidVersionError | None:
     if re.fullmatch(VERSION_PATTERN, text) is None:
-        return InvalidVersionError(text)
+        return InvalidVersionError(version=text)
     return None
 
 

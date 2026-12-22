@@ -28,7 +28,7 @@ from python_docs_mcp.testing.samples import (
 )
 
 if TYPE_CHECKING:
-    from python_docs_mcp.core.exception import DocumentationError
+    from python_docs_mcp.core.exception import DocumentationToolsError
 
 ESCAPING_ENTRY = InventoryEntry(name='escape', uri='../2.7/library/os.html#$')
 FOREIGN_SCOPE_ENTRY = InventoryEntry(name='guide', uri='howto/logging.html#$', indexed=False)
@@ -39,7 +39,7 @@ HEADER = inventory_plaintext(()).removesuffix(b'\n')
 class RejectedInventory:
     name: str
     content: bytes
-    error: type[DocumentationError]
+    error: type[DocumentationToolsError]
     limits: dict[str, int]
 
 

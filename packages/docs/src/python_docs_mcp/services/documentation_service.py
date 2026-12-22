@@ -33,7 +33,7 @@ def call_deadline(seconds: float) -> Generator[None]:
         with anyio.fail_after(seconds):
             yield
     except TimeoutError as error:
-        raise CallDeadlineExceededError(seconds) from error
+        raise CallDeadlineExceededError(seconds=seconds) from error
 
 
 def build_catalog(content: bytes, version: PythonVersion, settings: Settings) -> SymbolCatalog:

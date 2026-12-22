@@ -6,12 +6,14 @@ class PythonAgentToolsError(Exception):
 
 
 class InvalidVersionError(PythonAgentToolsError, ValueError):
-    def __init__(self, version: str) -> None:
+    def __init__(self, *, version: str) -> None:
+        self.version = version
         super().__init__(f'{version!r} is not a Python 3 minor version such as 3.13.')
 
 
 class VersionRequiredError(PythonAgentToolsError):
-    def __init__(self, reason: str) -> None:
+    def __init__(self, *, reason: str) -> None:
+        self.reason = reason
         super().__init__(
             'Pass version, a Python minor version such as 3.13:'
             f' no default was found because {reason}.'

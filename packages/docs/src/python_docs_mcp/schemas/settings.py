@@ -85,7 +85,7 @@ class Settings(BaseSettings):
     @model_validator(mode='after')
     def validate_capacity(self) -> Self:
         if (broken := next(filter(self.breaks, CAPACITY_RULES), None)) is not None:
-            raise CapacityError(broken.larger, broken.smaller)
+            raise CapacityError(larger=broken.larger, smaller=broken.smaller)
         return self
 
     @model_validator(mode='after')
@@ -94,7 +94,7 @@ class Settings(BaseSettings):
         ceiling = PythonVersion(text=self.completion_ceiling_version)
         if floor.minor > ceiling.minor:
             larger = 'completion_ceiling_version'
-            raise CapacityError(larger, 'completion_floor_version')
+            raise CapacityError(larger=larger, smaller='completion_floor_version')
         return self
 
     def breaks(self, rule: CapacityRule) -> bool:

@@ -23,26 +23,28 @@ type Floor = PythonVersion | VersionRequiredError
 def read_pyproject(environment: Mapping[str, str]) -> str | VersionRequiredError:
     root = environment.get(PROJECT_ROOT_VARIABLE, '')
     if not root:
-        return VersionRequiredError(f'{PROJECT_ROOT_VARIABLE} is not set')
+        return VersionRequiredError(reason=f'{PROJECT_ROOT_VARIABLE} is not set')
 
     try:
         return Path(root).joinpath(PYPROJECT_NAME).read_text(encoding='utf-8')
     except UnicodeDecodeError:
-        return VersionRequiredError(f'{PYPROJECT_NAME} is not valid UTF-8')
+        return VersionRequiredError(reason=f'{PYPROJECT_NAME} is not valid UTF-8')
     except OSError:
-        return VersionRequiredError(f'{PYPROJECT_NAME} could not be read in the project directory')
+        return VersionRequiredError(
+            reason=f'{PYPROJECT_NAME} could not be read in the project directory'
+        )
 
 
 def read_requires_python(pyproject: str) -> str | VersionRequiredError:
     try:
         document = tomllib.loads(pyproject)
     except tomllib.TOMLDecodeError:
-        return VersionRequiredError(f'{PYPROJECT_NAME} is not valid TOML')
+        return VersionRequiredError(reason=f'{PYPROJECT_NAME} is not valid TOML')
 
     project = document.get('project')
     requires_python = project.get('requires-python') if isinstance(project, dict) else None
     if not isinstance(requires_python, str):
-        return VersionRequiredError(f'{PYPROJECT_NAME} has no requires-python')
+        return VersionRequiredError(reason=f'{PYPROJECT_NAME} has no requires-python')
 
     return requires_python
 
@@ -60,15 +62,21 @@ def floor_from_requires_python(requires_python: str) -> Floor:
     try:
         bounds = lower_bounds(requires_python)
     except InvalidSpecifier:
-        return VersionRequiredError(f'requires-python {requires_python!r} is not a valid range')
+        return VersionRequiredError(
+            reason=f'requires-python {requires_python!r} is not a valid range'
+        )
 
     if not bounds:
-        return VersionRequiredError(f'requires-python {requires_python!r} has no lower bound')
+        return VersionRequiredError(
+            reason=f'requires-python {requires_python!r} has no lower bound'
+        )
 
     floor = max(bounds)
     version = create_python_version(f'{floor.major}.{floor.minor}')
     if isinstance(version, InvalidVersionError):
-        return VersionRequiredError(f'requires-python {requires_python!r} has no Python 3 floor')
+        return VersionRequiredError(
+            reason=f'requires-python {requires_python!r} has no Python 3 floor'
+        )
 
     return version
 

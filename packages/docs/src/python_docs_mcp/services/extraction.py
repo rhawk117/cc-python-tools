@@ -40,7 +40,7 @@ def definition_html(anchor: Tag) -> str:
 def section_html(document: BeautifulSoup, fragment: str) -> str:
     anchor = document.find(id=unquote(fragment)) if fragment else None
     if not isinstance(anchor, Tag):
-        raise MissingAnchorError(fragment)
+        raise MissingAnchorError(fragment=fragment)
     definition = anchor if anchor.name == 'dt' else anchor.find_parent('dt')
     if isinstance(definition, Tag):
         return definition_html(definition)

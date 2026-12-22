@@ -14,7 +14,6 @@ from python_docs_mcp.core.exception import (
     CallDeadlineExceededError,
     CapacityError,
     CorruptInventoryError,
-    DocumentationError,
     DocumentationToolsError,
     DownloadTooLargeError,
     EmptyExtractionError,
@@ -30,7 +29,6 @@ from python_docs_mcp.core.exception import (
     MissingSectionError,
     OffsetOutOfRangeError,
     PageNotFoundError,
-    PermanentMissError,
     RetrievalFailedError,
     UnknownSymbolError,
     UnparseableInventoryError,
@@ -71,7 +69,7 @@ def message_scenarios() -> tuple[MessageScenario, ...]:
         ),
         MessageScenario(
             name='InvalidVersionError',
-            error=InvalidVersionError('4.0'),
+            error=InvalidVersionError(version='4.0'),
             message="'4.0' is not a Python 3 minor version such as 3.13.",
         ),
         MessageScenario(
@@ -86,12 +84,12 @@ def message_scenarios() -> tuple[MessageScenario, ...]:
         ),
         MessageScenario(
             name='InventoryTooLargeError',
-            error=InventoryTooLargeError(10),
+            error=InventoryTooLargeError(limit=10),
             message='Expanded inventory exceeds 10 bytes.',
         ),
         MessageScenario(
             name='InventoryEntryLimitError',
-            error=InventoryEntryLimitError(5),
+            error=InventoryEntryLimitError(limit=5),
             message='Documentation inventory exceeds 5 entries.',
         ),
         MessageScenario(
@@ -101,7 +99,7 @@ def message_scenarios() -> tuple[MessageScenario, ...]:
         ),
         MessageScenario(
             name='MalformedInventoryError',
-            error=MalformedInventoryError(2, 9),
+            error=MalformedInventoryError(malformed=2, total=9),
             message='2 of 9 Python inventory entries have unusable URLs.',
         ),
         MessageScenario(
@@ -116,7 +114,7 @@ def message_scenarios() -> tuple[MessageScenario, ...]:
         ),
         MessageScenario(
             name='MissingAnchorError',
-            error=MissingAnchorError('os.getcwd'),
+            error=MissingAnchorError(fragment='os.getcwd'),
             message="Anchor 'os.getcwd' is missing from the official page.",
         ),
         MessageScenario(
@@ -131,33 +129,33 @@ def message_scenarios() -> tuple[MessageScenario, ...]:
         ),
         MessageScenario(
             name='DownloadTooLargeError',
-            error=DownloadTooLargeError(7),
+            error=DownloadTooLargeError(limit=7),
             message='Documentation response exceeds 7 bytes.',
         ),
         MessageScenario(
             name='UpstreamStatusError',
-            error=UpstreamStatusError(503),
+            error=UpstreamStatusError(status_code=503),
             message='Official documentation returned HTTP 503.',
         ),
         MessageScenario(
             name='PageNotFoundError',
-            error=PageNotFoundError('https://docs.python.org/3.13/x.html'),
+            error=PageNotFoundError(url='https://docs.python.org/3.13/x.html'),
             message='Official documentation has no page at https://docs.python.org/3.13/x.html.',
         ),
         MessageScenario(
             name='VersionNotPublishedError',
-            error=VersionNotPublishedError('3.99'),
+            error=VersionNotPublishedError(version='3.99'),
             message='Python 3.99 documentation is not published. Read requires-python'
             ' in pyproject.toml or .python-version for the project version.',
         ),
         MessageScenario(
             name='RetrievalFailedError',
-            error=RetrievalFailedError('https://docs.python.org/'),
+            error=RetrievalFailedError(url='https://docs.python.org/'),
             message='Could not reach the official documentation at https://docs.python.org/.',
         ),
         MessageScenario(
             name='FillTimeoutError',
-            error=FillTimeoutError(2.5),
+            error=FillTimeoutError(seconds=2.5),
             message='Documentation retrieval exceeded its 2.5s deadline.',
         ),
         MessageScenario(
@@ -167,46 +165,46 @@ def message_scenarios() -> tuple[MessageScenario, ...]:
         ),
         MessageScenario(
             name='CallDeadlineExceededError',
-            error=CallDeadlineExceededError(30),
+            error=CallDeadlineExceededError(seconds=30),
             message='The call exceeded its 30s deadline; retry shortly.',
         ),
         MessageScenario(
             name='UnknownSymbolError-with-suggestions',
-            error=UnknownSymbolError('os.getcw', ['os.getcwd', 'os.getcwdb']),
+            error=UnknownSymbolError(symbol='os.getcw', suggestions=['os.getcwd', 'os.getcwdb']),
             message="Unknown symbol 'os.getcw' for this Python version."
             ' Closest names: os.getcwd, os.getcwdb.'
             ' Use search_python_docs to find exact names.',
         ),
         MessageScenario(
             name='UnknownSymbolError-without-suggestions',
-            error=UnknownSymbolError('zzz', []),
+            error=UnknownSymbolError(symbol='zzz', suggestions=[]),
             message="Unknown symbol 'zzz' for this Python version."
             ' Use search_python_docs to find exact names.',
         ),
         MessageScenario(
             name='OffsetOutOfRangeError',
-            error=OffsetOutOfRangeError(50, 10),
+            error=OffsetOutOfRangeError(offset=50, length=10),
             message='Offset 50 is at or past the end of the section (10 characters).',
         ),
         MessageScenario(
             name='CapacityError',
-            error=CapacityError('cache', 'page'),
+            error=CapacityError(larger='cache', smaller='page'),
             message='cache must be at least page',
         ),
         MessageScenario(
             name='VersionRequiredError',
-            error=VersionRequiredError('no installed Python was found'),
+            error=VersionRequiredError(reason='no installed Python was found'),
             message='Pass version, a Python minor version such as 3.13:'
             ' no default was found because no installed Python was found.',
         ),
     )
 
 
-def error_classes() -> list[type[DocumentationToolsError]]:
+def error_classes() -> list[type[BaseException]]:
     return [
         member
         for _, member in inspect.getmembers(errors, inspect.isclass)
-        if issubclass(member, DocumentationToolsError)
+        if issubclass(member, BaseException)
         and member is not DocumentationToolsError
         and member.__module__ == errors.__name__
     ]
@@ -221,15 +219,11 @@ class TestErrors:
         assert str(scenario.error) == scenario.message
 
     @given(error_class=classes)
-    def test_error_sits_under_the_root(self, *, error_class: type[DocumentationToolsError]) -> None:
+    def test_error_sits_under_the_root(self, *, error_class: type[BaseException]) -> None:
         assert issubclass(error_class, DocumentationToolsError)
 
     def test_every_source_error_class_exists(self) -> None:
-        assert len(error_classes()) == 28
-
-    def test_permanent_miss_is_a_documentation_error(self) -> None:
-        assert issubclass(VersionNotPublishedError, PermanentMissError)
-        assert issubclass(PermanentMissError, DocumentationError)
+        assert len(error_classes()) == 26
 
     def test_input_violations_are_value_errors(self) -> None:
         assert issubclass(InvalidVersionError, ValueError)

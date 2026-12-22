@@ -59,7 +59,7 @@ class InventoryPolicy:
         self, body: InflatedBody
     ) -> InventoryTooLargeError | CorruptInventoryError | None:
         if len(body.content) > self.settings.inventory_max_bytes or body.has_unread_input:
-            return InventoryTooLargeError(self.settings.inventory_max_bytes)
+            return InventoryTooLargeError(limit=self.settings.inventory_max_bytes)
 
         if not body.is_complete:
             return CorruptInventoryError()
@@ -69,7 +69,7 @@ class InventoryPolicy:
     def get_entry_count_problem(self, body: bytes) -> InventoryEntryLimitError | None:
         entry_count = body.count(b'\n') + int(bool(body) and not body.endswith(b'\n'))
         if entry_count > self.settings.inventory_max_entries:
-            return InventoryEntryLimitError(self.settings.inventory_max_entries)
+            return InventoryEntryLimitError(limit=self.settings.inventory_max_entries)
 
         return None
 
@@ -77,7 +77,7 @@ class InventoryPolicy:
         self, *, malformed: int, total: int
     ) -> MalformedInventoryError | None:
         if malformed > self.settings.max_malformed_entry_ratio * total:
-            return MalformedInventoryError(malformed, total)
+            return MalformedInventoryError(malformed=malformed, total=total)
 
         return None
 

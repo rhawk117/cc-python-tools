@@ -11,6 +11,7 @@ import pytest
 from mcp import Client
 from mcp.client.stdio import StdioServerParameters
 from mcp.types import TextContent
+from python_agent_tools_core.exception import PythonAgentToolsError
 from python_agent_tools_core.project import PROJECT_ROOT_VARIABLE
 from python_agent_tools_core.testing.projects import ProjectBuilder
 
@@ -63,13 +64,13 @@ SHOP_CALLS = (
 )
 
 
-class UnexpectedContentError(Exception):
+class UnexpectedContentError(PythonAgentToolsError):
     def __init__(self, *, kind: str) -> None:
         self.kind = kind
         super().__init__(f'the tool replied with {kind}, not text')
 
 
-class ToolCallFailedError(Exception):
+class ToolCallFailedError(PythonAgentToolsError):
     def __init__(self, *, tool: str, message: str) -> None:
         self.tool = tool
         self.message = message

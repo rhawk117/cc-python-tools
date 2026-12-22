@@ -24,7 +24,6 @@ if TYPE_CHECKING:
     from python_agent_tools_core.version import PythonVersion
 
     from python_docs_mcp.adapters.progress import ProgressBoard
-    from python_docs_mcp.core.exception import DocumentationError
     from python_docs_mcp.core.interfaces import ProgressReporter
     from python_docs_mcp.schemas.settings import Settings
 
@@ -36,11 +35,11 @@ def inventory_url(version: PythonVersion) -> DocumentationUrl:
     raise url
 
 
-def response_failure(response: httpx2.Response) -> DocumentationError | None:
+def response_failure(response: httpx2.Response) -> PageNotFoundError | UpstreamStatusError | None:
     if response.status_code == httpx2.codes.NOT_FOUND:
-        return PageNotFoundError(str(response.url))
+        return PageNotFoundError(url=str(response.url))
     if not response.is_success:
-        return UpstreamStatusError(response.status_code)
+        return UpstreamStatusError(status_code=response.status_code)
     return None
 
 
@@ -58,7 +57,7 @@ async def bounded_body(
     content = bytearray()
     async for chunk in response.aiter_bytes(chunk_size=settings.download_chunk_bytes):
         if len(content) + len(chunk) > settings.download_max_bytes:
-            raise DownloadTooLargeError(settings.download_max_bytes)
+            raise DownloadTooLargeError(limit=settings.download_max_bytes)
         content.extend(chunk)
         await progress.report(len(content), total)
     return bytes(content)
@@ -78,7 +77,7 @@ class DocumentationSource:
         try:
             return await self.download(url, progress)
         except httpx2.RequestError as error:
-            raise RetrievalFailedError(url.text) from error
+            raise RetrievalFailedError(url=url.text) from error
 
     async def download(self, url: DocumentationUrl, progress: ProgressReporter) -> bytes:
         async with (
@@ -94,4 +93,4 @@ class DocumentationSource:
             progress = VersionProgress(board=self.board, version=version)
             return await self.fetch_reporting(inventory_url(version), progress)
         except PageNotFoundError as error:
-            raise VersionNotPublishedError(version.text) from error
+            raise VersionNotPublishedError(version=version.text) from error

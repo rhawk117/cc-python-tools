@@ -17,7 +17,7 @@ if TYPE_CHECKING:
 
     from anyio.abc import TaskGroup
     from python_docs_mcp.core.exception import (
-        DocumentationError,
+        DocumentationToolsError,
     )
     from python_docs_mcp.testing.clock import FakeClock
 
@@ -56,7 +56,7 @@ async def fills() -> AsyncGenerator[TaskGroup]:
 @dataclass(slots=True, kw_only=True, frozen=True)
 class Collector:
     cache: CachedLoader[str, str]
-    outcomes: list[str | DocumentationError] = field(default_factory=list)
+    outcomes: list[str | DocumentationToolsError] = field(default_factory=list)
 
     async def collect(self) -> None:
         try:
@@ -100,7 +100,7 @@ def harnesses(fills: TaskGroup, clock: FakeClock) -> LoaderHarnessFactory:
 
 
 class TestCachedLoader:
-    async def outcome(self, cache: CachedLoader[str, str]) -> str | DocumentationError:
+    async def outcome(self, cache: CachedLoader[str, str]) -> str | DocumentationToolsError:
         try:
             return await cache.get(KEY)
         except (RetrievalFailedError, VersionNotPublishedError) as error:
@@ -149,7 +149,7 @@ class TestCachedLoader:
     async def test_a_permanent_miss_is_remembered_until_the_miss_ttl(
         self, harnesses: LoaderHarnessFactory, clock: FakeClock
     ) -> None:
-        failure = VersionNotPublishedError('3.99')
+        failure = VersionNotPublishedError(version='3.99')
         harness = harnesses.create(failure=failure)
         first = await self.outcome(harness.cache)
         second = await self.outcome(harness.cache)
@@ -164,7 +164,7 @@ class TestCachedLoader:
         assert harness.loader.calls == 2
 
     async def test_a_transient_failure_is_retried(self, harnesses: LoaderHarnessFactory) -> None:
-        failure = RetrievalFailedError('https://x')
+        failure = RetrievalFailedError(url='https://x')
         harness = harnesses.create(failure=failure)
         first = await self.outcome(harness.cache)
         second = await self.outcome(harness.cache)
@@ -204,7 +204,7 @@ class TestCachedLoader:
 
 
 class TestFailureIdentity:
-    async def failure(self, cache: CachedLoader[str, str]) -> DocumentationError:
+    async def failure(self, cache: CachedLoader[str, str]) -> DocumentationToolsError:
         try:
             await cache.get(KEY)
         except (RetrievalFailedError, VersionNotPublishedError) as error:
@@ -214,7 +214,7 @@ class TestFailureIdentity:
     async def test_waiters_on_a_failed_fill_receive_distinct_errors(
         self, harnesses: LoaderHarnessFactory
     ) -> None:
-        harness = harnesses.create(gated=True, failure=RetrievalFailedError('https://x'))
+        harness = harnesses.create(gated=True, failure=RetrievalFailedError(url='https://x'))
         async with anyio.create_task_group() as callers:
             callers.start_soon(harness.collector.collect)
             callers.start_soon(harness.collector.collect)
@@ -224,23 +224,31 @@ class TestFailureIdentity:
         assert first is not second
         assert type(first) is type(second)
         assert str(first) == str(second)
+        assert isinstance(first, RetrievalFailedError)
+        assert first.url == 'https://x'
+        assert isinstance(second, RetrievalFailedError)
+        assert second.url == 'https://x'
         assert harness.loader.calls == 1
 
     async def test_calls_answered_from_the_misses_cache_receive_distinct_errors(
         self, harnesses: LoaderHarnessFactory
     ) -> None:
-        harness = harnesses.create(failure=VersionNotPublishedError('3.99'))
+        harness = harnesses.create(failure=VersionNotPublishedError(version='3.99'))
         await self.failure(harness.cache)
         first = await self.failure(harness.cache)
         second = await self.failure(harness.cache)
         assert first is not second
         assert type(first) is type(second)
         assert str(first) == str(second)
+        assert isinstance(first, VersionNotPublishedError)
+        assert first.version == '3.99'
+        assert isinstance(second, VersionNotPublishedError)
+        assert second.version == '3.99'
 
     async def test_a_note_added_to_one_clone_does_not_reach_the_original_or_other_clones(
         self, harnesses: LoaderHarnessFactory
     ) -> None:
-        original = VersionNotPublishedError('3.99')
+        original = VersionNotPublishedError(version='3.99')
         original.add_note('original')
         harness = harnesses.create(failure=original)
         first = await self.failure(harness.cache)
