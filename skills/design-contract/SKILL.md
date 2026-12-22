@@ -10,13 +10,14 @@ allowed-tools:
   - Grep
   - Glob
   - AskUserQuestion
+  - Write
 ---
 
 # Design contract
 
 This skill turns a request into a contract a caller can use before any code exists: importable public types, exact signatures, the errors each one raises, and the rules behind them. It shows the declarations to the user, gets their approval, and then writes one Markdown contract file. A plan records that file as its `contract_file`.
 
-The skill edits no project code. It writes only under `.python-agent-tools/`: the contract file and, when it is missing, that folder's `.gitignore`.
+The skill edits no project code. It writes only under `.python-agent-tools/`, through Write: the contract file and, when it is missing, that folder's `.gitignore`. Write is for those files only. The skill sets no `disallowed-tools`, so this rule is stated here and holds for you.
 
 ## Inputs
 

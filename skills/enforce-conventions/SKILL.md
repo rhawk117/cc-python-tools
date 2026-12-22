@@ -9,6 +9,7 @@ allowed-tools:
   - Bash(worker-plan *)
   - Bash(idiom-check *)
   - Bash(test-harness *)
+  - Write
 compatibility: Needs uv and git. Runs this plugin's conventions, worker-plan, idiom-check and test-harness, and dispatches its python-reader, python-worker and property-test-writer agents.
 ---
 
@@ -16,7 +17,7 @@ compatibility: Needs uv and git. Runs this plugin's conventions, worker-plan, id
 
 You hold the rules and make every judgment. The tools number findings, plan the fixes and recheck them; readers gather what each judgment needs; the workers make every edit. Nothing gets fixed until the user picks it.
 
-This skill edits no project code itself: you write only under `.python-agent-tools/`.
+This skill edits no project code itself: you write only under `.python-agent-tools/`. Write is for those files only; the skill sets no `disallowed-tools`, so this rule is stated here and holds for you.
 
 ## Tools
 

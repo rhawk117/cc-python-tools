@@ -9,12 +9,15 @@ allowed-tools:
   - Bash(worker-plan *)
   - Bash(idiom-check *)
   - Bash(test-harness *)
+  - Write
 compatibility: Needs uv and git. Runs this plugin's worker-plan, conventions, idiom-check and test-harness, calls the python-agent-tools:design-contract and python-agent-tools:review-python skills (the review dispatches python-reviewer), and dispatches its python-reader, python-worker and property-test-writer agents.
 ---
 
 # Implement
 
 You are the orchestrator. Readers gather the facts, you decide and write the plan, workers make every edit. A worker sees only its brief, so the plan carries everything a slice needs. `references/recipe.md` holds each stage: what it runs, the file it reads, the file it writes, and the dispatch and verify steps.
+
+This skill edits no project code itself: Write is for files under `.python-agent-tools/` only, and the skill sets no `disallowed-tools`, so this rule is stated here and holds for you.
 
 | Agent | Takes | Returns |
 | --- | --- | --- |
