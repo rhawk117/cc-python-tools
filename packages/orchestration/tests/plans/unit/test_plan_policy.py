@@ -6,8 +6,8 @@ from hypothesis import strategies as st
 from worker_orchestration.plans.policy import (
     DuplicateSliceNameError,
     FileContentionError,
-    InvalidPlanError,
     MissingModuleError,
+    PlanIssue,
     PlanPolicy,
     UnknownDependencyError,
     UnorderedTestSliceError,
@@ -32,7 +32,7 @@ def create_test_slice(name: str, module: str) -> WorkSlice:
     return msgspec.structs.replace(test_slice, agent='hypothetically', module=module)
 
 
-def find_issues[IssueT: InvalidPlanError](plan: WorkPlan, kind: type[IssueT]) -> list[IssueT]:
+def find_issues[IssueT: PlanIssue](plan: WorkPlan, kind: type[IssueT]) -> list[IssueT]:
     issues = PlanPolicy(plan=plan).get_plan_issues()
     return [issue for issue in issues if isinstance(issue, kind)]
 
@@ -67,7 +67,7 @@ class TestPlanPolicy:
             agent='hypothetically',
         )
         plan = create_plan([test_slice])
-        reported = {type(issue) for issue in find_issues(plan, InvalidPlanError)}
+        reported = {type(issue) for issue in PlanPolicy(plan=plan).get_plan_issues()}
         assert reported == {MissingModuleError}
 
     @given(names=slice_name_pairs, module=source_paths)

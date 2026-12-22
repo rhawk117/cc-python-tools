@@ -25,31 +25,27 @@ if TYPE_CHECKING:
     from worker_orchestration.plans.domain import AgentName, WorkPlan, WorkSlice
 
 
-class InvalidPlanError(OrchestrationError):
-    pass
-
-
-class DuplicateSliceNameError(InvalidPlanError):
+class DuplicateSliceNameError(OrchestrationError):
     def __init__(self, *, slice_name: str) -> None:
         self.slice_name = slice_name
         super().__init__(f'more than one slice is named {slice_name}')
 
 
-class UnknownDependencyError(InvalidPlanError):
+class UnknownDependencyError(OrchestrationError):
     def __init__(self, *, slice_name: str, dependency: str) -> None:
         self.slice_name = slice_name
         self.dependency = dependency
         super().__init__(f'{slice_name} runs after {dependency}, which no slice is named')
 
 
-class MissingModuleError(InvalidPlanError):
+class MissingModuleError(OrchestrationError):
     def __init__(self, *, slice_name: str, agent: AgentName) -> None:
         self.slice_name = slice_name
         self.agent = agent
         super().__init__(f'{slice_name} goes to {agent} but names no module to test')
 
 
-class UnfinishedSliceError(InvalidPlanError):
+class UnfinishedSliceError(OrchestrationError):
     def __init__(self, *, slice_name: str, field_name: str) -> None:
         self.slice_name = slice_name
         self.field_name = field_name
@@ -75,7 +71,7 @@ def describe_missing_module(work_slice: WorkSlice) -> list[MissingModuleError]:
     return [MissingModuleError(slice_name=work_slice.name, agent=work_slice.agent)]
 
 
-class FileContentionError(InvalidPlanError):
+class FileContentionError(OrchestrationError):
     def __init__(self, *, path: str, first_slice: str, second_slice: str) -> None:
         self.path = path
         self.first_slice = first_slice
@@ -85,7 +81,7 @@ class FileContentionError(InvalidPlanError):
         )
 
 
-class UnorderedTestSliceError(InvalidPlanError):
+class UnorderedTestSliceError(OrchestrationError):
     def __init__(self, *, test_slice: str, source_slice: str, module: str) -> None:
         self.test_slice = test_slice
         self.source_slice = source_slice
@@ -109,7 +105,7 @@ def describe_contention(
     ]
 
 
-class UnsafeSlicePathError(InvalidPlanError):
+class UnsafeSlicePathError(OrchestrationError):
     def __init__(self, *, slice_name: str, path: str) -> None:
         self.slice_name = slice_name
         self.path = path
@@ -117,6 +113,17 @@ class UnsafeSlicePathError(InvalidPlanError):
             f'{slice_name} names {path}; write paths relative to the repository root, '
             'with no ./, .. or leading /'
         )
+
+
+type PlanIssue = (
+    DuplicateSliceNameError
+    | UnknownDependencyError
+    | MissingModuleError
+    | UnfinishedSliceError
+    | FileContentionError
+    | UnorderedTestSliceError
+    | UnsafeSlicePathError
+)
 
 
 def is_repository_path(path: str) -> bool:
@@ -168,7 +175,7 @@ class PlanPolicy:
             if dependency not in known_names
         ]
 
-    def find_incomplete_slice_issues(self) -> list[InvalidPlanError]:
+    def find_incomplete_slice_issues(self) -> list[PlanIssue]:
         return list(
             chain.from_iterable(
                 chain(describe_missing_module(item), describe_unfinished_fields(item))
@@ -215,7 +222,7 @@ class PlanPolicy:
             if not value
         ]
 
-    def get_plan_issues(self) -> list[InvalidPlanError]:
+    def get_plan_issues(self) -> list[PlanIssue]:
         return list(
             chain(
                 self.find_duplicate_name_issues(),
