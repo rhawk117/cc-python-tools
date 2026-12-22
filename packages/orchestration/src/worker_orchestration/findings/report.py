@@ -5,7 +5,7 @@ forty findings a per-rule count follows, so the user can pick whole rules.
 """
 
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from itertools import chain, groupby
 from operator import attrgetter
 from typing import TYPE_CHECKING
@@ -18,11 +18,17 @@ if TYPE_CHECKING:
     from worker_orchestration.findings.domain import Finding, FindingsRecord
     from worker_orchestration.findings.verification import FixVerificationReport
 
-RULE_SUMMARY_THRESHOLD = 40
+
+@dataclass(slots=True, kw_only=True, frozen=True)
+class ReportOptions:
+    rule_summary_threshold: int = 40
 
 
 def describe_code(prefix: str, code: str) -> str:
-    return DOCUMENT_RENDERER.render(t'{prefix:raw}{code:code}') if code else ''
+    if not code:
+        return ''
+
+    return DOCUMENT_RENDERER.render(t'{prefix:raw}{code:code}')
 
 
 def describe_finding(finding: Finding) -> str:
@@ -49,6 +55,7 @@ def describe_instruction_file(instruction_path: str, governed: Sequence[str]) ->
 class FindingsReport:
     record: FindingsRecord
     title: str = 'Convention findings'
+    options: ReportOptions = field(default_factory=ReportOptions)
 
     @property
     def open_findings(self) -> list[Finding]:
@@ -82,7 +89,7 @@ class FindingsReport:
         return '\n'.join(chain(['## Instruction files to judge by hand', ''], lines))
 
     def describe_rule_counts(self) -> str:
-        if len(self.open_findings) <= RULE_SUMMARY_THRESHOLD:
+        if len(self.open_findings) <= self.options.rule_summary_threshold:
             return ''
 
         rule_counts = Counter(map(attrgetter('rule'), self.open_findings))

@@ -109,19 +109,20 @@ def iter_module_candidates(qualified_name: str) -> Iterator[str]:
         yield from (f'{parent_path}.py', f'{parent_path}/__init__.py')
 
 
+def matches_candidate(tracked_path: str, candidate: str) -> bool:
+    return tracked_path == candidate or tracked_path.endswith(f'/{candidate}')
+
+
 @dataclass(slots=True, kw_only=True, frozen=True)
 class ModuleLocator:
     tracked_paths: frozenset[str]
     test_paths: frozenset[str]
 
-    def matches_candidate(self, tracked_path: str, candidate: str) -> bool:
-        return tracked_path == candidate or tracked_path.endswith(f'/{candidate}')
-
     def find_tracked_modules(self, candidate: str) -> set[str]:
         return {
             tracked_path
             for tracked_path in self.tracked_paths.difference(self.test_paths)
-            if self.matches_candidate(tracked_path, candidate)
+            if matches_candidate(tracked_path, candidate)
         }
 
     def locate_module(self, test_source: str) -> str | None:
@@ -141,64 +142,84 @@ class ModuleLocator:
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
+class FileFindings:
+    path: str
+    findings: tuple[Finding, ...]
+
+    @property
+    def slice_name(self) -> str:
+        return name_fix_slice(self.path)
+
+    @property
+    def described_fixes(self) -> tuple[str, ...]:
+        return tuple(map(describe_fix, self.findings))
+
+    @property
+    def has_no_module_under_test(self) -> bool:
+        layout_rules = SUITE_LAYOUT_RULES.intersection(map(attrgetter('rule'), self.findings))
+        return PurePosixPath(self.path).name == 'conftest.py' or bool(layout_rules)
+
+    def create_source_slice(self) -> WorkSlice:
+        return WorkSlice(
+            name=self.slice_name,
+            agent='pip-squeak',
+            files=(self.path,),
+            behavior=SOURCE_BEHAVIOR,
+            done_when=SOURCE_DONE_CRITERIA.describe(self.findings),
+            findings=self.described_fixes,
+        )
+
+
+@dataclass(slots=True, kw_only=True, frozen=True)
 class FixPlanner:
     record: FindingsRecord
     module_locator: ModuleLocator
     test_sources: dict[str, str]
 
-    def route_agent(self, path: str, findings: Sequence[Finding]) -> AgentName:
-        if path not in self.record.test_paths:
+    def route_agent(self, file_findings: FileFindings) -> AgentName:
+        if file_findings.path not in self.record.test_paths:
             return 'pip-squeak'
 
-        layout_rules = SUITE_LAYOUT_RULES.intersection(map(attrgetter('rule'), findings))
-        if PurePosixPath(path).name == 'conftest.py' or layout_rules:
+        if file_findings.has_no_module_under_test:
             return 'pip-squeak'
 
         return 'hypothetically'
 
-    def create_source_slice(self, path: str, findings: Sequence[Finding]) -> WorkSlice:
-        return WorkSlice(
-            name=name_fix_slice(path),
-            agent='pip-squeak',
-            files=(path,),
-            behavior=SOURCE_BEHAVIOR,
-            done_when=SOURCE_DONE_CRITERIA.describe(findings),
-            findings=tuple(map(describe_fix, findings)),
-        )
-
     def create_test_slice(
-        self, path: str, findings: Sequence[Finding], fixed_paths: frozenset[str]
+        self, file_findings: FileFindings, fixed_paths: frozenset[str]
     ) -> WorkSlice:
+        path = file_findings.path
         module = self.module_locator.locate_module(self.test_sources.get(path, ''))
         is_fixed = module is not None and module in fixed_paths
         after = (name_fix_slice(module),) if is_fixed else ()
         return WorkSlice(
-            name=name_fix_slice(path),
+            name=file_findings.slice_name,
             agent='hypothetically',
             files=(path,),
             behavior=TEST_BEHAVIOR,
-            done_when=TEST_DONE_CRITERIA.describe(findings),
+            done_when=TEST_DONE_CRITERIA.describe(file_findings.findings),
             module=module,
             tests=(path,),
-            findings=tuple(map(describe_fix, findings)),
+            findings=file_findings.described_fixes,
             after=after,
         )
 
     def create_fix_slice(
-        self, path: str, findings: Sequence[Finding], fixed_paths: frozenset[str]
+        self, file_findings: FileFindings, fixed_paths: frozenset[str]
     ) -> WorkSlice:
-        if self.route_agent(path, findings) == 'pip-squeak':
-            return self.create_source_slice(path, findings)
+        if self.route_agent(file_findings) == 'pip-squeak':
+            return file_findings.create_source_slice()
 
-        return self.create_test_slice(path, findings, fixed_paths)
+        return self.create_test_slice(file_findings, fixed_paths)
 
     def create_fix_plan(self, picked: Iterable[Finding]) -> WorkPlan:
         ordered_findings = sorted(picked, key=attrgetter('path', 'line'))
-        file_groups = [
-            (path, list(group)) for path, group in groupby(ordered_findings, key=attrgetter('path'))
+        files_findings = [
+            FileFindings(path=path, findings=tuple(group))
+            for path, group in groupby(ordered_findings, key=attrgetter('path'))
         ]
-        fixed_paths = frozenset(path for path, _ in file_groups)
+        fixed_paths = frozenset(map(attrgetter('path'), files_findings))
         slices = tuple(
-            self.create_fix_slice(path, findings, fixed_paths) for path, findings in file_groups
+            self.create_fix_slice(file_findings, fixed_paths) for file_findings in files_findings
         )
         return WorkPlan(goal='Fix the picked convention findings.', slices=slices)

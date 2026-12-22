@@ -65,6 +65,13 @@ class UnknownSliceError(OrchestrationError):
         super().__init__(f'the plan has no slice named {slice_name}')
 
 
+def find_slice(plan: WorkPlan, slice_name: str | None) -> WorkSlice | UnknownSliceError | None:
+    if slice_name is None:
+        return None
+
+    return plan.find_slice(slice_name) or UnknownSliceError(slice_name=slice_name)
+
+
 @dataclass(slots=True, kw_only=True, frozen=True)
 class CommandContext:
     workspace: GitWorkspace
@@ -75,7 +82,10 @@ class CommandContext:
 
     @property
     def tools_folder(self) -> Path | None:
-        return self.plugin_root.joinpath('bin') if self.plugin_root else None
+        if not self.plugin_root:
+            return None
+
+        return self.plugin_root.joinpath('bin')
 
     def refuse(self, problem: Exception) -> ExitCode:
         self.std.write_error(f'worker-plan: {problem}')
@@ -87,14 +97,6 @@ class CommandContext:
     def load_baseline(self) -> TreeSnapshot | OrchestrationError:
         baseline_path = self.state_folder.locate_document('baseline.json')
         return decode_document(baseline_path, TreeSnapshot, 'worker-plan start')
-
-    def find_slice(
-        self, plan: WorkPlan, slice_name: str | None
-    ) -> WorkSlice | UnknownSliceError | None:
-        if slice_name is None:
-            return None
-
-        return plan.find_slice(slice_name) or UnknownSliceError(slice_name=slice_name)
 
     def schedule_plan(self, plan: WorkPlan) -> Waves | None:
         issues = PlanPolicy(plan=plan).get_plan_issues()
@@ -158,7 +160,7 @@ class BriefCommand:
         if isinstance(plan, OrchestrationError):
             return context.refuse(plan)
 
-        work_slice = context.find_slice(plan, self.slice_name)
+        work_slice = find_slice(plan, self.slice_name)
         if not isinstance(work_slice, WorkSlice):
             return context.refuse(UnknownSliceError(slice_name=self.slice_name))
 
@@ -180,14 +182,17 @@ class ScopeCommand:
         if isinstance(baseline, OrchestrationError):
             return context.refuse(baseline)
 
-        work_slice = context.find_slice(plan, self.slice_name)
+        work_slice = find_slice(plan, self.slice_name)
         if isinstance(work_slice, UnknownSliceError):
             return context.refuse(work_slice)
 
         changed_paths = baseline.find_changed_paths(context.workspace.take_snapshot())
         scope_report = measure_scope(plan, changed_paths, work_slice)
         context.std.write_line(describe_scope(scope_report))
-        return ExitCode.PROBLEMS if scope_report.strayed else ExitCode.CLEAN
+        if scope_report.strayed:
+            return ExitCode.PROBLEMS
+
+        return ExitCode.CLEAN
 
 
 def find_uv_project(start: Path, last: Path | None) -> tuple[Path, Toolchain] | None:

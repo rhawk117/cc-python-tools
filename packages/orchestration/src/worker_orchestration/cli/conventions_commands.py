@@ -113,7 +113,10 @@ class ScanCommand:
         context.save_record(record)
         context.emit_record(record)
         has_open = any(finding.is_open for finding in record.findings)
-        return ExitCode.FINDINGS if has_open else ExitCode.CLEAN
+        if has_open:
+            return ExitCode.FINDINGS
+
+        return ExitCode.CLEAN
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -234,4 +237,7 @@ class VerifyCommand:
         verification = FixVerification(record=record, rescanned=rescanned)
         verification_report = verification.verify_fixes()
         context.std.write_line(describe_verification(verification_report))
-        return ExitCode.CLEAN if verification_report.is_clean else ExitCode.FINDINGS
+        if verification_report.is_clean:
+            return ExitCode.CLEAN
+
+        return ExitCode.FINDINGS

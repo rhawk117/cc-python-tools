@@ -11,22 +11,23 @@ its classes' decorators, and `pytestmark` in its module or classes.
 
 import ast
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from itertools import chain, islice
 from typing import TYPE_CHECKING, Self, TypeIs
 
 from test_harness.idioms.source import ImportMap
 
 from worker_orchestration.findings.domain import FindingDraft
+from worker_orchestration.suites.options import SuiteOptions
 from worker_orchestration.suites.rules import CandidateRule
+from worker_orchestration.suites.shapes import is_function
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator, Sequence
     from pathlib import Path
 
-type FunctionNode = ast.FunctionDef | ast.AsyncFunctionDef
+    from test_harness.idioms.source import FunctionNode
 
-EXAMPLE_CLUSTER_SIZE = 3
 PARAMETRIZE = 'pytest.mark.parametrize'
 FIXTURE = 'pytest.fixture'
 GIVEN = 'hypothesis.given'
@@ -62,7 +63,10 @@ def find_literal_call(assertion: ast.Assert) -> ast.Call | None:
 
     [call] = calls
     arguments = list(chain(call.args, (keyword.value for keyword in call.keywords)))
-    return call if arguments and all(map(is_literal, arguments)) else None
+    if not arguments or not all(map(is_literal, arguments)):
+        return None
+
+    return call
 
 
 def count_cases(decorator: ast.expr) -> str:
@@ -82,7 +86,10 @@ class LiteralExample:
 
 
 def join_owner(owner: str | None, class_name: str) -> str:
-    return f'{owner}::{class_name}' if owner is not None else class_name
+    if owner is None:
+        return class_name
+
+    return f'{owner}::{class_name}'
 
 
 def list_mark_expressions(value: ast.expr) -> list[ast.expr]:
@@ -114,7 +121,7 @@ class SuiteFunction:
 
     @property
     def name(self) -> str:
-        return f'{self.owner}::{self.node.name}' if self.owner is not None else self.node.name
+        return join_owner(self.owner, self.node.name)
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -135,28 +142,26 @@ class SuiteModuleSurvey:
     def import_map(self) -> ImportMap:
         return ImportMap.read(self.tree)
 
-    def qualify_decorator(self, decorator: ast.expr) -> str:
-        target = decorator.func if isinstance(decorator, ast.Call) else decorator
-        return self.import_map.qualify(target) or ''
-
     def find_decorator(self, function: FunctionNode, qualified: str) -> ast.expr | None:
+        import_map = self.import_map
         return next(
             (
                 decorator
                 for decorator in function.decorator_list
-                if self.qualify_decorator(decorator) == qualified
+                if import_map.qualify_decorator(decorator) == qualified
             ),
             None,
         )
 
     def qualify_marks(self, expressions: Iterable[ast.expr]) -> frozenset[str]:
-        return frozenset(map(self.qualify_decorator, expressions))
+        import_map = self.import_map
+        return frozenset(filter(None, map(import_map.qualify_decorator, expressions)))
 
     def iter_functions_in(
         self, body: Sequence[ast.stmt], owner: str | None, marks: frozenset[str]
     ) -> Iterator[SuiteFunction]:
         for node in body:
-            if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+            if is_function(node):
                 yield SuiteFunction(node=node, owner=owner, inherited_marks=marks)
 
             if isinstance(node, ast.ClassDef) and node.name.startswith('Test'):
@@ -196,7 +201,8 @@ class CaseTableFinder:
         return None
 
     def draft_table(self, function: SuiteFunction, decorator: ast.expr) -> FindingDraft:
-        is_fixture = self.survey.qualify_decorator(decorator) == FIXTURE
+        import_map = self.survey.import_map
+        is_fixture = import_map.qualify_decorator(decorator) == FIXTURE
         cases = 'fixture params' if is_fixture else f'{count_cases(decorator)} cases'
         return FindingDraft(
             source='suite-audit',
@@ -219,6 +225,7 @@ class CaseTableFinder:
 @dataclass(slots=True, kw_only=True, frozen=True)
 class ExampleClusterFinder:
     survey: SuiteModuleSurvey
+    options: SuiteOptions = field(default_factory=SuiteOptions)
 
     def iter_example_tests(self) -> Iterator[SuiteFunction]:
         yield from (
@@ -266,5 +273,5 @@ class ExampleClusterFinder:
         return [
             self.draft_cluster(examples)
             for examples in examples_by_callee.values()
-            if len(examples) >= EXAMPLE_CLUSTER_SIZE
+            if len(examples) >= self.options.example_cluster_size
         ]

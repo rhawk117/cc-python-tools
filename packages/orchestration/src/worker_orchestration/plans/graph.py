@@ -5,15 +5,18 @@ wave may run in parallel. Dependencies on unknown slices are ignored here; the p
 policy reports them.
 """
 
+from contextlib import suppress
 from dataclasses import dataclass
+from graphlib import CycleError, TopologicalSorter
 from itertools import chain
+from operator import attrgetter
 from typing import TYPE_CHECKING
 
 from worker_orchestration.errors import OrchestrationError
 from worker_orchestration.plans.domain import WorkSlice
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Sequence
+    from collections.abc import Iterable
 
     from worker_orchestration.plans.domain import WorkPlan
 
@@ -54,19 +57,19 @@ class SliceGraph:
         runs_first = first_name in self.find_ancestors(second_name)
         return runs_first or second_name in self.find_ancestors(first_name)
 
-    def select_ready_names(self, waiting: dict[str, frozenset[str]]) -> Sequence[str]:
-        return sorted(name for name, needs in waiting.items() if needs.isdisjoint(waiting))
-
     def schedule_waves(self) -> Waves | DependencyCycleError:
         slices_by_name = {work_slice.name: work_slice for work_slice in self.plan.slices}
-        waiting = dict(self.dependencies)
-        waves: Waves = []
-        while ready_names := self.select_ready_names(waiting):
-            waves.append([slices_by_name[name] for name in ready_names])
-            for ready_name in ready_names:
-                waiting.pop(ready_name)
+        sorter = TopologicalSorter(self.dependencies)
+        with suppress(CycleError):
+            sorter.prepare()
 
-        if waiting:
+        waves: Waves = []
+        while ready_names := sorter.get_ready():
+            waves.append([slices_by_name[name] for name in sorted(ready_names)])
+            sorter.done(*ready_names)
+
+        scheduled_names = map(attrgetter('name'), chain.from_iterable(waves))
+        if waiting := set(slices_by_name).difference(scheduled_names):
             return DependencyCycleError(slice_names=waiting)
 
         return waves

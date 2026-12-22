@@ -14,7 +14,7 @@ A slice's claim is the orchestrator's to write after reading the code, so behavi
 need one start with the FILL IN marker and the plan check refuses them until written.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from itertools import batched, chain, filterfalse, groupby
 from operator import attrgetter
 from pathlib import PurePosixPath
@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING, Self
 import msgspec
 
 from worker_orchestration.plans.domain import UNFINISHED_MARKER, WorkPlan, WorkSlice
+from worker_orchestration.suites.options import SuiteOptions
 from worker_orchestration.suites.rules import CandidateRule
 
 if TYPE_CHECKING:
@@ -31,7 +32,6 @@ if TYPE_CHECKING:
     from worker_orchestration.findings.domain import Finding
     from worker_orchestration.findings.planning import ModuleLocator
 
-DELETION_BATCH_SIZE = 4
 DEFAULT_TEST_FOLDER = PurePosixPath('tests', 'unit')
 UPGRADE_GOAL = 'Move the test suite to properties and state machines, minus dead weight.'
 REWRITE_DONE_WHEN = (
@@ -118,7 +118,10 @@ class PropertyPlacement:
             path for path in self.test_paths if self.locate_test_module(path) == module
         )
         neighbour = next(iter(neighbours), None)
-        return PurePosixPath(neighbour).parent if neighbour is not None else DEFAULT_TEST_FOLDER
+        if neighbour is None:
+            return DEFAULT_TEST_FOLDER
+
+        return PurePosixPath(neighbour).parent
 
     def place_new_test(self, module: str, suffix: str) -> str:
         stem = PurePosixPath(module).stem
@@ -129,6 +132,7 @@ class PropertyPlacement:
 @dataclass(slots=True, kw_only=True, frozen=True)
 class UpgradePlanner:
     test_placement: PropertyPlacement
+    options: SuiteOptions = field(default_factory=SuiteOptions)
 
     def create_rewrite_slice(self, candidate: Finding) -> WorkSlice:
         names = describe_names(candidate.subjects)
@@ -231,7 +235,7 @@ class UpgradePlanner:
         for path, group in groupby(dead_weight, key=attrgetter('path')):
             yield from (
                 self.create_deletion_slice(path, batch)
-                for batch in batched(group, DELETION_BATCH_SIZE, strict=False)
+                for batch in batched(group, self.options.deletion_batch_size, strict=False)
             )
 
     def create_upgrade_plan(self, picked: Sequence[Finding]) -> WorkPlan:

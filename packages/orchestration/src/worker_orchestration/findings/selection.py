@@ -79,7 +79,10 @@ class FindingSelection:
         unknown_numbers = map(str, self.numbers.difference(record.numbers))
         unknown_rules = self.rules.difference(record.rules)
         unknown_terms = set(chain(unknown_numbers, unknown_rules))
-        return UnknownPickError(terms=unknown_terms) if unknown_terms else None
+        if unknown_terms:
+            return UnknownPickError(terms=unknown_terms)
+
+        return None
 
     def select_findings(
         self, record: FindingsRecord

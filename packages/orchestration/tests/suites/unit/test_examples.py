@@ -5,12 +5,12 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 from worker_orchestration.suites.examples import (
-    EXAMPLE_CLUSTER_SIZE,
     REGRESSION,
     CaseTableFinder,
     ExampleClusterFinder,
     SuiteModuleSurvey,
 )
+from worker_orchestration.suites.options import SuiteOptions
 
 callee_names = st.from_regex(r'fn_[a-z_]{0,8}', fullmatch=True)
 
@@ -62,18 +62,18 @@ class TestCaseTables:
 
 
 class TestExampleClusters:
-    @given(callee=callee_names, count=st.integers(EXAMPLE_CLUSTER_SIZE, 8))
+    @given(callee=callee_names, count=st.integers(SuiteOptions().example_cluster_size, 8))
     def test_enough_literal_examples_form_a_cluster(self, *, callee: str, count: int) -> None:
         survey = survey_source(write_examples(callee, count))
         clusters = ExampleClusterFinder(survey=survey).find_example_clusters()
         assert {cluster.matched for cluster in clusters} == {callee}
 
-    @given(callee=callee_names, count=st.integers(0, EXAMPLE_CLUSTER_SIZE - 1))
+    @given(callee=callee_names, count=st.integers(0, SuiteOptions().example_cluster_size - 1))
     def test_too_few_examples_are_no_cluster(self, *, callee: str, count: int) -> None:
         survey = survey_source(write_examples(callee, count))
         assert not ExampleClusterFinder(survey=survey).find_example_clusters()
 
-    @given(callee=callee_names, count=st.integers(EXAMPLE_CLUSTER_SIZE, 8))
+    @given(callee=callee_names, count=st.integers(SuiteOptions().example_cluster_size, 8))
     def test_a_cluster_names_every_test_in_it(self, *, callee: str, count: int) -> None:
         survey = survey_source(write_examples(callee, count))
         [cluster] = ExampleClusterFinder(survey=survey).find_example_clusters()

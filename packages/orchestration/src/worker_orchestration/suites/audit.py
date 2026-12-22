@@ -8,7 +8,7 @@ to the conventions scan.
 """
 
 import ast
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import reduce
 from itertools import chain, filterfalse
 from pathlib import Path
@@ -24,6 +24,7 @@ from worker_orchestration.suites.examples import (
     ExampleClusterFinder,
     SuiteModuleSurvey,
 )
+from worker_orchestration.suites.options import SuiteOptions
 from worker_orchestration.suites.shapes import CoveredNames, SourceShapes
 from worker_orchestration.suites.worth import NamedTest, WorthLedger
 
@@ -97,6 +98,7 @@ class SuiteLineIndex:
 class SuiteAuditor:
     workspace: GitWorkspace
     python_scope: PythonScope
+    options: SuiteOptions = field(default_factory=SuiteOptions)
 
     def read_survey(self, path: Path) -> SuiteModuleSurvey | None:
         return SuiteModuleSurvey.read(path, self.workspace.describe_relative(path))
@@ -109,12 +111,18 @@ class SuiteAuditor:
         if survey is None:
             return None
 
-        return SourceShapes(relative_path=survey.relative_path, tree=survey.tree, covered=covered)
+        return SourceShapes(
+            relative_path=survey.relative_path,
+            tree=survey.tree,
+            covered=covered,
+            options=self.options,
+        )
 
     def draft_test_candidates(self, surveys: Sequence[SuiteModuleSurvey]) -> Iterator[FindingDraft]:
         for survey in surveys:
             yield from CaseTableFinder(survey=survey).find_parametrize_tables()
-            yield from ExampleClusterFinder(survey=survey).find_example_clusters()
+            cluster_finder = ExampleClusterFinder(survey=survey, options=self.options)
+            yield from cluster_finder.find_example_clusters()
 
     def draft_source_candidates(
         self, source_files: Iterable[Path], covered: CoveredNames

@@ -22,7 +22,7 @@ from worker_orchestration.plans.domain import UNFINISHED_MARKER
 from worker_orchestration.plans.graph import SliceGraph
 
 if TYPE_CHECKING:
-    from worker_orchestration.plans.domain import WorkPlan, WorkSlice
+    from worker_orchestration.plans.domain import AgentName, WorkPlan, WorkSlice
 
 
 class InvalidPlanError(OrchestrationError):
@@ -43,7 +43,7 @@ class UnknownDependencyError(InvalidPlanError):
 
 
 class MissingModuleError(InvalidPlanError):
-    def __init__(self, *, slice_name: str, agent: str) -> None:
+    def __init__(self, *, slice_name: str, agent: AgentName) -> None:
         self.slice_name = slice_name
         self.agent = agent
         super().__init__(f'{slice_name} goes to {agent} but names no module to test')

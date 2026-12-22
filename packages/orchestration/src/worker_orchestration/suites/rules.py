@@ -54,7 +54,10 @@ class RuleShape:
 
     @property
     def target(self) -> str:
-        return 'a test file' if self.on_tests else 'a source file'
+        if self.on_tests:
+            return 'a test file'
+
+        return 'a source file'
 
     def accepts_count(self, count: int) -> bool:
         within_maximum = self.max_subjects is None or count <= self.max_subjects

@@ -72,6 +72,13 @@ class Finding(FrozenStruct, frozen=True):
         return msgspec.structs.replace(self, verdict='leave', reason=reason)
 
 
+def set_aside_selected(finding: Finding, numbers: frozenset[int], reason: str) -> Finding:
+    if finding.number not in numbers:
+        return finding
+
+    return finding.set_aside(reason)
+
+
 def number_finding(draft: FindingDraft, number: int) -> Finding:
     return Finding(number=number, **msgspec.structs.asdict(draft))
 
@@ -107,13 +114,15 @@ class FindingsRecord(FrozenStruct, frozen=True):
 
     def get_unknown_numbers_problem(self, numbers: Iterable[int]) -> UnknownFindingError | None:
         unknown_numbers = set(numbers).difference(self.numbers)
-        return UnknownFindingError(numbers=unknown_numbers) if unknown_numbers else None
+        if not unknown_numbers:
+            return None
+
+        return UnknownFindingError(numbers=unknown_numbers)
 
     def set_aside(self, numbers: Iterable[int], reason: str) -> FindingsRecord:
         set_aside_numbers = frozenset(numbers)
         findings = tuple(
-            finding.set_aside(reason) if finding.number in set_aside_numbers else finding
-            for finding in self.findings
+            set_aside_selected(finding, set_aside_numbers, reason) for finding in self.findings
         )
         return msgspec.structs.replace(self, findings=findings)
 

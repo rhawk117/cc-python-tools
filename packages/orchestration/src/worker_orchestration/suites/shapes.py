@@ -10,17 +10,18 @@ Shapes that a Hypothesis test already names are skipped.
 """
 
 import ast
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from itertools import chain
 from typing import TYPE_CHECKING, TypeIs
 
 from worker_orchestration.findings.domain import FindingDraft
+from worker_orchestration.suites.options import SuiteOptions
 from worker_orchestration.suites.rules import CandidateRule
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence
 
-type FunctionNode = ast.FunctionDef | ast.AsyncFunctionDef
+    from test_harness.idioms.source import FunctionNode
 
 INVERSE_WORDS = (
     ('encode', 'decode'),
@@ -50,7 +51,6 @@ MUTATING_METHODS = frozenset({
     'setdefault',
     'update',
 })
-STATE_MACHINE_SIZE = 2
 SKIPPED_DECORATORS = frozenset({'property', 'staticmethod', 'classmethod'})
 
 
@@ -95,6 +95,11 @@ def name_inverse(function_name: str, words: tuple[str, str]) -> str | None:
     return '_'.join(name_parts)
 
 
+def find_mutators(class_node: ast.ClassDef) -> list[str]:
+    methods = filter(is_public_method, filter(is_function, class_node.body))
+    return [method.name for method in methods if any(map(changes_self, ast.walk(method)))]
+
+
 @dataclass(slots=True, kw_only=True, frozen=True)
 class DefinitionScope:
     prefix: str
@@ -112,6 +117,7 @@ class SourceShapes:
     relative_path: str
     tree: ast.Module
     covered: CoveredNames
+    options: SuiteOptions = field(default_factory=SuiteOptions)
 
     def iter_scopes(self) -> Iterator[DefinitionScope]:
         yield DefinitionScope(prefix='', body=self.tree.body)
@@ -165,15 +171,11 @@ class SourceShapes:
             subjects=tuple(chain([class_node.name], mutators)),
         )
 
-    def find_mutators(self, class_node: ast.ClassDef) -> list[str]:
-        methods = filter(is_public_method, filter(is_function, class_node.body))
-        return [method.name for method in methods if any(map(changes_self, ast.walk(method)))]
-
     def find_state_machines(self) -> list[FindingDraft]:
         classes = (node for node in self.tree.body if isinstance(node, ast.ClassDef))
         return [
             self.draft_state_machine(class_node, mutators)
             for class_node in classes
             if class_node.name not in self.covered.machine_names
-            and len(mutators := self.find_mutators(class_node)) >= STATE_MACHINE_SIZE
+            and len(mutators := find_mutators(class_node)) >= self.options.state_machine_size
         ]

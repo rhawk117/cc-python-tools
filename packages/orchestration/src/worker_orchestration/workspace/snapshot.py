@@ -20,7 +20,10 @@ DELETED = 'deleted'
 
 
 def describe_content(path: Path) -> str:
-    return str(pygit2.hash(path.read_bytes())) if path.is_file() else DELETED
+    if not path.is_file():
+        return DELETED
+
+    return str(pygit2.hash(path.read_bytes()))
 
 
 class TreeSnapshot(FrozenStruct, frozen=True):

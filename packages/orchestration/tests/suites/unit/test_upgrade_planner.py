@@ -6,11 +6,8 @@ from hypothesis import strategies as st
 from worker_orchestration.findings.domain import FindingDraft
 from worker_orchestration.findings.planning import ModuleLocator
 from worker_orchestration.plans.policy import PlanPolicy, UnfinishedSliceError
-from worker_orchestration.suites.planning import (
-    DELETION_BATCH_SIZE,
-    PropertyPlacement,
-    UpgradePlanner,
-)
+from worker_orchestration.suites.options import SuiteOptions
+from worker_orchestration.suites.planning import PropertyPlacement, UpgradePlanner
 from worker_orchestration.testing.findings import create_record
 
 if TYPE_CHECKING:
@@ -64,7 +61,11 @@ class TestUpgradePlanner:
     @given(names=test_names)
     def test_deletions_come_in_small_batches(self, *, names: list[str]) -> None:
         plan = plan_candidates(dead_weight_record(names))
-        oversized = {item.name for item in plan.slices if len(item.findings) > DELETION_BATCH_SIZE}
+        oversized = {
+            item.name
+            for item in plan.slices
+            if len(item.findings) > SuiteOptions().deletion_batch_size
+        }
         assert not oversized
 
     @given(names=test_names)

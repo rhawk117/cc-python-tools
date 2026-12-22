@@ -80,7 +80,10 @@ class CommandContext:
         self.findings_store.save_record(record)
         self.emit_record(record)
         has_open = any(finding.is_open for finding in record.findings)
-        return ExitCode.CANDIDATES if has_open else ExitCode.CLEAN
+        if has_open:
+            return ExitCode.CANDIDATES
+
+        return ExitCode.CLEAN
 
     def create_placement(self, record: FindingsRecord) -> PropertyPlacement:
         test_paths = sorted(record.test_paths)
