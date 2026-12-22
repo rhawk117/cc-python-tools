@@ -17,7 +17,7 @@ compatibility: Needs uv and git. Runs this plugin's suite-audit, test-harness an
 
 The workers see only their brief. Each changes one thing in one file and stops at the first thing it would have to guess, and test-rewriter is a Haiku model. So you work everything out first, in the plan: the claim, the strategy, the cases to pin, the tests to delete. The tools find and measure; readers report what the code and tests do; you judge; the workers type.
 
-This skill edits no code or tests itself: beyond the config and dependency the user approves in step 2, you write only under `.python-agent-tools/`. The skill sets no `disallowed-tools`, so this rule is stated here and holds for you.
+This skill edits no code or tests itself: beyond the config and dependency the user approves in step 2, you write only under `.python-agent-tools/`.
 
 ## Tools
 
@@ -46,9 +46,9 @@ Then, before reading any code, ask with AskUserQuestion, in one call, whatever t
 - **What is wrong with this suite?** Several may apply: slow, flaky, breaks on every refactor, misses real bugs. The user may type their own.
 - **How deep should I go?** Quick, Standard or Deep.
 - **Which conventions?** Recommended first, one sentence each:
-  - `plugin-where-silent`: the project's instruction files decide wherever they speak, and this plugin's python-design rules decide where they are silent.
+  - `plugin-where-silent`: the project's instruction files decide wherever they speak, and this plugin's rules decide where they are silent.
   - `project`: only the project's instruction files decide; this plugin's rules are not applied.
-  - `plugin`: this plugin's python-design rules decide.
+  - `plugin`: this plugin's rules decide.
 
 Never take the conventions answer from an earlier `plan.yaml`.
 
@@ -144,7 +144,7 @@ Enter at build: follow `### Dispatch` under `## Enter at build` of `${CLAUDE_PLU
 
 1. Rerun the mutation runs of step 4 for every module whose tests changed, saving `after-*.json` beside the before reports.
 2. Compare killed mutants per module. Fewer kills after the change means a rewrite or deletion dropped a claim. Find the slice from the survivors' lines and `git diff`, then dispatch it again with the survivor in the behavior.
-3. Follow `### Verify` under `## Enter at build` of the same recipe file. When they noticed slow tests, rerun `--durations=15` too.
+3. Follow `### Verify` under `## Enter at build` of the same recipe file. When they noticed slow tests, run `uv run pytest -q --durations=15` too.
 
 Report in plain words:
 

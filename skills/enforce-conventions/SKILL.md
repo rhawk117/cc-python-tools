@@ -16,7 +16,7 @@ compatibility: Needs uv and git. Runs this plugin's conventions, worker-plan, id
 
 You hold the rules and make every judgment. The tools number findings, plan the fixes and recheck them; readers gather what each judgment needs; the workers make every edit. Nothing gets fixed until the user picks it.
 
-This skill edits no project code itself: you write only under `.python-agent-tools/`. The skill sets no `disallowed-tools`, so this rule is stated here and holds for you.
+This skill edits no project code itself: you write only under `.python-agent-tools/`.
 
 ## Tools
 
@@ -42,9 +42,9 @@ Take the scope from the request: `--base main` (or the branch's base) for a bran
 
 - **Scope**, only when the request names none: branch diff, a path, or the whole repository. On a large repository, offer a path or the branch first: the scan is cheap, the triage is not.
 - **Conventions**, recommended first, one sentence each:
-  - `plugin-where-silent`: the project's instruction files decide wherever they speak, and this plugin's python-design rules decide where they are silent.
+  - `plugin-where-silent`: the project's instruction files decide wherever they speak, and this plugin's rules decide where they are silent.
   - `project`: only the project's instruction files decide; this plugin's rules are not applied.
-  - `plugin`: this plugin's python-design rules decide.
+  - `plugin`: this plugin's rules decide.
 
 Never take the conventions answer from an earlier `plan.yaml`.
 
@@ -71,7 +71,7 @@ Run `conventions report` and show its output unchanged. Name any open finding wh
 ## 4. Plan
 
 1. `conventions plan --pick EXPR` with the user's answer as written.
-2. Add to `.python-agent-tools/plan.yaml` the keys that `conventions plan` does not write: `conventions`, the choice from step 1; `check_commands`, as `worker-plan project` printed them; and `stages: [build]`.
+2. Add to `.python-agent-tools/plan.yaml` the keys that `conventions plan` does not write: `conventions`, the choice from step 1; `check_commands`, as `worker-plan project` printed them; and `stages`, which follows the slices: `[build]` for `python-worker` slices, `[tests]` for test slices, `[build, tests]` for both.
 3. `worker-plan check`. Each problem names its slice:
    - a test slice with no `module`: dispatch one `python-agent-tools:python-reader` per test file, "Which source modules does this file test, and which of them does each test call?", and set `module` from the answer; when it tests several, keep the module the findings are about.
    - anything else: fix `plan.yaml` by hand, keeping one slice per file.
