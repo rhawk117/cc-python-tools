@@ -2,34 +2,23 @@
 
 import ast
 from collections import defaultdict
-from itertools import chain, repeat
+from itertools import chain
 from types import MappingProxyType
 from typing import TYPE_CHECKING
 
 from python_facts_mcp.calls.domain import Reference, ReferenceContext, SymbolUsage
+from python_facts_mcp.calls.scoping import create_name_resolver, map_parents, walk_ancestry
 from python_facts_mcp.parsing.syntax import annotation_of, dotted_name
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator, Mapping
 
     from python_facts_mcp.calls.domain import ModuleScope, SymbolDefinition, TargetedProject
+    from python_facts_mcp.calls.scoping import NameResolver, ParentMap
 
-type ParentMap = Mapping[ast.AST, ast.AST]
 type ReferenceNode = ast.Name | ast.Attribute
 type FoundReference = tuple[str, Reference]
 type ReferenceIndex = Mapping[str, tuple[Reference, ...]]
-
-
-def map_parents(tree: ast.Module) -> ParentMap:
-    links = (zip(ast.iter_child_nodes(node), repeat(node)) for node in ast.walk(tree))
-    return MappingProxyType(dict(chain.from_iterable(links)))
-
-
-def walk_ancestry(node: ast.AST, parents: ParentMap) -> Iterator[tuple[ast.AST, ast.AST]]:
-    child = node
-    while (parent := parents.get(child)) is not None:
-        yield child, parent
-        child = parent
 
 
 def is_inside_annotation(node: ast.AST, parents: ParentMap) -> bool:
@@ -48,13 +37,13 @@ def classify_context(node: ReferenceNode, parents: ParentMap) -> ReferenceContex
     return ReferenceContext.NAME
 
 
-def qualify_node(node: ReferenceNode, local_names: Mapping[str, str]) -> str | None:
+def qualify_node(node: ReferenceNode, resolver: NameResolver) -> str | None:
     dotted = dotted_name(node)
     if dotted is None:
         return None
 
     head, separator, tail = dotted.partition('.')
-    origin = local_names.get(head)
+    origin = resolver.find_origin(head, node)
     if origin is None:
         return None
 
@@ -68,9 +57,9 @@ def select_loaded_references(nodes: Iterable[ast.AST]) -> Iterator[ReferenceNode
 
 def collect_name_references(scope: ModuleScope, wanted: frozenset[str]) -> Iterator[FoundReference]:
     parents = map_parents(scope.module.tree)
-    local_names = scope.local_names
+    resolver = create_name_resolver(scope, parents)
     for node in select_loaded_references(parents):
-        qualified = qualify_node(node, local_names)
+        qualified = qualify_node(node, resolver)
         if qualified is None or qualified not in wanted:
             continue
 

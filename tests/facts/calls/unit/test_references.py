@@ -1,7 +1,8 @@
 """Locations, contexts, import aliases and name selection for symbol references."""
 
+import ast
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import pairwise
 from string import ascii_lowercase
 from types import MappingProxyType
@@ -10,10 +11,11 @@ from typing import TYPE_CHECKING
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
-from python_facts_mcp.calls.domain import Reference, ReferenceContext
+from python_facts_mcp.calls.domain import ModuleScope, Reference, ReferenceContext
 from python_facts_mcp.calls.references import find_symbol_usages
 from python_facts_mcp.calls.symbols import select_targets
-from python_facts_mcp.imports import load_project_index
+from python_facts_mcp.imports import ModuleRef, collect_bindings, load_project_index
+from python_facts_mcp.parsing.sources import ParsedModule, SourceFile
 from python_facts_mcp.project_root import ProjectRoot
 
 from tests.facts.support.projects import ProjectBuilder
@@ -104,6 +106,20 @@ class UsageCase:
 class SelectionCase:
     requested: str
     selected: tuple[str, ...]
+
+
+def replace_app(project: TargetedProject, text: str) -> TargetedProject:
+    ref = ModuleRef(name='pkg.app', path='pkg/app.py', is_test=False)
+    module = ParsedModule(SourceFile(ref.path, text), ast.parse(text))
+    bindings = tuple(collect_bindings(ref, module.tree))
+    scope = ModuleScope(name=ref.name, module=module, bindings=bindings, symbols=())
+    return replace(project, scopes={**project.scopes, ref.name: scope})
+
+
+def find_app_uses(project: TargetedProject) -> Counter[Reference]:
+    [usage] = find_symbol_usages(project, 'pkg.disk.load')
+    found = (item for item in usage.references if item.path == 'pkg/app.py')
+    return Counter(item for item in found if item.context is not ReferenceContext.IMPORT)
 
 
 def at(path: str, line: int, context: ReferenceContext) -> Reference:
@@ -204,21 +220,49 @@ class TestImportAliases:
 
     @given(alias=aliases, statement=statements)
     def test_call_through_an_alias_reaches_the_function(
-        self, tmp_path_factory: pytest.TempPathFactory, *, alias: str, statement: tuple[str, str]
+        self, shared: TargetedProject, *, alias: str, statement: tuple[str, str]
     ) -> None:
         imported, called = (part.format(alias) for part in statement)
-        files = {**SHARED, 'pkg/app.py': f'{imported}\n{called}\n'}
-        project = build_project(tmp_path_factory.mktemp('alias'), files, ('pkg/disk.py',))
+        project = replace_app(shared, f'{imported}\n{called}\n')
 
-        found = find_symbol_usages(project, 'load')
+        assert find_app_uses(project) == Counter([at('pkg/app.py', 2, ReferenceContext.CALL)])
 
-        calls = {
-            (reference.path, reference.line)
-            for usage in found
-            for reference in usage.references
-            if reference.context is ReferenceContext.CALL
-        }
-        assert calls == {('pkg/app.py', 2)}
+
+class TestShadowedImports:
+    cases = st.sampled_from((
+        ('def f(load):\n    load()\nload()\n', (4,)),
+        ('def f(*, load=load):\n    return load\n', (2,)),
+        ('def f(x: load) -> load:\n    load = x\n    load()\n', (2, 2)),
+        ('async def f(*load):\n    await load()\n', ()),
+        ('f = lambda load: load()\ng = lambda: load()\n', (3,)),
+        ('def f(xs):\n    for load in xs:\n        load()\n', ()),
+        ('def f(c):\n    with c as load:\n        load()\n', ()),
+        ('def f():\n    try: ...\n    except E as load: load()\n', ()),
+        ('def f(x):\n    match x:\n        case [*load]: load()\n', ()),
+        ('def f():\n    def load(): ...\n    load()\n', ()),
+        ('def f(load):\n    def g():\n        load()\n', ()),
+        ('def f():\n    load()\ndef g(load): ...\n', (3,)),
+        ('def f():\n    global load\n    load = load()\n', (4,)),
+        ('def f(load):\n    def g():\n        global load\n        load()\n', (5,)),
+        ('def f(load):\n    def g():\n        nonlocal load\n        load()\n', ()),
+        ('class C:\n    load = 1\n    def f(self):\n        load()\n', (5,)),
+        ('def f():\n    class C:\n        load = 1\n    load()\n', (5,)),
+        ('x = [load() for load in load()]\nload()\n', (2, 3)),
+        ('def f(xs):\n    [load := x for x in xs]\n    load()\n', ()),
+        ('def f():\n    from pkg.disk import load\n    load()\n', (4,)),
+        ('def f():\n    from pkg.network import load\n    load()\nload()\n', (5,)),
+    ))
+
+    @given(case=cases)
+    def test_only_uses_of_the_import_are_reported(
+        self, shared: TargetedProject, *, case: tuple[str, tuple[int, ...]]
+    ) -> None:
+        body, lines = case
+        project = replace_app(shared, f'from pkg.disk import load\n{body}')
+
+        uses = find_app_uses(project)
+
+        assert Counter(item.line for item in uses.elements()) == Counter(lines)
 
 
 class TestSymbolSelection:
