@@ -72,9 +72,15 @@ class TestReviewSkill:
     plan_step = '## 9. Plan and build'
     done_step = '## Done when'
     entry_step = '## Enter at build'
-    counted = 'count every reference to a line of code in the report, in whatever form you wrote it'
-    comparison = 'compare that count with `checked`'
-    covered = 'and `checked` is not smaller than your count'
+    counting_rule = (
+        '`passed` is also true when no citation was read, so count every reference to a line of '
+        'code in the report, in whatever form you wrote it and repeats included, and compare that '
+        'count with `checked` in the result.'
+    )
+    finish_rule = (
+        'The report is finished only when `passed` is true and `checked` is not smaller than your '
+        'count.'
+    )
 
     @pytest.fixture
     def skill_lines(self, repository_root: Path) -> list[str]:
@@ -111,23 +117,17 @@ class TestReviewSkill:
     def test_report_counts_every_reference_to_a_line_of_code(
         self, record_step_sentences: list[str]
     ) -> None:
-        counting = [line for line in record_step_sentences if self.comparison in line]
-        assert counting, 'The record step does not compare the citation count with `checked`'
-        complete = {sentence for sentence in counting if self.counted in sentence}
-        assert complete, (
-            'The citation count does not cover every reference in whatever form it was written'
+        assert self.counting_rule in record_step_sentences, (
+            'The counting rule of the record step was changed: item 4 of '
+            'skills/review-python/SKILL.md must keep it as one sentence'
         )
-        narrowed = {sentence for sentence in counting if 'path.py' in sentence}
-        assert narrowed == set(), 'The citation count is narrowed to one written form'
 
     def test_report_is_finished_only_when_every_citation_was_checked(
         self, record_step_sentences: list[str]
     ) -> None:
-        finish = [line for line in record_step_sentences if 'finished only when' in line]
-        assert finish, 'The record step does not say when the report is finished'
-        compared = {sentence for sentence in finish if self.covered in sentence}
-        assert compared, (
-            'The report can be finished without comparing `checked` with the citation count'
+        assert self.finish_rule in record_step_sentences, (
+            'The finish rule of the record step was changed: item 4 of '
+            'skills/review-python/SKILL.md must keep it as one sentence'
         )
 
     def test_report_is_finished_only_when_check_citations_passes(
