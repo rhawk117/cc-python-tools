@@ -4,8 +4,8 @@ A checker finding is identified by its source, file, rule and matched code, sinc
 move line numbers. Test-idiom findings carry no matched code, so one file can hold
 several findings with the same identity; they are counted, not matched one to one. Each
 occurrence that disappeared counts as fixed against the picked findings first, and each
-occurrence beyond the scan's count is new. Instruction findings have no checker, so
-they come back for the orchestrator to recheck by reading.
+occurrence beyond the scan's count is new. Instruction and review findings have no
+checker, so they come back for the orchestrator to recheck by reading.
 """
 
 from collections import Counter
@@ -29,7 +29,7 @@ def identify_finding(finding: Finding) -> FindingIdentity:
 
 
 def is_checker_finding(finding: Finding) -> bool:
-    return finding.source != 'instructions'
+    return finding.source not in {'instructions', 'review'}
 
 
 def group_by_identity(

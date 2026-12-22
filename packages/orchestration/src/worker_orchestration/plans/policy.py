@@ -5,6 +5,9 @@ slice still holding the FILL IN marker is not written yet. A property-test-write
 slice must name its module, and every test slice runs after every slice that changes
 its module, or it measures code that is about to change. Paths are repository-relative
 POSIX paths as git reports them, or scope checks and file comparisons miss them.
+
+A plan without conventions, check commands or stages gets a warning, not a problem, so
+plan files written without those keys keep passing.
 """
 
 from collections import Counter
@@ -198,6 +201,18 @@ class PlanPolicy:
             for work_slice in self.plan.slices
             for path in chain(work_slice.files, filter(None, [work_slice.module]))
             if not is_repository_path(path)
+        ]
+
+    def get_plan_warnings(self) -> list[str]:
+        recorded_values = {
+            'conventions': ('conventions', self.plan.conventions),
+            'check_commands': ('check commands', self.plan.check_commands),
+            'stages': ('stages', self.plan.stages),
+        }
+        return [
+            f'the plan records no {label}; the build stage needs the {key} key'
+            for key, (label, value) in recorded_values.items()
+            if not value
         ]
 
     def get_plan_issues(self) -> list[InvalidPlanError]:

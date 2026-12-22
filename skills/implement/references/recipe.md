@@ -1,0 +1,63 @@
+# Implement recipe
+
+The stages of an implement run, and the steps other skills enter at. Each row names what the stage runs, the file it reads and the file it writes. A stage the user did not choose is skipped, and the stage after it reads what the table names in its place.
+
+| Stage | Runs | Reads | Writes |
+| --- | --- | --- | --- |
+| contract | `python-agent-tools:design-contract` | the request | `.python-agent-tools/contracts/<name>.md` |
+| build | `python-agent-tools:python-worker` slices | the contract file and `.python-agent-tools/plan.yaml` | the code the plan's slices name |
+| tests | `python-agent-tools:property-test-writer` slices, in waves after the code they cover | the contract file and the code build wrote | the test files the slices name |
+| review | `python-agent-tools:review-python` | the contract file and the files the plan changed | `.python-agent-tools/reviews/<scope-slug>.md`, and for picked findings a new `.python-agent-tools/plan.yaml` that build reads |
+
+Without a contract, build and tests read the request's behavior as the plan's `behavior` lines state it. Without build, tests and review read the code as it is.
+
+## Contract
+
+Run `python-agent-tools:design-contract` with the request. It asks its own questions and writes one contract file, with status `ready` or `blocked`.
+
+- `ready`: the plan's `contract_file` is that path, and each slice's `behavior` follows the declarations in the file.
+- `blocked`: stop before build. Ask the user the choices the file lists, through AskUserQuestion. Build does not start until the contract is ready.
+
+## Build
+
+Build runs the plan's `python-worker` slices. It reads the contract file, when there is one, and the plan, and writes the code the slices name. Dispatch and verify follow under `## Enter at build`.
+
+## Tests
+
+Tests runs the plan's `property-test-writer` slices, in waves after the code they cover. It reads the contract file and the code build wrote, and writes the test files its slices name. The agent preloads `python-agent-tools:pytest-hypothesis`. Dispatch and verify follow under `## Enter at build`.
+
+## Review
+
+Call `python-agent-tools:review-python` with three things, so that it asks for none of them again: the scope, which is the files the plan changed or, when build did not run, the files or folder the request names; the conventions choice; and the contract path, or `none` when there is no contract. It writes the report under `.python-agent-tools/reviews/` and, for the findings the user picks, a new plan. The picked findings go through build once more, then `conventions verify`. The review is not repeated by itself.
+
+## Enter at build
+
+For any skill that brings its own plan, such as `python-agent-tools:enforce-conventions`, `python-agent-tools:upgrade-tests` and `python-agent-tools:review-python`. Before the dispatch, the plan must hold:
+
+- `goal`, one sentence;
+- `conventions`, the choice asked in this run;
+- `check_commands`, as `worker-plan project` printed them. When its `project folder:` line names a folder other than the repository root, write each one as `cd 'FOLDER' && COMMAND`, because workers start at the repository root;
+- `stages`, and slices for each stage that dispatches;
+- a passing `worker-plan check`, and the user's approval of the plan.
+
+The steps below are written for any plan and for any of the three writing agents: `python-worker`, `property-test-writer` and `test-rewriter`.
+
+### Dispatch
+
+Run `worker-plan start`. Then, wave by wave:
+
+1. For each slice in the wave, run `worker-plan brief SLICE` and hand its output unchanged to the slice's agent. Slices in one wave run in parallel.
+2. Handle each report as `${CLAUDE_PLUGIN_ROOT}/skills/implement/references/worker-reports.md` describes, and run `worker-plan scope --slice SLICE` for every slice that reports `done`.
+3. Once the wave is in, dispatch one reader per slice of the next wave whose files or `reuse` names the last wave touched: "Do these names, signatures and behaviors still hold in the current code?", with the list from the brief. Correct the plan where they do not, and rerun `worker-plan check`.
+4. Start the next wave only when every slice it waits on is done. Slices that do not wait on a blocked slice carry on.
+
+### Verify
+
+After the last wave, run the plan's `check_commands`: the formatter, linter and type checker commands over the files the plan touched, and the test command without paths, so the whole suite runs. Then run `worker-plan scope`. Run `idiom-check check PATHS` and `test-harness check TEST_PATHS` only when `conventions` is `plugin` or `plugin-where-silent`. A check kind the project lacks is named in the report and does not fail the run.
+
+While those run, dispatch readers in parallel:
+
+- one per slice: "For each of these statements, which line implements it and which test asserts it?", with the slice's `behavior` split into statements. A statement with no line, or no test, is a gap.
+- one per name whose signature or meaning changed: "Does any caller, document or config file still use the old form?"
+
+Confirm each gap by opening the code, then send it back to the slice's agent.

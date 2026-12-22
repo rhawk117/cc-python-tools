@@ -29,6 +29,11 @@ slices:
 CONTENDED_PLAN = ORDERED_PLAN.replace('    after: [add-policy]\n', '').replace(
     'src/demo/policy.py', 'src/demo/urls.py'
 )
+BUILD_KEYS = """\
+conventions: project
+check_commands: [uv run pytest -q]
+stages: [build]
+"""
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -61,6 +66,29 @@ class TestCheck:
         exit_code, output = plan_run.run_command('check')
         assert exit_code == ExitCode.CLEAN
         assert 'Wave 2' in output
+
+    def test_a_plan_without_the_build_keys_passes_with_warnings(self, plan_run: PlanRun) -> None:
+        plan_run.write_plan(ORDERED_PLAN)
+        exit_code, output = plan_run.run_command('check')
+        warnings = [line for line in output.splitlines() if line.startswith('warning: ')]
+        assert exit_code == ExitCode.CLEAN
+        assert {line.split()[-2] for line in warnings} == {
+            'conventions',
+            'check_commands',
+            'stages',
+        }
+
+    def test_a_plan_with_the_build_keys_gets_no_warning(self, plan_run: PlanRun) -> None:
+        plan_run.write_plan(BUILD_KEYS + ORDERED_PLAN)
+        exit_code, output = plan_run.run_command('check')
+        assert exit_code == ExitCode.CLEAN
+        assert 'warning:' not in output
+
+    def test_a_plan_with_problems_still_gets_warnings(self, plan_run: PlanRun) -> None:
+        plan_run.write_plan(CONTENDED_PLAN)
+        exit_code, output = plan_run.run_command('check')
+        assert exit_code == ExitCode.PROBLEMS
+        assert 'records no check commands' in output
 
     def test_contended_slices_are_problems(self, plan_run: PlanRun) -> None:
         plan_run.write_plan(CONTENDED_PLAN)
@@ -107,3 +135,133 @@ class TestBriefAndScope:
             '--plugin-root', str(tools_folder.parent), 'brief', 'add-policy'
         )
         assert str(tools_folder) in output
+
+
+UV_PROJECT = """\
+[project]
+name = "app"
+version = "0.1.0"
+dependencies = ["ruff", "pytest"]
+"""
+
+
+def run_project(folder: Path) -> tuple[int, str, str]:
+    stdout = io.StringIO()
+    stderr = io.StringIO()
+    std = StandardIO(stdout=stdout, stderr=stderr)
+    exit_code = main(['project', '--root', str(folder)], std=std)
+    return exit_code, stdout.getvalue(), stderr.getvalue()
+
+
+@pytest.fixture
+def uv_project(tmp_path: Path) -> Path:
+    folder = tmp_path.joinpath('app')
+    folder.mkdir()
+    folder.joinpath('pyproject.toml').write_text(UV_PROJECT, encoding='utf-8')
+    folder.joinpath('uv.lock').write_text('', encoding='utf-8')
+    return folder.resolve()
+
+
+class TestProjectSearch:
+    @pytest.fixture
+    def subfolder(self, uv_project: Path) -> Path:
+        folder = uv_project.joinpath('src', 'app')
+        folder.mkdir(parents=True)
+        return folder
+
+    @pytest.fixture
+    def inner_repository(self, uv_project: Path) -> Path:
+        return SampleRepository.create(uv_project.joinpath('inner')).root
+
+    def test_a_subfolder_prints_what_the_project_root_prints(
+        self, uv_project: Path, subfolder: Path
+    ) -> None:
+        assert run_project(subfolder) == run_project(uv_project)
+
+    def test_the_output_names_the_folder_that_was_found(
+        self, uv_project: Path, subfolder: Path
+    ) -> None:
+        _, output, _ = run_project(subfolder)
+        assert f'project folder: {uv_project} (run the check commands there)' in output
+
+    def test_a_folder_outside_git_is_reported_on_success(self, uv_project: Path) -> None:
+        _, output, _ = run_project(uv_project)
+        assert 'git repository: no' in output.splitlines()
+
+    def test_a_folder_outside_git_is_reported_on_refusal(self, tmp_path: Path) -> None:
+        _, output, _ = run_project(tmp_path)
+        [line] = output.splitlines()
+        assert line == 'git repository: no'
+
+    def test_a_folder_inside_git_is_reported(self, plan_run: PlanRun) -> None:
+        _, output, _ = run_project(plan_run.root)
+        [line] = output.splitlines()
+        assert line == 'git repository: yes'
+
+    def test_the_search_stops_at_the_repository_root(self, inner_repository: Path) -> None:
+        exit_code, _, _ = run_project(inner_repository)
+        assert exit_code == ExitCode.CANNOT_RUN
+
+
+class TestLockedProjectWins:
+    workspace_table = '\n[tool.uv.workspace]\nmembers = ["packages/*"]\n'
+    member_table = '\n[tool.uv.sources]\ncore = { workspace = true }\n'
+
+    @pytest.fixture
+    def member(self, uv_project: Path) -> Path:
+        uv_project.joinpath('pyproject.toml').write_text(
+            UV_PROJECT + self.workspace_table, encoding='utf-8'
+        )
+        folder = uv_project.joinpath('packages', 'member')
+        folder.mkdir(parents=True)
+        folder.joinpath('pyproject.toml').write_text(self.member_table, encoding='utf-8')
+        return folder
+
+    @pytest.fixture
+    def below_member(self, member: Path) -> Path:
+        folder = member.joinpath('src')
+        folder.mkdir()
+        return folder
+
+    @pytest.fixture
+    def nested_project(self, member: Path) -> Path:
+        member.joinpath('uv.lock').write_text('', encoding='utf-8')
+        return member
+
+    def test_a_member_prints_what_the_workspace_root_prints(
+        self, uv_project: Path, member: Path
+    ) -> None:
+        assert run_project(member) == run_project(uv_project)
+
+    def test_a_folder_below_a_member_prints_what_the_workspace_root_prints(
+        self, uv_project: Path, below_member: Path
+    ) -> None:
+        assert run_project(below_member) == run_project(uv_project)
+
+    def test_a_nested_project_with_its_own_lock_wins(self, nested_project: Path) -> None:
+        _, output, _ = run_project(nested_project)
+        assert f'project folder: {nested_project} (run the check commands there)' in output
+
+    def test_a_uv_table_counts_when_no_folder_is_locked(self, tmp_path: Path) -> None:
+        tmp_path.joinpath('pyproject.toml').write_text(self.member_table, encoding='utf-8')
+        exit_code, _, _ = run_project(tmp_path)
+        assert exit_code == ExitCode.CLEAN
+
+
+class TestProject:
+    def test_a_uv_project_lists_the_check_commands_it_has(self, uv_project: Path) -> None:
+        exit_code, output, _ = run_project(uv_project)
+        assert exit_code == ExitCode.CLEAN
+        assert 'uv run ruff check' in output
+        assert 'uv run pytest -q' in output
+        assert 'missing: type checker' in output
+
+    def test_a_folder_without_uv_cannot_run(self, tmp_path: Path) -> None:
+        folder = tmp_path.joinpath('plain')
+        folder.mkdir()
+        exit_code, _, error = run_project(folder)
+        assert exit_code == ExitCode.CANNOT_RUN
+        assert 'only uv projects are supported' in error
+        assert 'uv.toml' in error
+        assert '[tool.uv]' in error
+        assert 'uv lock' in error

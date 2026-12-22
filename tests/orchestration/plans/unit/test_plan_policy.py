@@ -117,6 +117,25 @@ class TestPlanPolicy:
         assert duplicated == {name}
 
 
+class TestPlanWarnings:
+    recorded_keys = st.fixed_dictionaries(
+        {},
+        optional={
+            'conventions': st.just('project'),
+            'check_commands': st.just(('uv run pytest -q',)),
+            'stages': st.just(('build',)),
+        },
+    )
+
+    @given(plan=ordered_plans(), recorded=recorded_keys)
+    def test_each_key_the_plan_lacks_is_named(
+        self, *, plan: WorkPlan, recorded: dict[str, object]
+    ) -> None:
+        policy = PlanPolicy(plan=msgspec.structs.replace(plan, **recorded))
+        named = {warning.split()[-2] for warning in policy.get_plan_warnings()}
+        assert named == {'conventions', 'check_commands', 'stages'} - recorded.keys()
+
+
 unsafe_paths = st.sampled_from((
     './src/a.py',
     '/srv/a.py',

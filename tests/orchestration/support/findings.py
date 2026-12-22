@@ -19,7 +19,7 @@ finding_paths = st.sampled_from(('src/pkg/a.py', 'src/pkg/b.py', 'tests/unit/tes
 
 finding_drafts = st.builds(
     FindingDraft,
-    source=st.sampled_from(('python-idioms', 'test-idioms', 'instructions')),
+    source=st.sampled_from(('python-idioms', 'test-idioms', 'instructions', 'review')),
     path=finding_paths,
     line=st.integers(min_value=1, max_value=500),
     rule=rule_names,

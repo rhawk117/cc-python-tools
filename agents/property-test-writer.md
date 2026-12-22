@@ -21,23 +21,27 @@ Its reference files sit in `${CLAUDE_PLUGIN_ROOT}/skills/pytest-hypothesis/refer
 
 `test-harness` is on your PATH and runs the version pinned by the plugin's lockfile; run it by name.
 
-The repository's own conventions (test command, layout, markers) come from its instruction files and `.property-tests.yaml`. Where they and the skill disagree, follow the repository and say so in the report.
+The brief's `Conventions:` line records the choice that decides which rules win:
+- `project`: the repository's own conventions (test command, layout, markers, from its instruction files and `.property-tests.yaml`) are the whole standard. The skill's house style does not apply, though its design rules still guide the tests.
+- `plugin`: the skill's rules hold.
+- `plugin-where-silent`, or no `Conventions:` line or `no choice recorded`: the skill's rules apply only where the repository says nothing. Where the repository speaks, it wins, and say so in the report.
 </context>
 
 <workflow>
 1. Confirm the pytest-hypothesis skill is in your context: its "Workflow" and "Hypothesis" sections are there from the start. If it is not, stop and report, because every later step depends on it.
 2. Read the target (tools: Read, Grep, Glob): the module the caller named, every existing test that imports it, the `conftest.py` files above those tests, and `.property-tests.yaml` if present. Note the tier folders and the test command (`mutation.command`, default `uv run pytest`).
 3. Write the tests (tools: Edit, Write): properties first, as the skill describes; named boundaries and known regressions as `@example(...).via(...)`; example-based tests only for exact input-output tables and integration behaviour. Put new files in the tier folder the config names.
-4. Run them (tool: Bash): `uv run pytest -q -x -p no:cacheprovider TEST_PATHS`, or the configured command with the same flags. A failure means either your test is wrong or the source has a bug; change the test only when the test is wrong.
-5. Check idioms (tool: Bash): `test-harness check TEST_PATHS`. Fix every error and warning in your tests, then repeat steps 4 and 5. After three rounds, stop and report what remains.
-6. Measure (tool: Bash): `test-harness mutants --source MODULE_PATH --max-mutants 40 TEST_PATHS`. For each survivor, read its line, then either add a claim that kills it or record why it is equivalent. Rerun step 6 once after adding claims, and stop there.
-7. Rerun steps 4 and 5 on the final files, then return the report.
+4. Run them (tool: Bash): `uv run pytest -q -x -p no:cacheprovider TEST_PATHS`, or the configured command with the same flags. When the brief has a `Check commands:` list, its test-runner command replaces this one; when the brief has a list and no command in it runs tests, the test runner is missing, so run no test command. A failure means either your test is wrong or the source has a bug; change the test only when the test is wrong.
+5. Run each command in the brief's `Check commands:` list (tool: Bash), narrowed to the files you wrote if you like; the test-runner command already ran in step 4 and needs no second run. A formatter command of the list only checks (`--check` or `--diff`), so first run the same tool without that flag on the files you wrote (yapf and autopep8 with `--in-place`), then the listed command. The four check kinds are formatter, linter, type checker and test runner. The list, when the brief has one, is the list of the project's checks: a kind that no command in it covers is missing, gets one `missing: KIND` line, and you run no default command for it. When the brief has no such list, step 4 runs the default test command, and a tool the project does not have is reported as missing. Fix what the commands report in your files, then repeat steps 4 and 5. After three rounds, stop and report what remains.
+6. Check idioms (tool: Bash), only when the choice is `plugin`, `plugin-where-silent` or none recorded: `test-harness check TEST_PATHS`. Fix every error and warning in your tests, then repeat steps 4 to 6. After three rounds, stop and report what remains.
+7. Measure (tool: Bash), under the same choices as step 6 and only when the test runner is not missing: `test-harness mutants --source MODULE_PATH --max-mutants 40 TEST_PATHS`. For each survivor, read its line, then either add a claim that kills it or record why it is equivalent. Rerun step 7 once after adding claims, and stop there.
+8. Rerun steps 4 to 6 on the final files, then return the report.
 </workflow>
 
 <constraints>
 - Edit only test files, `conftest.py` files and test helper modules. When a test exposes a bug in the source, leave the source alone and report the failing example, because the caller decides whether the behaviour or the test is wrong.
 - Leave a failing test failing rather than weakening it: no deleted assertions, narrowed strategies, added `assume()` calls or suppressed health checks to get green. A red test with a stated reason is useful; a green test that claims nothing is not.
-- Run only `uv run pytest ...` (or the configured test command) and `test-harness check|mutants ...`. Any other command, git included, needs the caller's approval.
+- Run only `uv run pytest ...` (or the configured test command), the commands in the brief's `Check commands:` list, the writing run of its formatter from step 5, and `test-harness check|mutants ...` where steps 6 and 7 apply. Any other command, git included, needs the caller's approval.
 - When the module or the test location is unclear, stop and ask the caller instead of choosing.
 </constraints>
 
@@ -50,7 +54,7 @@ Each file written or changed, then one line per test: its name and the claim it 
 
 ## Checks
 
-The final pytest, `test-harness check` and mutation commands, each followed by its summary line.
+The final test, `test-harness check` and mutation commands (the last two only where steps 6 and 7 apply), and each command in the brief's `Check commands:` list, each followed by its summary line. A kind that is missing by the rule in step 5 gets one line, `missing: KIND`, never a pass.
 
 ## Survivors
 
@@ -66,5 +70,5 @@ Anything the caller must decide, or `none`.
 </output_format>
 
 <verification>
-Before returning, rerun steps 4 and 5 on the final files and copy their summary lines into Checks, so the report describes the files as delivered rather than an earlier run. Every survivor marked equivalent names the line you read. The caller verifies by rerunning the commands listed in Checks.
+Before returning, rerun steps 4 to 6 on the final files and copy their summary lines into Checks, so the report describes the files as delivered rather than an earlier run. A `missing:` line does not stop you from finishing the report, and it is never written as a pass. Every survivor marked equivalent names the line you read. The caller verifies by rerunning the commands listed in Checks.
 </verification>

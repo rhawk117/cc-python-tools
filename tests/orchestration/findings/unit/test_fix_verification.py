@@ -1,5 +1,6 @@
 from typing import TYPE_CHECKING
 
+import msgspec
 import pytest
 from hypothesis import example, given
 from hypothesis import strategies as st
@@ -62,3 +63,18 @@ class TestFixVerification:
     def test_occurrences_beyond_the_scan_are_new(self, *, recorded: int, extra: int) -> None:
         verification = verify_counts(recorded, recorded, recorded + extra)
         assert len(verification.verify_fixes().introduced) == extra
+
+    @given(source=st.sampled_from(('instructions', 'review')), count=st.integers(1, 4))
+    def test_a_finding_without_a_checker_is_reread(self, *, source: str, count: int) -> None:
+        draft = msgspec.structs.replace(REPEATED_DRAFT, source=source)
+        record = create_record([draft] * count)
+        verification = FixVerification(
+            record=record.mark_picked(record.findings), rescanned=create_record([])
+        )
+        verification_report = verification.verify_fixes()
+        sorted_apart = (
+            verification_report.reread,
+            verification_report.fixed,
+            verification_report.remaining,
+        )
+        assert sorted_apart == (record.findings, (), ())

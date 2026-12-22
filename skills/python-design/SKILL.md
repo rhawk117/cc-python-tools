@@ -23,6 +23,16 @@ Linters and type checkers enforce the mechanical rules. This skill holds the jud
 Apply the reason behind each rule, not its surface shape. Examples show the target shape;
 copy the shape, never the names.
 
+## Which rules apply
+
+The design rules below apply to every Python change. The house style in the House style section at the end (comments, docstrings and the 300-line file limit) is the plugin's own convention. It applies by the conventions choice the run recorded, which the brief prints on its `Conventions:` line:
+
+- `plugin`: house style applies in full.
+- `plugin-where-silent`, or `Conventions: no choice recorded.`: house style applies only where the project's own instruction files say nothing on that point.
+- `project`: house style does not apply. The project's conventions are the whole standard for those points, and the design rules still guide the code.
+
+Write for the project's own Python version, the `requires-python` in its `pyproject.toml`, not for the 3.14 this plugin needs. Use only the syntax and stdlib that version has.
+
 ## Workflow
 
 Paths given when the skill was invoked: $ARGUMENTS. When there are any, run the idiom checker on them first and judge each finding against the sections below before changing anything.
@@ -68,7 +78,7 @@ Start new files from `${CLAUDE_SKILL_DIR}/assets/templates/` and rename everythi
 - Procedural OO: frozen public data and policy types define the domain, module-level functions move values through it, dependencies are built at the edge and injected, side effects are pushed outward.
 - Push each decision to the layer that holds the information it needs.
 - Never hand-roll what the stdlib, an installed package or the codebase's own helpers already own (see Reach for the stdlib). Never override a default without a demonstrated issue.
-- File names carry the layer, with the same roles in every concept package: `domain.py`, `schemas.py`, `store.py` or `repository.py`, `services.py` or `use_cases.py`, `policy.py`, `errors.py`, `util.py`. Any of them may grow into a package. No Python file over 300 lines.
+- File names carry the layer, with the same roles in every concept package: `domain.py`, `schemas.py`, `store.py` or `repository.py`, `services.py` or `use_cases.py`, `policy.py`, `errors.py`, `util.py`. Any of them may grow into a package.
 
 ## Naming
 
@@ -329,6 +339,7 @@ def create_command_router(room: Room, moderation_log: ModerationLog) -> CommandR
 - Declare long, repeated or constrained types once. Plain aliases use PEP 695 `type` (`type Uploads = Iterable[Upload]`, `type Pair[T] = tuple[T, T]`). An `Annotated` alias is a plain assignment (`Port = Annotated[int, Field(gt=0)]`). Never write `Annotated[...]` inline in a field or parameter, and never put `None` inside it: `port: Port | None = None`.
 - Annotate contextmanager functions as `Generator[...]`.
 - When the project uses ruff, project-local msgspec or Pydantic base classes go in its `runtime-evaluated-base-classes`.
+- Every lint or type suppression states its reason.
 
 ## Control flow
 
@@ -421,9 +432,11 @@ def add_entry(path: Path, spec: DatabaseSpec, entry: NewEntry) -> None:
 - Long-lived services stamp every record with the full date in UTC (`Formatter.converter = time.gmtime`).
 - Diagnostics go to logging; the program's output goes to its injected stdout.
 
-## Comments and docstrings
+## House style
+
+These rules are the plugin's convention, not a design rule. They apply as the Which rules apply section at the top says: under `plugin`, and under `plugin-where-silent` or no recorded choice only where the project is silent. They do not apply under `project`.
 
 - Zero comments. A module docstring is the only prose allowed in code. If you need a comment to explain the code, the implementation is wrong by design.
 - The user marks notes with `::<marker-name>::` delimiters for grepping. Leave them in place and never add your own.
 - Docstrings are allowed only when a framework turns them into metadata (FastAPI routes, MCP tools).
-- Every lint or type suppression states its reason.
+- No Python file over 300 lines.

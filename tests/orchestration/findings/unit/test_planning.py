@@ -1,6 +1,7 @@
 from collections import Counter
 from typing import TYPE_CHECKING
 
+import msgspec
 from hypothesis import given
 from hypothesis import strategies as st
 from worker_orchestration.findings.domain import FindingDraft
@@ -8,7 +9,9 @@ from worker_orchestration.findings.planning import FixPlanner, ModuleLocator
 
 from tests.orchestration.support.findings import (
     create_record,
+    finding_paths,
     findings_records,
+    open_errors,
 )
 
 if TYPE_CHECKING:
@@ -83,6 +86,44 @@ class TestFixPlanner:
         plan = plan_every_finding(create_record([draft]))
         agents = {item.agent for item in plan.slices}
         assert agents == {'python-worker'}
+
+
+class TestDoneWhen:
+    checker_sources = st.sampled_from(('python-idioms', 'test-idioms', 'suite-audit'))
+    read_sources = st.sampled_from(('instructions', 'review'))
+
+    def plan_one_file(self, path: str, *sources: str) -> str:
+        draft = FindingDraft(
+            source='review',
+            path=path,
+            line=1,
+            rule='feature-envy',
+            severity='warning',
+            message='judged',
+        )
+        drafts = [msgspec.structs.replace(draft, source=source) for source in sources]
+        [work_slice] = plan_every_finding(create_record(drafts)).slices
+        return work_slice.done_when
+
+    @given(path=finding_paths, source=read_sources)
+    def test_a_read_finding_ends_on_a_new_read(self, *, path: str, source: str) -> None:
+        done_when = self.plan_one_file(path, source)
+        assert 'new read' in done_when.lower()
+
+    @given(path=finding_paths, source=read_sources)
+    def test_a_read_finding_waits_for_no_checker(self, *, path: str, source: str) -> None:
+        done_when = self.plan_one_file(path, source)
+        assert 'no longer appear' not in done_when
+
+    @given(path=finding_paths, source=checker_sources)
+    def test_a_checker_finding_ends_on_a_rerun(self, *, path: str, source: str) -> None:
+        assert 'new read' not in self.plan_one_file(path, source).lower()
+
+    @given(draft=open_errors, source=read_sources)
+    def test_a_mixed_step_says_both(self, *, draft: FindingDraft, source: str) -> None:
+        done_when = self.plan_one_file(draft.path, draft.source, source)
+        said = {text for text in ('no longer appear', 'a new read') if text in done_when}
+        assert said == {'no longer appear', 'a new read'}
 
 
 class TestModuleLocator:

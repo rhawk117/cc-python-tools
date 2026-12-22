@@ -1,26 +1,31 @@
 ---
 name: implement
-description: Implements a Python change that spans several files. Fans the reading out to parallel python-reader agents, cuts the change into small slices in a work plan, dispatches them in waves to python-worker (code) and property-test-writer (Hypothesis tests) agents, and verifies each slice and the whole result. Use when asked to implement a feature, refactor, fix a bug or add tests in Python and the work spans several files or steps, or when asked to delegate, orchestrate or fan out a change instead of editing directly.
+description: Implements a Python change that spans several files, run as a recipe of stages (a contract for the public interface, build code in slices, property tests and a maintainability review). Asks once which conventions to follow and which stages to run, fans the reading out to parallel python-reader agents, writes a work plan, dispatches python-worker and property-test-writer agents in waves and verifies the plan's check commands. Use when asked to implement a feature, refactor, fix a bug or add tests in Python and the work spans several files or steps, or when asked to delegate, orchestrate or fan out a change instead of editing directly.
 argument-hint: "[task description]"
 user-invocable: true
 disable-model-invocation: false
 allowed-tools:
-  - Bash(conventions scan *)
+  - Bash(conventions *)
   - Bash(worker-plan *)
   - Bash(idiom-check *)
   - Bash(test-harness *)
-compatibility: Needs uv and git. Runs this plugin's worker-plan, conventions, idiom-check and test-harness, and dispatches its python-reader, python-worker and property-test-writer agents.
+  - Write
+compatibility: Needs uv and git. Runs this plugin's worker-plan, conventions, idiom-check and test-harness, calls the python-agent-tools:design-contract and python-agent-tools:review-python skills (the review dispatches python-reviewer), and dispatches its python-reader, python-worker and property-test-writer agents.
 ---
 
 # Implement
 
-You are the orchestrator. Readers gather the facts, you decide and write the plan, workers make every edit. A worker sees only its brief, so the plan carries everything a slice needs.
+You are the orchestrator. Readers gather the facts, you decide and write the plan, workers make every edit. A worker sees only its brief, so the plan carries everything a slice needs. `references/recipe.md` holds each stage: what it runs, the file it reads, the file it writes, and the dispatch and verify steps.
+
+This skill edits no project code itself: Write is for files under `.python-agent-tools/` only, and the skill sets no `disallowed-tools`, so this rule is stated here and holds for you.
 
 | Agent | Takes | Returns |
 | --- | --- | --- |
 | `python-agent-tools:python-reader` | one question about the code | facts with `path:line`; edits nothing |
-| `python-agent-tools:python-worker` | one implementation slice: the files, the behavior, how to tell it is done | the change, proved with ruff, ty, idiom-check and pytest |
-| `python-agent-tools:property-test-writer` | one source module and its tests | the tests, proved with pytest, test-harness check and a mutation run against the module |
+| `python-agent-tools:python-worker` | one implementation slice: the files, the behavior, how to tell it is done | the change, proved with the plan's check commands, and idiom-check when the plugin's rules apply |
+| `python-agent-tools:property-test-writer` | one source module and its tests | the tests, proved with the plan's check commands, test-harness check when the plugin's rules apply, and a mutation run against the module |
+
+When another skill hands over a plan, start at `${CLAUDE_PLUGIN_ROOT}/skills/implement/references/recipe.md` under `## Enter at build` and ask nothing the plan already holds.
 
 ## Tools
 
@@ -28,6 +33,7 @@ This plugin's `bin/` tools are on the Bash tool's PATH while the plugin is enabl
 
 | Command | Does |
 | --- | --- |
+| `worker-plan project` | prints the project's tools and check commands; exit 2 when the project is not uv |
 | `worker-plan check` | validates the plan and prints its waves; exit 1 lists every problem by slice |
 | `worker-plan start` | checks the plan and records the working tree as the baseline |
 | `worker-plan brief SLICE` | prints the slice's brief, to hand to the worker unchanged |
@@ -35,11 +41,38 @@ This plugin's `bin/` tools are on the Bash tool's PATH while the plugin is enabl
 
 Exit 2 from any command means it could not run: report its message and stop.
 
-## 1. Understand the task
+## 1. Check the project and ask once
 
-Settle what done means before reading code: the behavior wanted, where it lives, and the command that proves it (a test, a CLI call, an output). When the request leaves one open, ask with AskUserQuestion. When the task touches one function in one file, say so and offer to make the change directly instead.
+Run `worker-plan project` first. On exit 2, show its one line unchanged and stop. On success, keep the check commands it prints and any `missing: KIND` line for the plan and the report.
 
-## 2. Fan out the reading
+Settle what done means before reading code: the behavior wanted, where it lives, and the command that proves it. Then ask once, with one AskUserQuestion call that holds:
+
+- **Conventions**, recommended first, one line each:
+
+  - `plugin-where-silent` (recommended): the project's instruction files decide wherever they speak, and this plugin's rules decide where they are silent;
+  - `project`: only the project's own instruction files decide; this plugin's rules are not applied;
+  - `plugin`: this plugin's rules decide.
+
+  The project's ruff and type checker settings hold in all three. The answer goes into this run's plan only; the next run asks again.
+
+- **Stages** (multiSelect): the proposed stages, each marked, with one line on why it fits or is left out:
+
+  - `contract` when the change adds or changes a public interface, or has rules with several outcomes;
+  - `build` always, unless the request only asks for a contract, tests or a review;
+  - `tests` when behavior changes;
+  - `review` when the change spans several modules or the user asks for it.
+
+- **Done**: any question the request leaves open about what done means.
+
+When the task touches one function in one file, say so in the same call and offer to make the change directly instead.
+
+## 2. Run the contract stage
+
+When `contract` was chosen, run it as `references/recipe.md` describes. A blocked contract stops the run before build.
+
+## 3. Fan out the reading
+
+Sections 3 and 4 run only when `build` or `tests` was chosen.
 
 Search for the names in the request to find the paths involved. Then dispatch `python-agent-tools:python-reader` in parallel, one question per dispatch, written as `references/reader-questions.md` describes. Cover each row the task touches:
 
@@ -51,44 +84,19 @@ Search for the names in the request to find the paths involved. Then dispatch `p
 | Which existing options objects, Protocols, value types and helpers already do part of this? One reader per package. | `reuse`: a worker that does not know they exist writes its own |
 | Where does the repository already do something of the same shape, and how is it laid out? | the pattern the slices follow |
 
-While they run, run `conventions scan PATHS` and read the instruction files it lists yourself, with any file they `@import`, and the ruff and ty config. A convention that changes what a slice must write goes into that slice's behavior.
+While they run, run `conventions scan PATHS --conventions CHOICE` and read the instruction files it lists yourself, with any file they `@import`, and the ruff and ty config. A convention that changes what a slice must write goes into that slice's behavior.
 
 Send a second round for what the first left open. Then open the cited lines the plan will rest on.
 
-## 3. Write the plan
+## 4. Write the plan
 
-Cut slices as `references/slicing.md` describes, and write them to `.python-agent-tools/plan.yaml` in the format `references/plan-format.md` gives. Run `worker-plan check` and fix every problem it reports.
+Cut slices as `references/slicing.md` describes, and write them to `.python-agent-tools/plan.yaml` in the format `references/plan-format.md` gives. Record the conventions answer, the stages chosen, the check commands from `worker-plan project` as `check_commands`, and `contract_file` when the contract stage ran. When the `project folder:` line of `worker-plan project` names a folder other than the repository root, write each check command as `cd 'FOLDER' && COMMAND`, because workers start at the repository root. Run `worker-plan check` and fix every problem it reports.
 
-Show the waves and, per slice, its agent, files and done check. Ask with AskUserQuestion: run it, adjust it, or stop. Once approved, run the plan to the end without checking in, except for decisions only the user can make.
+Show the waves and, per slice, its agent, files and done check. Ask with AskUserQuestion: run it, adjust it, or stop. This dialog covers the plan only and does not ask about conventions or stages again. Once approved, run the plan to the end without checking in, except for decisions only the user can make.
 
-## 4. Dispatch
+## 5. Run the stages
 
-Run `worker-plan start`. Then, wave by wave:
-
-1. For each slice in the wave, run `worker-plan brief SLICE` and hand its output unchanged to the slice's agent. Slices in one wave run in parallel.
-2. Handle each report as `references/worker-reports.md` describes, and run `worker-plan scope --slice SLICE` for every slice that reports `done`.
-3. Once the wave is in, dispatch one reader per slice of the next wave whose files or `reuse` names the last wave touched: "Do these names, signatures and behaviors still hold in the current code?", with the list from the brief. Correct the plan where they do not, and rerun `worker-plan check`.
-4. Start the next wave only when every slice it waits on is done. Slices that do not wait on a blocked slice carry on.
-
-## 5. Verify the whole change
-
-After the last wave, run over every file the plan touched:
-
-```sh
-uv run ruff check PATHS
-uv run ty check PATHS
-idiom-check check PATHS
-test-harness check TEST_PATHS
-uv run pytest -q
-worker-plan scope
-```
-
-While those run, dispatch readers in parallel:
-
-- one per slice: "For each of these statements, which line implements it and which test asserts it?", with the slice's `behavior` split into statements. A statement with no line, or no test, is a gap.
-- one per name whose signature or meaning changed: "Does any caller, document or config file still use the old form?"
-
-Confirm each gap by opening the code, then send it back to the slice's agent.
+After approval, run the build and tests stages as `references/recipe.md` describes under `## Enter at build`: the dispatch and verify steps are the same for every plan. Then run the review stage when it was chosen. Its picked findings come back as a plan that goes through build once more.
 
 ## 6. Report
 
@@ -96,5 +104,6 @@ In plain words, with no slice names:
 
 - **Done**: what now works, and the files that changed.
 - **Open**: anything blocked, with the question still to decide.
-- **Checks**: each final command with its summary line.
+- **Checks**: each command in the plan's `check_commands` with its summary line, and any check kind the project lacks, named here.
+- **Review**: the report's path, when the review stage ran.
 - **Source bugs**: failing examples the test writer found, or none.

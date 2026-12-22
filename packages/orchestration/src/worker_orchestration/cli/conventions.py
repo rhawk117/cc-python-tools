@@ -1,8 +1,10 @@
 """Command line for conventions: scan a scope, triage the findings, plan fixes, verify.
 
 scan      check the scope with both idiom checkers, number the findings, and map the
-          instruction files that govern each scanned file
-add       record a finding judged against an instruction file
+          instruction files that govern each scanned file; --conventions project skips
+          the plugin's own rules
+add       record a finding judged against an instruction file, or with --source
+          review a reviewer's finding, which needs no scan
 leave     set findings aside with the reason
 report    print the findings record
 plan      write the work plan for the picked findings
@@ -45,6 +47,12 @@ if TYPE_CHECKING:
 def configure_scan(scan: argparse.ArgumentParser) -> None:
     scan.add_argument('targets', nargs='*', type=Path, metavar='PATH')
     scan.add_argument('--base', help='scan the Python files changed since this revision')
+    scan.add_argument(
+        '--conventions',
+        choices=('project', 'plugin', 'plugin-where-silent'),
+        default=None,
+        help="the choice a plan records; 'project' skips the plugin's own rules",
+    )
     scan.set_defaults(command=ScanCommand)
 
 
@@ -53,7 +61,9 @@ def configure_add(add: argparse.ArgumentParser) -> None:
     add.add_argument('--line', type=int, required=True)
     add.add_argument('--rule', required=True, help='short name for the convention')
     add.add_argument('--message', required=True, help='what the code does wrong')
-    add.add_argument('--instruction-file', required=True)
+    add.add_argument('--source', choices=('instructions', 'review'), default='instructions')
+    add.add_argument('--instruction-file', default='', help='required for instructions')
+    add.add_argument('--evidence', default='', help='what shows the problem')
     add.add_argument('--severity', choices=('error', 'warning'), default='warning')
     add.add_argument('--write', default='', help='what to write instead')
     add.set_defaults(command=AddCommand)

@@ -30,7 +30,8 @@ def describe_finding(finding: Finding) -> str:
     matched = describe_code(' ', finding.matched)
     write = describe_code(' → ', finding.write)
     verdict = f' (leave: {finding.reason})' if not finding.is_open else ''
-    summary = f'L{finding.line} {rule} {finding.severity}: {finding.message}'
+    origin = ' (review)' if finding.source == 'review' else ''
+    summary = f'L{finding.line} {rule} {finding.severity}{origin}: {finding.message}'
     return f'{finding.number}. {summary}{matched}{write}{verdict}'
 
 

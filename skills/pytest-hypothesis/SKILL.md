@@ -31,15 +31,16 @@ test-harness <command> ...
 ## Workflow
 
 1. Read `.property-tests.yaml` at the repository root if it exists. It names the tier folders, the testkit packages, the required Hypothesis profiles, rule overrides and the test command. `${CLAUDE_SKILL_DIR}/assets/property-tests.yaml` is a template.
-2. Write or change tests under the rules below. Open the reference file the table at the end names for the shape at hand.
-3. Run `test-harness check [paths...]` and fix what it reports. Exit 1 means an error-level rule fired, exit 2 that the command could not run (an invalid config, or a path that does not exist or lies outside the root). `--format json` gives the same findings for parsing.
-4. When the task is about test quality, or after writing tests for a module, measure them:
+2. Name the promises the tests must hold before writing any test. Read the contract file the brief or the user names, when one is named: a Markdown file, normally under `.python-agent-tools/`. When none is named, take the promises from the public signatures, docstrings and callers. Rank the promises by risk and name, for each, a plausible broken version that its test must reject. `${CLAUDE_SKILL_DIR}/references/choosing-scenarios.md` gives the method.
+3. Write or change tests under the rules below, in priority order. Open the reference file the table at the end names for the shape at hand.
+4. Run `test-harness check [paths...]` and fix what it reports. Exit 1 means an error-level rule fired, exit 2 that the command could not run (an invalid config, or a path that does not exist or lies outside the root). `--format json` gives the same findings for parsing.
+5. When the task is about test quality, or after writing tests for a module, measure them:
    ```bash
    test-harness mutants --source src/pkg/module.py tests/unit/module
    test-harness replay --grep '^fix' tests/unit
    ```
    Both run in a scratch git worktree that carries the working tree's uncommitted and untracked changes, so they measure the tests as they are on disk and never write to the working tree. `${CLAUDE_SKILL_DIR}/references/test-value.md` explains each column and status, and what a survivor or a missed fix calls for.
-5. Report what the checker and the measurements found in plain words: which claims are missing, which tests add nothing, which past bugs would ship again.
+6. Report what the checker and the measurements found in plain words: which claims are missing, which tests add nothing, which past bugs would ship again.
 
 ## Shape
 
@@ -74,6 +75,7 @@ test-harness <command> ...
 | `references/rules.md` | a checker finding needs its idiom or source, or a rule needs disabling (a source of `convention` marks a house rule with no upstream document) |
 | `references/fixtures-and-strategies.md` | choosing a built-in fixture, a strategy or a sampling shape |
 | `references/patterns.md` | writing a composite scenario, shared or recursive strategy, oracle table, side-effect fixture, assertion helper or state machine |
+| `references/choosing-scenarios.md` | ranking the promises by risk and naming the plausible broken version each test must reject, before writing tests |
 | `references/test-value.md` | running or reading `mutants` and `replay` |
 | `assets/property-tests.yaml` | creating a project's `.property-tests.yaml` |
 
