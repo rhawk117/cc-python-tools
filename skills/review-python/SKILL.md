@@ -82,7 +82,7 @@ Run `conventions report` and show its output unchanged. Then ask with AskUserQue
 2. `conventions plan --pick EXPR` with the user's answer as written.
 3. `conventions plan` writes `goal` and the slices, and none of the other keys the recipe requires on entry at build. Read `.python-agent-tools/plan.yaml`, add the keys below, and write the file back with Write:
    - `conventions`: the choice from step 3 of this skill;
-   - `check_commands`: the commands `worker-plan project` printed in step 1. When it printed none, leave the key out and tell the user that the plan has no check commands;
+   - `check_commands`: the commands `worker-plan project` printed in step 1, each written as `cd 'FOLDER' && COMMAND` when its `project folder:` line names a folder other than the repository root, because workers start at the repository root. When it printed none, leave the key out and tell the user that the plan has no check commands;
    - `stages`: follows the slices, `[build]` for `python-worker` slices, `[tests]` for test slices, `[build, tests]` for both;
    - `contract_file`: the contract path, only when there is a contract.
 4. Run `worker-plan check` and fix each problem it names until it passes.

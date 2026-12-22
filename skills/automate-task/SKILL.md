@@ -75,7 +75,7 @@ When step 2 printed `git repository: yes`, write `.python-agent-tools/plan.yaml`
 - `contract_file` set to the contract path;
 - `stages: [contract, build]`, plus `review` when the user wants a review and there is a uv project;
 - `reuse` naming the template, `${CLAUDE_SKILL_DIR}/assets/script.template.py`;
-- `check_commands`: `uv run ${CLAUDE_SKILL_DIR}/scripts/check_script.py SCRIPT` and `uv run SCRIPT --help`, plus, in a uv project, the commands `worker-plan project` printed, each written as `cd FOLDER && COMMAND` with the folder from its `project folder:` line.
+- `check_commands`: `uv run ${CLAUDE_SKILL_DIR}/scripts/check_script.py SCRIPT` and `uv run SCRIPT --help`, plus, in a uv project, the commands `worker-plan project` printed, each written as `cd 'FOLDER' && COMMAND` with the folder from its `project folder:` line.
 
 A brief does not expand `${CLAUDE_SKILL_DIR}`. Write the absolute path of this skill's folder in place of the variable in every plan command and in `reuse`.
 

@@ -90,7 +90,7 @@ Send a second round for what the first left open. Then open the cited lines the 
 
 ## 4. Write the plan
 
-Cut slices as `references/slicing.md` describes, and write them to `.python-agent-tools/plan.yaml` in the format `references/plan-format.md` gives. Record the conventions answer, the stages chosen, the check commands from `worker-plan project` as `check_commands`, and `contract_file` when the contract stage ran. Run `worker-plan check` and fix every problem it reports.
+Cut slices as `references/slicing.md` describes, and write them to `.python-agent-tools/plan.yaml` in the format `references/plan-format.md` gives. Record the conventions answer, the stages chosen, the check commands from `worker-plan project` as `check_commands`, and `contract_file` when the contract stage ran. When the `project folder:` line of `worker-plan project` names a folder other than the repository root, write each check command as `cd 'FOLDER' && COMMAND`, because workers start at the repository root. Run `worker-plan check` and fix every problem it reports.
 
 Show the waves and, per slice, its agent, files and done check. Ask with AskUserQuestion: run it, adjust it, or stop. This dialog covers the plan only and does not ask about conventions or stages again. Once approved, run the plan to the end without checking in, except for decisions only the user can make.
 

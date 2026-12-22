@@ -17,7 +17,7 @@
 | `slices[].findings` | no | convention findings to fix, one per line |
 | `slices[].after` | no | names of slices that must finish first |
 | `conventions` | no | top level: `project`, `plugin` or `plugin-where-silent`, the conventions this run follows; the recipe asks it each run |
-| `check_commands` | no | top level: the project's check commands, one shell command per entry, as `worker-plan project` printed them; the final verify runs them |
+| `check_commands` | no | top level: the project's check commands, one shell command per entry, as `worker-plan project` printed them; when its `project folder:` line names a folder other than the repository root, write each as `cd 'FOLDER' && COMMAND`, because workers start at the repository root; the final verify runs them |
 | `stages` | no | top level: the stages the run agreed to, from `contract`, `build`, `tests` and `review` |
 | `contract_file` | no | top level: the contract file the contract stage wrote, such as `.python-agent-tools/contracts/NAME.md`; the slices' `behavior` follows its declarations |
 

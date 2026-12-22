@@ -36,7 +36,7 @@ For any skill that brings its own plan, such as `python-agent-tools:enforce-conv
 
 - `goal`, one sentence;
 - `conventions`, the choice asked in this run;
-- `check_commands`, as `worker-plan project` printed them;
+- `check_commands`, as `worker-plan project` printed them. When its `project folder:` line names a folder other than the repository root, write each one as `cd 'FOLDER' && COMMAND`, because workers start at the repository root;
 - `stages`, and slices for each stage that dispatches;
 - a passing `worker-plan check`, and the user's approval of the plan.
 

@@ -72,7 +72,7 @@ Run `conventions report` and show its output unchanged. Name any open finding wh
 ## 4. Plan
 
 1. `conventions plan --pick EXPR` with the user's answer as written.
-2. Add to `.python-agent-tools/plan.yaml` the keys that `conventions plan` does not write: `conventions`, the choice from step 1; `check_commands`, as `worker-plan project` printed them; and `stages`, which follows the slices: `[build]` for `python-worker` slices, `[tests]` for test slices, `[build, tests]` for both.
+2. Add to `.python-agent-tools/plan.yaml` the keys that `conventions plan` does not write: `conventions`, the choice from step 1; `check_commands`, as `worker-plan project` printed them, each written as `cd 'FOLDER' && COMMAND` when its `project folder:` line names a folder other than the repository root, because workers start at the repository root; and `stages`, which follows the slices: `[build]` for `python-worker` slices, `[tests]` for test slices, `[build, tests]` for both.
 3. `worker-plan check`. Each problem names its slice:
    - a test slice with no `module`: dispatch one `python-agent-tools:python-reader` per test file, "Which source modules does this file test, and which of them does each test call?", and set `module` from the answer; when it tests several, keep the module the findings are about.
    - anything else: fix `plan.yaml` by hand, keeping one slice per file.

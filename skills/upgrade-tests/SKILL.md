@@ -132,7 +132,7 @@ Run `suite-audit report` and show it unchanged. List the dead weight by test nam
 1. `suite-audit plan --pick EXPR`. A dead test that a picked rewrite replaces is left to the rewrite.
 2. Write every `FILL IN` in `.python-agent-tools/plan.yaml`, from the readers' facts and the instruction files, as `references/tiny-slices.md` describes.
 3. Split any slice that reference calls too big, and add a `python-worker` slice first for anything several slices share, such as a strategy module or a conftest fixture.
-4. Add to `plan.yaml` the keys that `suite-audit plan` does not write: `conventions`, the choice from step 1; `check_commands`, as `worker-plan project` printed them; and `stages`, which is `[tests]`, or `[build, tests]` when the plan has `python-worker` slices.
+4. Add to `plan.yaml` the keys that `suite-audit plan` does not write: `conventions`, the choice from step 1; `check_commands`, as `worker-plan project` printed them, each written as `cd 'FOLDER' && COMMAND` when its `project folder:` line names a folder other than the repository root, because workers start at the repository root; and `stages`, which is `[tests]`, or `[build, tests]` when the plan has `python-worker` slices.
 5. `worker-plan check` until it prints the waves.
 6. Show the waves, and the deletions by name. Ask with AskUserQuestion to run it, adjust it, or stop. Approval covers the deletions.
 7. Once approved, run the plan to the end without checking in, except for decisions only the user can make.
