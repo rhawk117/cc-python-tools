@@ -36,7 +36,7 @@ Read `references/domains.md` and pick the kind the request fits: data, files, sy
 
 ## 4. Ask once
 
-Make one AskUserQuestion call for every open choice, recommended option first, one sentence each, with the assumptions stated. Ask only what the request does not already answer:
+Make one AskUserQuestion call with at most four questions: the open choices whose answer changes the script most, recommended option first, one sentence each. Give every other open choice the recommended answer and list it in the brief of step 5 as an assumption, which the user can change there. The choices:
 
 - the kind confirmed from step 3;
 - inputs and where they come from;
@@ -47,13 +47,15 @@ Make one AskUserQuestion call for every open choice, recommended option first, o
 - packages: offered as options, with the standard library first when it does the job;
 - schedule: none, cron, or a systemd timer;
 - where the script goes;
-- in a uv project, the conventions choice, with the three meanings in `skills/review-python/SKILL.md` section 3. With no project, record `plugin` and say so instead of asking.
+- in a uv project, the conventions choice, with the three meanings in `${CLAUDE_PLUGIN_ROOT}/skills/review-python/SKILL.md` section 3. With no project, record `plugin` and say so instead of asking.
+
+In a uv project the conventions choice is always one of the four questions.
 
 ## 5. Show the brief and write the contract
 
 Show the agreed brief and wait for the user to accept it. Do not write the contract before that; if the user changes a choice, ask again only about that choice.
 
-When it is accepted, write `.python-agent-tools/contracts/<script-name>.md` with status `ready`. Follow the headings of `skills/design-contract/references/contract-format.md` that fit a script, and put the script's facts under them:
+When it is accepted, write `.python-agent-tools/contracts/<script-name>.md` with status `ready`. Follow the headings of `${CLAUDE_PLUGIN_ROOT}/skills/design-contract/references/contract-format.md` that fit a script, and put the script's facts under them:
 
 - Boundaries: the operation, where it runs and its packages.
 - Declarations and rules: inputs, the command line, outputs, side effects and the dry run.
@@ -67,7 +69,9 @@ If `.python-agent-tools/.gitignore` does not exist, create it with one line, `*`
 
 With a git repository, write `.python-agent-tools/plan.yaml` with:
 
-- one `python-worker` slice whose files are the script and the files that belong to it. The checker's `structural_checks.py` belongs to the checker, not to the user's plan, so it is left out;
+- `goal`, one sentence;
+- `conventions`, the choice from step 4 (`plugin` when there is no project);
+- one `python-worker` slice whose files are the script and the files that belong to it;
 - `contract_file` set to the contract path;
 - `stages: [contract, build]`, plus `review` when the user wants a review and there is a uv project;
 - `reuse` naming the template, `${CLAUDE_SKILL_DIR}/assets/script.template.py`;
@@ -75,7 +79,7 @@ With a git repository, write `.python-agent-tools/plan.yaml` with:
 
 A brief does not expand `${CLAUDE_SKILL_DIR}`. Write the absolute path of this skill's folder in place of the variable in every plan command and in `reuse`.
 
-Run `worker-plan check`, fix every problem it reports, and show the user the slice's files and its done check. Once the user approves the plan, follow `${CLAUDE_PLUGIN_ROOT}/skills/implement/references/recipe.md` from `## Enter at build`. The contract stage is already done, so the recipe starts at build.
+Run `worker-plan check`, fix every problem it reports, and show the user the slice's files and its done check. The brief accepted in step 5 is the approval of this one-slice plan. Then follow `${CLAUDE_PLUGIN_ROOT}/skills/implement/references/recipe.md` from `## Enter at build`. The contract stage is already done, so the recipe starts at build.
 
 **No git repository.** Every `worker-plan` command exits 2 with `PATH is not inside a git repository`. Then write no plan and run no `worker-plan` command. Hand one `python-agent-tools:python-worker` a brief written by hand, with these lines: `Goal:`, `Files:`, `Conventions:` (always `plugin` here), `Check commands:` (the two script commands with the absolute path), `Contract file:`, `Behavior:` and `Done when:`. Then run the check commands yourself. Never run `git init` for the user; say the folder is not a repository and the plan was skipped.
 
@@ -83,7 +87,7 @@ Run `worker-plan check`, fix every problem it reports, and show the user the sli
 
 - Run `uv run SCRIPT --help` to confirm the command line matches the contract.
 - Run the dry run only when it touches nothing but local files. Otherwise say it was skipped and why.
-- Read the checker's verdict. Exit 0 means every check passed. Exit 1 means a check failed: name it and fix it through the build stage. Exit 2 means the script could not be read. Exit 3 means ruff or ty could not run: rerun the checker once, and if it still exits 3, report that and do not call the script verified.
+- Read the checker's verdict. Exit 0 means every check passed. Exit 1 means a check failed: name it and send it back to the same `python-worker` once. Exit 2 means the script could not be read. Exit 3 means ruff or ty could not run: rerun the checker once, and if it still exits 3, report that and do not call the script verified.
 - The schedule is recorded in the contract. Installing it is outside this skill, and the skill does not write it.
 
 Report the script path, the contract path, the plan path when one was written, the checker's verdict line, the dry run result or why it was skipped, and any choice still open.
