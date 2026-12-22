@@ -34,13 +34,13 @@ Record critical and high as `--severity error`, and medium and low as `--severit
 ## How the conventions choice changes the judgment
 
 - `plugin-where-silent`: the project's instruction files decide wherever they speak. This plugin's python-design rules decide only where the project is silent, and a project rule always beats a plugin rule.
-- `project`: only the project's instruction files decide. A finding must name the instruction file it breaks, and this plugin's rules are not applied.
+- `project`: the project's instruction files and existing patterns decide style. A maintainability problem still counts without a written rule behind it: one behaviour that must change in several places, mixed concerns, or a contract difference. This plugin's rules are never the reason for a finding, and never set the shape of its fix.
 - `plugin`: this plugin's python-design rules decide. The instruction files are read for facts but do not set the bar.
 
 ## The contract
 
-When a contract file is given, compare the code with it line by line. Each difference from the contract is a finding, whatever its style, and is at least high. When no contract is given, the report says so, and the review judges maintainability only.
+When a contract file is given, compare the code with it line by line. Each difference from the contract is a finding, whatever its style, and is critical. When no contract is given, the report says so, and the review judges maintainability only.
 
 ## Rule names and fixes
 
-Name each rule in kebab-case, such as `split-responsibility`, `repeated-rule`, `mixed-concerns`, `hidden-state` or `wide-interface`. A fix is the smallest change that makes the next change cheaper, stated as the result it produces. A fix never adds a comment, a `noqa`, an `else` block, a `match` statement or a loosened setting.
+Name each rule in kebab-case, such as `split-responsibility`, `repeated-rule`, `mixed-concerns`, `hidden-state` or `wide-interface`. A fix is the smallest change that makes the next change cheaper, stated as the result it produces. A fix never loosens a setting or adds a suppression, and its shape follows the conventions the choice names.

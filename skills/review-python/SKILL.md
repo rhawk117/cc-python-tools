@@ -45,13 +45,13 @@ Take the scope from the request: `--base REF` for a branch diff, paths for a fol
 
 ## 3. Conventions
 
-Use the `conventions` value that `.python-agent-tools/plan.yaml` records or the calling stage gives. When neither does, ask with AskUserQuestion, recommended first, one sentence each:
+Use the `conventions` value only when the request or the stage that called this skill gives it. A `plan.yaml` left by an earlier run does not answer for this run. Otherwise ask with AskUserQuestion, recommended first, one sentence each:
 
 - `plugin-where-silent`: the project's instruction files decide wherever they speak, and this plugin's python-design rules decide where they are silent.
 - `project`: only the project's instruction files decide; this plugin's rules are not applied.
 - `plugin`: this plugin's python-design rules decide.
 
-Find the contract file the same way: from the request, the plan's `contract_file`, or the user. When none of these names one, Glob `.python-agent-tools/contracts/*.md`; when that finds one, ask whether to judge against it, otherwise the contract is `none`.
+Take the contract file from the request, the calling stage or the user, the same way. When none of these names one, Glob `.python-agent-tools/contracts/*.md`; when that finds one, ask whether to judge against it, otherwise the contract is `none`.
 
 ## 4. Scan
 
