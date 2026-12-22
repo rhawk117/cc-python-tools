@@ -30,9 +30,8 @@ from python_facts_mcp.calls.references import (
     map_parents,
 )
 from python_facts_mcp.calls.symbols import list_left_out, list_left_out_definers, select_targets
-from python_facts_mcp.facts.module_records import UnparsableSource
 from python_facts_mcp.imports import load_project_index
-from python_facts_mcp.parsing.sources import display_path
+from python_facts_mcp.parsing.sources import describe_unreadable, display_path
 from python_facts_mcp.parsing.syntax import FUNCTION_TYPES, count_parameters, count_statements
 from python_facts_mcp.result_size import render_sized_document
 
@@ -42,6 +41,7 @@ if TYPE_CHECKING:
     from python_facts_mcp.calls.domain import ModuleScope, SymbolUsage, TargetedProject
     from python_facts_mcp.calls.references import ReferenceIndex
     from python_facts_mcp.imports import ImportGraph, ProjectIndex
+    from python_facts_mcp.parsing.sources import UnparsableSource
     from python_facts_mcp.project_root import ProjectRoot
     from python_facts_mcp.result_size import OutputOptions
 
@@ -158,10 +158,7 @@ def map_indexed_calls(
         raise problem
 
     project = select_targets(index, resolve_target_paths(root, request.paths))
-    unparsable = tuple(
-        UnparsableSource(path=item.path, line=item.line, message=item.reason)
-        for item in project.unreadable
-    )
+    unparsable = tuple(map(describe_unreadable, project.unreadable))
     if request.symbol is None:
         return map_modules(project, index.graph, unparsable)
 

@@ -7,7 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, computed_field
 from python_facts_mcp.calls.domain import Reference, ReferenceContext, SymbolKind
-from python_facts_mcp.facts.module_records import UnparsableSource
+from python_facts_mcp.parsing.sources import UnparsableSource
 from python_facts_mcp.result_size import DetailView
 
 type ContextCounts = dict[ReferenceContext, int]

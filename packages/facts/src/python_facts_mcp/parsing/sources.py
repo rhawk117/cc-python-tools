@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from itertools import chain
 from typing import TYPE_CHECKING
 
+from pydantic import BaseModel
 from python_facts_mcp.project_root import PathOutsideProjectError
 
 if TYPE_CHECKING:
@@ -47,9 +48,20 @@ class UnreadableSource:
     reason: str
 
 
+class UnparsableSource(BaseModel, frozen=True):
+    path: str
+    line: int | None
+    message: str
+
+
+def describe_unreadable(source: UnreadableSource) -> UnparsableSource:
+    return UnparsableSource(path=source.path, line=source.line, message=source.reason)
+
+
 type ParseOutcome = ParsedModule | UnreadableSource
 
 NESTED_TOO_DEEP_REASON = 'source is nested too deeply to parse'
+TOO_DEEP_MESSAGE = 'nested too deeply to walk'
 
 
 @dataclass(frozen=True, slots=True)

@@ -6,9 +6,9 @@ from typing import TYPE_CHECKING
 import pytest
 from python_facts_mcp.calls.domain import Reference, ReferenceContext, SymbolKind
 from python_facts_mcp.calls.references import find_symbol_usages
-from python_facts_mcp.calls.symbols import TOO_DEEP_MESSAGE, select_targets
+from python_facts_mcp.calls.symbols import select_targets
 from python_facts_mcp.imports import load_project_index
-from python_facts_mcp.parsing.sources import UnreadableSource
+from python_facts_mcp.parsing.sources import TOO_DEEP_MESSAGE, UnreadableSource
 from python_facts_mcp.project_root import ProjectRoot
 
 from tests.facts.support.projects import ProjectBuilder

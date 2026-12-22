@@ -13,12 +13,18 @@ from python_facts_mcp.facts.comments import create_comment_collectors, create_do
 from python_facts_mcp.facts.control_flow import create_control_flow_detectors
 from python_facts_mcp.facts.exceptions import create_exception_detectors
 from python_facts_mcp.facts.functions import create_function_shape_detectors
-from python_facts_mcp.facts.module_records import UnparsableSource
 from python_facts_mcp.facts.module_state import create_module_state_detectors
 from python_facts_mcp.facts.projections import FactsViews, Narrowing
 from python_facts_mcp.facts.report import FactsReport, ModuleFacts
 from python_facts_mcp.facts.traversal import run_detectors
-from python_facts_mcp.parsing.sources import LoadedSources, ParsedModule, load_sources
+from python_facts_mcp.parsing.sources import (
+    TOO_DEEP_MESSAGE,
+    LoadedSources,
+    ParsedModule,
+    UnparsableSource,
+    describe_unreadable,
+    load_sources,
+)
 from python_facts_mcp.result_size import render_sized_document
 
 if TYPE_CHECKING:
@@ -26,7 +32,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from python_facts_mcp.facts.report import FactCollector, NodeDetector
-    from python_facts_mcp.parsing.sources import ParseOutcome, UnreadableSource
+    from python_facts_mcp.parsing.sources import ParseOutcome
     from python_facts_mcp.project_root import ProjectRoot
     from python_facts_mcp.result_size import OutputOptions
 
@@ -93,10 +99,6 @@ def load_distinct_sources(root: ProjectRoot, paths: Iterable[str]) -> LoadedSour
     return LoadedSources(modules, unreadable)
 
 
-def describe_unreadable(source: UnreadableSource) -> UnparsableSource:
-    return UnparsableSource(path=source.path, line=source.line, message=source.reason)
-
-
 def collect_module_facts(module: ParsedModule, catalog: FactCatalog) -> ModuleFacts:
     detected = run_detectors(module.tree, catalog.node_detectors)
     collected = (collector.collect(module) for collector in catalog.module_collectors)
@@ -114,9 +116,7 @@ def collect_facts_or_unparsable(
     try:
         return collect_module_facts(module, catalog)
     except RecursionError:
-        return UnparsableSource(
-            path=module.source.path, line=None, message='nested too deeply to walk'
-        )
+        return UnparsableSource(path=module.source.path, line=None, message=TOO_DEEP_MESSAGE)
 
 
 def collect_facts(root: ProjectRoot, request: FactsRequest) -> FactsReport:

@@ -12,7 +12,7 @@ from python_facts_mcp.calls.domain import (
     TargetedProject,
 )
 from python_facts_mcp.calls.projections import LeftOutModule
-from python_facts_mcp.parsing.sources import UnreadableSource
+from python_facts_mcp.parsing.sources import TOO_DEEP_MESSAGE, UnreadableSource
 from python_facts_mcp.parsing.syntax import DEFINITION_TYPES, FUNCTION_TYPES, dotted_name
 
 if TYPE_CHECKING:
@@ -20,8 +20,6 @@ if TYPE_CHECKING:
 
     from python_facts_mcp.imports import ImportGraph, ProjectIndex
     from python_facts_mcp.parsing.sources import ParsedModule
-
-TOO_DEEP_MESSAGE = 'nested too deeply to walk'
 
 
 def is_dunder(name: str) -> bool:

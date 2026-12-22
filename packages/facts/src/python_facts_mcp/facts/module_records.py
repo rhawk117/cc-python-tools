@@ -1,14 +1,8 @@
-"""Records for a file that did not parse, module state, comments, exceptions and asyncio."""
+"""Records for module state, comments, exceptions and asyncio."""
 
 from typing import Literal
 
 from pydantic import BaseModel
-
-
-class UnparsableSource(BaseModel, frozen=True):
-    path: str
-    line: int | None
-    message: str
 
 
 class MutableModuleGlobal(BaseModel, frozen=True):

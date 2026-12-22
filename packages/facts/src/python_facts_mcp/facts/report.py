@@ -18,7 +18,6 @@ from python_facts_mcp.facts.module_records import (
     RaiseWithoutCause,
     SysPathMutation,
     TryBlock,
-    UnparsableSource,
 )
 from python_facts_mcp.facts.shape_records import (
     AbcBase,
@@ -45,6 +44,7 @@ from python_facts_mcp.facts.shape_records import (
     TypeAliasAnnotation,
     WhileTrue,
 )
+from python_facts_mcp.parsing.sources import UnparsableSource
 
 if TYPE_CHECKING:
     import ast
