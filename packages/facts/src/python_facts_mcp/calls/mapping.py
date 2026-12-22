@@ -18,6 +18,7 @@ from python_facts_mcp.calls.projections import (
     RankedSymbol,
     ReferencesCounts,
     ReferencesSummary,
+    SymbolCategoryCounts,
     SymbolDefinitionRecord,
     SymbolReferencesReport,
     SymbolSummary,
@@ -33,7 +34,7 @@ from python_facts_mcp.calls.symbols import list_left_out, list_left_out_definers
 from python_facts_mcp.imports import load_project_index
 from python_facts_mcp.parsing.sources import describe_unreadable, display_path
 from python_facts_mcp.parsing.syntax import FUNCTION_TYPES, count_parameters, count_statements
-from python_facts_mcp.result_size import render_sized_document
+from python_facts_mcp.result_size import SummaryLimits, render_sized_document
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -44,10 +45,6 @@ if TYPE_CHECKING:
     from python_facts_mcp.imports import ImportGraph, ProjectIndex
     from python_facts_mcp.parsing.sources import UnparsableSource
     from python_facts_mcp.result_size import OutputOptions
-
-SUMMARY_MODULE_LIMIT = 20
-SUMMARY_SYMBOL_LIMIT = 20
-SUMMARY_LEFT_OUT_LIMIT = 20
 
 type ExternalSymbol = tuple[str, SymbolSummary]
 
@@ -177,11 +174,11 @@ def count_calls(report: CallsReport) -> CallsCounts:
     modules = report.modules
     return CallsCounts(
         modules=len(modules),
-        symbol_categories={
-            'external': sum(len(module.external) for module in modules),
-            'internal_only': sum(len(module.internal_only) for module in modules),
-            'unreferenced': sum(len(module.unreferenced) for module in modules),
-        },
+        symbol_categories=SymbolCategoryCounts(
+            external=sum(len(module.external) for module in modules),
+            internal_only=sum(len(module.internal_only) for module in modules),
+            unreferenced=sum(len(module.unreferenced) for module in modules),
+        ),
         unparsable=len(report.unparsable),
         left_out=len(report.left_out),
     )
@@ -233,42 +230,48 @@ def present_symbol_usage(record: SymbolUsageRecord) -> RankedSymbol:
     )
 
 
-def view_calls_report(report: CallsReport, narrowing: Narrowing) -> CallMapViews:
+def view_calls_report(
+    report: CallsReport, narrowing: Narrowing, limits: SummaryLimits | None = None
+) -> CallMapViews:
+    limits = limits or SummaryLimits()
     counts = count_calls(report)
     external = tuple(
         (module.metrics.path, symbol) for module in report.modules for symbol in module.external
     )
-    modules = nsmallest(SUMMARY_MODULE_LIMIT, report.modules, key=rank_module)
-    symbols = nsmallest(SUMMARY_SYMBOL_LIMIT, external, key=rank_external_symbol)
+    modules = nsmallest(limits.modules, report.modules, key=rank_module)
+    symbols = nsmallest(limits.symbols, external, key=rank_external_symbol)
     summary = CallsSummary(
         counts=counts,
         modules=tuple(map(present_module, modules)),
         top_referenced_symbols=tuple(map(present_external_symbol, symbols)),
         narrowing=narrowing,
-        left_out=report.left_out[:SUMMARY_LEFT_OUT_LIMIT],
+        left_out=report.left_out[: limits.left_out],
     )
     truncated = (
-        len(report.modules) > SUMMARY_MODULE_LIMIT
-        or len(external) > SUMMARY_SYMBOL_LIMIT
-        or len(report.left_out) > SUMMARY_LEFT_OUT_LIMIT
+        len(report.modules) > limits.modules
+        or len(external) > limits.symbols
+        or len(report.left_out) > limits.left_out
     )
     return CallMapViews(report=report, summary=summary, counts=counts, truncated=truncated)
 
 
-def view_references_report(report: SymbolReferencesReport, narrowing: Narrowing) -> CallMapViews:
+def view_references_report(
+    report: SymbolReferencesReport, narrowing: Narrowing, limits: SummaryLimits | None = None
+) -> CallMapViews:
+    limits = limits or SummaryLimits()
     counts = count_references(report)
-    symbols = nsmallest(SUMMARY_SYMBOL_LIMIT, report.symbols, key=rank_symbol_usage)
+    symbols = nsmallest(limits.symbols, report.symbols, key=rank_symbol_usage)
     summary = ReferencesSummary(
         counts=counts,
         top_referenced_symbols=tuple(map(present_symbol_usage, symbols)),
         narrowing=narrowing,
-        left_out=report.left_out[:SUMMARY_LEFT_OUT_LIMIT],
-        defined_in_left_out=report.defined_in_left_out[:SUMMARY_LEFT_OUT_LIMIT],
+        left_out=report.left_out[: limits.left_out],
+        defined_in_left_out=report.defined_in_left_out[: limits.left_out],
     )
     truncated = (
-        len(report.symbols) > SUMMARY_SYMBOL_LIMIT
-        or len(report.left_out) > SUMMARY_LEFT_OUT_LIMIT
-        or len(report.defined_in_left_out) > SUMMARY_LEFT_OUT_LIMIT
+        len(report.symbols) > limits.symbols
+        or len(report.left_out) > limits.left_out
+        or len(report.defined_in_left_out) > limits.left_out
     )
     return CallMapViews(report=report, summary=summary, counts=counts, truncated=truncated)
 

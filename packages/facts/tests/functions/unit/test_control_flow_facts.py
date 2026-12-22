@@ -14,6 +14,7 @@ from python_facts_mcp.facts.traversal import run_detectors
 
 if TYPE_CHECKING:
     from python_facts_mcp.facts.report import Fact
+    from python_facts_mcp.facts.shape_records import ElseStatement
 
 IF_ELSE = """
 if ready:
@@ -40,7 +41,7 @@ class KindCase:
 @dataclass(slots=True, kw_only=True, frozen=True)
 class ElseCase:
     source: str
-    statement: str
+    statement: ElseStatement
 
 
 def collect_control_flow_facts(source: str) -> tuple[Fact, ...]:

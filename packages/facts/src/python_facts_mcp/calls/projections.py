@@ -3,7 +3,7 @@
 from collections import Counter
 from dataclasses import dataclass
 from operator import not_
-from typing import Literal
+from typing import Literal, get_args
 
 from pydantic import BaseModel, Field, computed_field
 from python_facts_mcp.calls.domain import Reference, ReferenceContext, SymbolKind
@@ -15,7 +15,8 @@ type ContextCounts = dict[ReferenceContext, int]
 
 def count_contexts(references: tuple[Reference, ...]) -> ContextCounts:
     counted = Counter(item.context for item in references)
-    return {context: counted[context] for context in ReferenceContext if context in counted}
+    contexts = get_args(ReferenceContext.__value__)
+    return {context: counted[context] for context in contexts if context in counted}
 
 
 def list_referencing_paths(
@@ -115,9 +116,15 @@ class SymbolReferencesReport(BaseModel, frozen=True):
     defined_in_left_out: tuple[str, ...] = Field(default=(), exclude_if=not_)
 
 
+class SymbolCategoryCounts(BaseModel, frozen=True):
+    external: int
+    internal_only: int
+    unreferenced: int
+
+
 class CallsCounts(BaseModel, frozen=True):
     modules: int
-    symbol_categories: dict[str, int]
+    symbol_categories: SymbolCategoryCounts
     unparsable: int
     left_out: int = Field(default=0, exclude_if=not_)
 

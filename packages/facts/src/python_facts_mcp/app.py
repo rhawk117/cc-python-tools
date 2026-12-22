@@ -7,7 +7,7 @@ from mcp.types import ToolAnnotations
 
 from python_facts_mcp import arguments, resolve
 from python_facts_mcp.calls.mapping import CallsRequest, map_indexed_calls, render_calls_report
-from python_facts_mcp.citations.checking import check_document_or_text
+from python_facts_mcp.citations.checking import check_document_or_text, get_document_choice_problem
 from python_facts_mcp.diagnostics import describe_workspace
 from python_facts_mcp.facts.collecting import FactsRequest, collect_facts, render_facts_document
 from python_facts_mcp.imports import load_import_graph, load_project_index
@@ -52,7 +52,7 @@ def collect_python_facts(  # noqa: PLR0913 - MCP builds the tool's arguments fro
 
         request = FactsRequest(paths=paths, with_function_shapes=with_function_shapes)
         index = load_project_index(root)
-        workspace = describe_workspace(root, index.graph)
+        workspace = describe_workspace(root, index.graph).model_dump(mode='json')
         options = OutputOptions(detail=detail, budget=budget, workspace=workspace)
         report = collect_facts(root, request, index.sources)
         return render_facts_document(report, request, options)
@@ -81,7 +81,7 @@ def map_python_calls(  # noqa: PLR0913 - MCP builds the tool's arguments from th
         root = call_stack.project.open_root()
         request = CallsRequest(paths=paths, symbol=symbol)
         index = load_project_index(root)
-        workspace = describe_workspace(root, index.graph)
+        workspace = describe_workspace(root, index.graph).model_dump(mode='json')
         options = OutputOptions(detail=detail, budget=budget, workspace=workspace)
         return render_calls_report(map_indexed_calls(root, index, request), request, options)
 
@@ -101,7 +101,10 @@ def check_citations(
     """
     with call_stack.create_callstack():
         root = call_stack.project.open_root()
+        if problem := get_document_choice_problem(path, text):
+            raise problem
+
         report = check_document_or_text(root, path, text)
-        workspace = describe_workspace(root, load_import_graph(root))
+        workspace = describe_workspace(root, load_import_graph(root)).model_dump(mode='json')
         document = report.model_dump(mode='json') | {'workspace': workspace}
         return json.dumps(document, separators=(',', ':'))

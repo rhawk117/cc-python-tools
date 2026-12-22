@@ -1,10 +1,9 @@
 """The symbols a project defines at top level and the places that use them."""
 
 from dataclasses import dataclass
-from enum import StrEnum, auto
 from itertools import chain
 from types import MappingProxyType
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -13,17 +12,8 @@ if TYPE_CHECKING:
     from python_facts_mcp.parsing.sources import ParsedModule, UnreadableSource
 
 
-class SymbolKind(StrEnum):
-    FUNCTION = auto()
-    CLASS = auto()
-    CONSTANT = auto()
-
-
-class ReferenceContext(StrEnum):
-    CALL = auto()
-    IMPORT = auto()
-    ANNOTATION = auto()
-    NAME = auto()
+type SymbolKind = Literal['function', 'class', 'constant']
+type ReferenceContext = Literal['call', 'import', 'annotation', 'name']
 
 
 @dataclass(slots=True, kw_only=True, frozen=True, order=True)

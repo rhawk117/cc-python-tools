@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 import pytest
 from python_agent_tools_core.project_root import ProjectRoot
 from python_agent_tools_core.testing.projects import ProjectBuilder
-from python_facts_mcp.calls.domain import Reference, ReferenceContext, SymbolKind
+from python_facts_mcp.calls.domain import Reference
 from python_facts_mcp.calls.references import find_symbol_usages
 from python_facts_mcp.calls.symbols import select_targets
 from python_facts_mcp.imports import load_project_index
@@ -75,10 +75,10 @@ class TestTopLevelSymbols:
         kinds = {item.name: item.kind for item in kinds_project.definitions}
 
         assert kinds == {
-            'LIMIT': SymbolKind.CONSTANT,
-            'Pair': SymbolKind.CONSTANT,
-            'build': SymbolKind.FUNCTION,
-            'Store': SymbolKind.CLASS,
+            'LIMIT': 'constant',
+            'Pair': 'constant',
+            'build': 'function',
+            'Store': 'class',
         }
 
     def test_module_too_deep_to_walk_is_unreadable_and_others_are_mapped(
@@ -96,6 +96,6 @@ class TestTopLevelSymbols:
         [usage] = find_symbol_usages(star_project, 'pkg.disk.load')
 
         assert list(usage.references) == [
-            Reference(path='pkg/direct.py', line=1, context=ReferenceContext.IMPORT),
-            Reference(path='pkg/direct.py', line=3, context=ReferenceContext.CALL),
+            Reference(path='pkg/direct.py', line=1, context='import'),
+            Reference(path='pkg/direct.py', line=3, context='call'),
         ]

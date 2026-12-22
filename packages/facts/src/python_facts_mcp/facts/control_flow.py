@@ -20,13 +20,14 @@ if TYPE_CHECKING:
     from collections.abc import Iterator
 
     from python_facts_mcp.facts.report import AncestorChain, NodeDetector
+    from python_facts_mcp.facts.shape_records import ElseStatement
 
 type ElseOwner = ast.If | ast.For | ast.AsyncFor | ast.While | ast.Try | ast.TryStar
 
 ELSE_OWNER_TYPES = (ast.If, ast.For, ast.AsyncFor, ast.While, ast.Try, ast.TryStar)
 
 
-def else_keyword(owner: ElseOwner) -> str:
+def else_keyword(owner: ElseOwner) -> ElseStatement:
     if isinstance(owner, ast.If):
         return 'if'
 

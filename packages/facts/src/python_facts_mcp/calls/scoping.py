@@ -63,8 +63,8 @@ def find_owner(node: ast.AST, parents: ParentMap) -> ast.AST | None:
 
 
 def bound_names(node: ast.AST) -> tuple[str, ...]:
-    if isinstance(node, ast.Name):
-        return () if isinstance(node.ctx, ast.Load) else (node.id,)
+    if isinstance(node, ast.Name) and not isinstance(node.ctx, ast.Load):
+        return (node.id,)
 
     if isinstance(node, ast.arg):
         return (node.arg,)
@@ -72,11 +72,12 @@ def bound_names(node: ast.AST) -> tuple[str, ...]:
     if isinstance(node, ast.Import | ast.ImportFrom):
         return tuple(item.asname or item.name.partition('.')[0] for item in node.names)
 
-    if isinstance(node, ast.MatchMapping):
-        return (node.rest,) if node.rest else ()
+    if isinstance(node, ast.MatchMapping) and node.rest:
+        return (node.rest,)
 
-    if isinstance(node, (*DEFINITION_TYPES, ast.ExceptHandler, ast.MatchAs, ast.MatchStar)):
-        return (node.name,) if node.name else ()
+    named_types = (*DEFINITION_TYPES, ast.ExceptHandler, ast.MatchAs, ast.MatchStar)
+    if isinstance(node, named_types) and node.name:
+        return (node.name,)
 
     return ()
 

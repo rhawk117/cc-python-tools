@@ -96,13 +96,14 @@ def document_of(result: CallToolResult) -> dict[str, Any]:
     return json.loads(text_of(result))
 
 
+async def request_call(tool: str, arguments: dict[str, Any]) -> CallToolResult:
+    async with Client(server) as client:
+        return await client.call_tool(tool, arguments)
+
+
 @dataclass(slots=True, kw_only=True, frozen=True)
 class ProjectClient:
     declared: str | None
-
-    async def request_call(self, tool: str, arguments: dict[str, Any]) -> CallToolResult:
-        async with Client(server) as client:
-            return await client.call_tool(tool, arguments)
 
     def call(self, tool: str, arguments: dict[str, Any]) -> CallToolResult:
         with pytest.MonkeyPatch.context() as environment:
@@ -110,7 +111,7 @@ class ProjectClient:
             if self.declared is not None:
                 environment.setenv(PROJECT_ROOT_VARIABLE, self.declared)
 
-            return anyio.run(self.request_call, tool, arguments)
+            return anyio.run(request_call, tool, arguments)
 
     def read(self, tool: str, arguments: dict[str, Any]) -> dict[str, Any]:
         result = self.call(tool, arguments)

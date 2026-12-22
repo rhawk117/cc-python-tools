@@ -101,7 +101,9 @@ class UnindexedPackage:
 
 def member_source_root(member: Path) -> Path:
     source_folder = member.joinpath('src')
-    return source_folder if source_folder.is_dir() else member
+    if source_folder.is_dir():
+        return source_folder
+    return member
 
 
 def count_parts(path: Path) -> int:
@@ -162,10 +164,11 @@ def absolute_from_module(importer: ModuleRef, node: ast.ImportFrom) -> str:
 def bindings_from_import(importer: ModuleRef, node: ast.Import) -> Iterator[ImportBinding]:
     for alias in node.names:
         local_name = alias.asname or alias.name.partition('.')[0]
+        bound_name = alias.name if alias.asname else local_name
         yield ImportBinding(
             importer=importer.name,
             local_name=local_name,
-            bound_name=alias.name if alias.asname else local_name,
+            bound_name=bound_name,
             requested_name=alias.name,
             line=node.lineno,
         )

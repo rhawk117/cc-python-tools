@@ -4,6 +4,9 @@ from typing import Literal
 
 from pydantic import BaseModel
 
+type DocstringOwner = Literal['module', 'class', 'function']
+type ExceptionBaseName = Literal['Exception', 'BaseException', 'bare']
+
 
 class MutableModuleGlobal(BaseModel, frozen=True):
     name: str
@@ -37,7 +40,7 @@ class Comment(BaseModel, frozen=True):
 
 
 class Docstring(BaseModel, frozen=True):
-    owner: str
+    owner: DocstringOwner
     kind: Literal['docstring'] = 'docstring'
 
 
@@ -49,7 +52,7 @@ class TryBlock(BaseModel, frozen=True):
 
 
 class ExceptionBaseHandler(BaseModel, frozen=True):
-    caught: str
+    caught: ExceptionBaseName
     kind: Literal['exception_base_handler'] = 'exception_base_handler'
 
 

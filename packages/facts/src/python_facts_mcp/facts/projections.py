@@ -1,17 +1,15 @@
 """The full, summary and counts views of a facts report."""
 
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from heapq import nsmallest
 from typing import TYPE_CHECKING, Literal
 
 from pydantic import BaseModel
-from python_facts_mcp.result_size import DetailView
+from python_facts_mcp.result_size import DetailView, SummaryLimits
 
 if TYPE_CHECKING:
     from python_facts_mcp.facts.report import FactsReport, ModuleFacts
-
-SUMMARY_MODULE_LIMIT = 20
 
 
 class CountsView(BaseModel, frozen=True):
@@ -64,18 +62,19 @@ def summarize_module(module: ModuleFacts) -> SummaryModule:
 class FactsViews:
     report: FactsReport
     narrowing: Narrowing
+    limits: SummaryLimits = field(default_factory=SummaryLimits)
 
     def build_full_view(self) -> DetailView:
         return DetailView(result=self.report)
 
     def build_summary_view(self) -> DetailView:
-        ranked = nsmallest(SUMMARY_MODULE_LIMIT, self.report.modules, key=rank_module)
+        ranked = nsmallest(self.limits.modules, self.report.modules, key=rank_module)
         summary = SummaryView(
             counts=count_facts(self.report),
             modules=tuple(map(summarize_module, ranked)),
             narrowing=self.narrowing,
         )
-        omitted = len(self.report.modules) > SUMMARY_MODULE_LIMIT
+        omitted = len(self.report.modules) > self.limits.modules
         return DetailView(result=summary, truncated=omitted)
 
     def build_counts_view(self) -> DetailView:

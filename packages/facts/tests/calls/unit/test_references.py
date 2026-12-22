@@ -13,7 +13,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 from python_agent_tools_core.project_root import ProjectRoot
 from python_agent_tools_core.testing.projects import ProjectBuilder
-from python_facts_mcp.calls.domain import ModuleScope, Reference, ReferenceContext
+from python_facts_mcp.calls.domain import ModuleScope, Reference
 from python_facts_mcp.calls.references import find_symbol_usages
 from python_facts_mcp.calls.symbols import select_targets
 from python_facts_mcp.imports import ModuleRef, collect_bindings, load_project_index
@@ -23,7 +23,7 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
     from pathlib import Path
 
-    from python_facts_mcp.calls.domain import TargetedProject
+    from python_facts_mcp.calls.domain import ReferenceContext, TargetedProject
 
 SHOP = MappingProxyType({
     'pyproject.toml': '',
@@ -119,7 +119,7 @@ def replace_app(project: TargetedProject, text: str) -> TargetedProject:
 def find_app_uses(project: TargetedProject) -> Counter[Reference]:
     [usage] = find_symbol_usages(project, 'pkg.disk.load')
     found = (item for item in usage.references if item.path == 'pkg/app.py')
-    return Counter(item for item in found if item.context is not ReferenceContext.IMPORT)
+    return Counter(item for item in found if item.context != 'import')
 
 
 def at(path: str, line: int, context: ReferenceContext) -> Reference:
@@ -159,34 +159,34 @@ class TestSymbolReferences:
         UsageCase(
             name='Order',
             references=(
-                at('src/shop/api.py', 7, ReferenceContext.CALL),
-                at('src/shop/billing.py', 1, ReferenceContext.IMPORT),
-                at('src/shop/billing.py', 4, ReferenceContext.ANNOTATION),
-                at('src/shop/models.py', 21, ReferenceContext.ANNOTATION),
-                at('src/shop/models.py', 22, ReferenceContext.ANNOTATION),
-                at('src/shop/models.py', 23, ReferenceContext.CALL),
+                at('src/shop/api.py', 7, 'call'),
+                at('src/shop/billing.py', 1, 'import'),
+                at('src/shop/billing.py', 4, 'annotation'),
+                at('src/shop/models.py', 21, 'annotation'),
+                at('src/shop/models.py', 22, 'annotation'),
+                at('src/shop/models.py', 23, 'call'),
             ),
         ),
         UsageCase(
             name='shop.models.Receipt',
             references=(
-                at('src/shop/billing.py', 1, ReferenceContext.IMPORT),
-                at('src/shop/billing.py', 4, ReferenceContext.ANNOTATION),
+                at('src/shop/billing.py', 1, 'import'),
+                at('src/shop/billing.py', 4, 'annotation'),
             ),
         ),
         UsageCase(
             name='TAX_RATE',
             references=(
-                at('src/shop/api.py', 6, ReferenceContext.NAME),
-                at('src/shop/models.py', 23, ReferenceContext.NAME),
+                at('src/shop/api.py', 6, 'name'),
+                at('src/shop/models.py', 23, 'name'),
             ),
         ),
         UsageCase(
             name='place',
             references=(
-                at('src/shop/api.py', 6, ReferenceContext.CALL),
-                at('tests/test_models.py', 1, ReferenceContext.IMPORT),
-                at('tests/test_models.py', 5, ReferenceContext.CALL),
+                at('src/shop/api.py', 6, 'call'),
+                at('tests/test_models.py', 1, 'import'),
+                at('tests/test_models.py', 5, 'call'),
             ),
         ),
         UsageCase(name='_round', references=()),
@@ -225,7 +225,7 @@ class TestImportAliases:
         imported, called = (part.format(alias) for part in statement)
         project = replace_app(shared, f'{imported}\n{called}\n')
 
-        assert find_app_uses(project) == Counter([at('pkg/app.py', 2, ReferenceContext.CALL)])
+        assert find_app_uses(project) == Counter([at('pkg/app.py', 2, 'call')])
 
 
 class TestShadowedImports:

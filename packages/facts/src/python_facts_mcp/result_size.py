@@ -56,6 +56,13 @@ class DetailView:
     truncated: bool = False
 
 
+@dataclass(slots=True, kw_only=True, frozen=True)
+class SummaryLimits:
+    modules: int = 20
+    symbols: int = 20
+    left_out: int = 20
+
+
 @runtime_checkable
 class DetailViews(Protocol):
     def build_full_view(self) -> DetailView: ...
@@ -89,17 +96,23 @@ def build_view(views: DetailViews, detail: Detail) -> DetailView:
     return builders[detail]()
 
 
+def serialize_envelope(envelope: ResponseEnvelope) -> str:
+    return json.dumps(envelope.model_dump(mode='json'), separators=(',', ':'))
+
+
 def render_envelope(envelope: ResponseEnvelope) -> str:
     candidate = envelope
-    for _ in range(TOKEN_ESTIMATE_PASS_LIMIT):
-        text = json.dumps(candidate.model_dump(mode='json'), separators=(',', ':'))
-        tokens = estimate_tokens(text)
-        if tokens == candidate.tokens:
-            return text
-
+    text = serialize_envelope(candidate)
+    remaining = TOKEN_ESTIMATE_PASS_LIMIT - 1
+    while remaining and (tokens := estimate_tokens(text)) != candidate.tokens:
         candidate = candidate.model_copy(update={'tokens': tokens})
+        text = serialize_envelope(candidate)
+        remaining -= 1
 
-    raise UnstableTokenEstimateError
+    if estimate_tokens(text) != candidate.tokens:
+        raise UnstableTokenEstimateError
+
+    return text
 
 
 def render_level(views: DetailViews, detail: Detail, options: OutputOptions) -> str:

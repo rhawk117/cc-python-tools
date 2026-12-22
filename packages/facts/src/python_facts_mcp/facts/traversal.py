@@ -34,8 +34,9 @@ def enclosing_symbol(ancestors: AncestorChain) -> str | None:
 
 
 def qualified_name(definition: Definition, ancestors: AncestorChain) -> str:
-    outer = enclosing_symbol(ancestors)
-    return definition.name if outer is None else f'{outer}.{definition.name}'
+    if (outer := enclosing_symbol(ancestors)) is None:
+        return definition.name
+    return f'{outer}.{definition.name}'
 
 
 def symbol_of(node: ast.AST, ancestors: AncestorChain) -> str | None:
@@ -46,7 +47,9 @@ def symbol_of(node: ast.AST, ancestors: AncestorChain) -> str | None:
 
 def enclosing_class(ancestors: AncestorChain) -> ast.ClassDef | None:
     parent = ancestors[-1] if ancestors else None
-    return parent if isinstance(parent, ast.ClassDef) else None
+    if isinstance(parent, ast.ClassDef):
+        return parent
+    return None
 
 
 def ancestors_within_scope(ancestors: AncestorChain) -> AncestorChain:

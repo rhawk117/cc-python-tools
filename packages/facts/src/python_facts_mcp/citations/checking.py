@@ -137,10 +137,14 @@ class CitationChecker:
         return self.check_text(text, document)
 
 
-def check_document_or_text(root: ProjectRoot, path: str, text: str) -> CitationReport:
+def get_document_choice_problem(path: str, text: str) -> DocumentChoiceError | None:
     if bool(path) == bool(text):
-        raise DocumentChoiceError
+        return DocumentChoiceError()
 
+    return None
+
+
+def check_document_or_text(root: ProjectRoot, path: str, text: str) -> CitationReport:
     checker = CitationChecker(root=root)
     if path:
         return checker.check_document(path)

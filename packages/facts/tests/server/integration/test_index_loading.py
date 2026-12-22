@@ -17,8 +17,8 @@ from python_facts_mcp.testing.server import SHOP, build_project
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from pydantic import JsonValue
     from python_facts_mcp.calls.projections import CallsReport, SymbolReferencesReport
+    from python_facts_mcp.diagnostics import WorkspaceSummary
     from python_facts_mcp.facts.report import FactsReport
     from python_facts_mcp.imports import ImportGraph, ProjectIndex
 
@@ -40,7 +40,7 @@ class OverwrittenProject:
     root: ProjectRoot
     index: ProjectIndex
     reports: Mapping[str | None, CallsReport | SymbolReferencesReport]
-    workspace: dict[str, JsonValue]
+    workspace: WorkspaceSummary
     facts: Mapping[FactsRequest, FactsReport]
     streamed_graph: ImportGraph
 

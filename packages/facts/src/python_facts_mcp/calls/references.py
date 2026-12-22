@@ -6,14 +6,19 @@ from itertools import chain
 from types import MappingProxyType
 from typing import TYPE_CHECKING
 
-from python_facts_mcp.calls.domain import Reference, ReferenceContext, SymbolUsage
+from python_facts_mcp.calls.domain import Reference, SymbolUsage
 from python_facts_mcp.calls.scoping import create_name_resolver, map_parents, walk_ancestry
 from python_facts_mcp.parsing.syntax import annotation_of, dotted_name
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator, Mapping
 
-    from python_facts_mcp.calls.domain import ModuleScope, SymbolDefinition, TargetedProject
+    from python_facts_mcp.calls.domain import (
+        ModuleScope,
+        ReferenceContext,
+        SymbolDefinition,
+        TargetedProject,
+    )
     from python_facts_mcp.calls.scoping import NameResolver, ParentMap
 
 type ReferenceNode = ast.Name | ast.Attribute
@@ -29,12 +34,12 @@ def is_inside_annotation(node: ast.AST, parents: ParentMap) -> bool:
 def classify_context(node: ReferenceNode, parents: ParentMap) -> ReferenceContext:
     parent = parents.get(node)
     if isinstance(parent, ast.Call) and parent.func is node:
-        return ReferenceContext.CALL
+        return 'call'
 
     if is_inside_annotation(node, parents):
-        return ReferenceContext.ANNOTATION
+        return 'annotation'
 
-    return ReferenceContext.NAME
+    return 'name'
 
 
 def qualify_node(node: ReferenceNode, resolver: NameResolver) -> str | None:
@@ -72,7 +77,7 @@ def collect_import_references(
 ) -> Iterator[FoundReference]:
     matching = (item for item in scope.bindings if item.bound_name in wanted)
     for item in matching:
-        reference = Reference(path=scope.path, line=item.line, context=ReferenceContext.IMPORT)
+        reference = Reference(path=scope.path, line=item.line, context='import')
         yield item.bound_name, reference
 
 

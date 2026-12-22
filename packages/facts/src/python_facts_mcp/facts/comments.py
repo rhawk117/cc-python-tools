@@ -16,13 +16,14 @@ from python_facts_mcp.parsing.syntax import DEFINITION_TYPES
 if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping
 
+    from python_facts_mcp.facts.module_records import DocstringOwner
     from python_facts_mcp.facts.report import AncestorChain, FactCollector, NodeDetector
     from python_facts_mcp.parsing.sources import ParsedModule
     from python_facts_mcp.parsing.syntax import FunctionDefinition
 
 type Documented = ast.Module | ast.ClassDef | FunctionDefinition
 
-DOCSTRING_OWNERS: Mapping[type[Documented], str] = MappingProxyType({
+DOCSTRING_OWNERS: Mapping[type[Documented], DocstringOwner] = MappingProxyType({
     ast.Module: 'module',
     ast.ClassDef: 'class',
     ast.FunctionDef: 'function',
@@ -52,7 +53,10 @@ def symbol_spans(tree: ast.Module) -> Iterator[SymbolSpan]:
 def symbol_at_line(spans: tuple[SymbolSpan, ...], line: int) -> str | None:
     containing = (span for span in spans if span.contains(line))
     innermost = max(containing, key=attrgetter('first_line'), default=None)
-    return None if innermost is None else innermost.symbol
+    if innermost is None:
+        return None
+
+    return innermost.symbol
 
 
 def comment_tokens(text: str) -> Iterator[tokenize.TokenInfo]:
@@ -70,7 +74,11 @@ def docstring_of(owner: Documented) -> ast.Expr | None:
     first = next(iter(owner.body), None)
     if not isinstance(first, ast.Expr) or not isinstance(first.value, ast.Constant):
         return None
-    return first if isinstance(first.value.value, str) else None
+
+    if not isinstance(first.value.value, str):
+        return None
+
+    return first
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)

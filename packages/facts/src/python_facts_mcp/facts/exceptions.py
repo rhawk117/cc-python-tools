@@ -12,7 +12,9 @@ from python_facts_mcp.parsing.syntax import count_block_statements
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
+    from typing import TypeIs
 
+    from python_facts_mcp.facts.module_records import ExceptionBaseName
     from python_facts_mcp.facts.report import AncestorChain, NodeDetector
 
 type TryStatement = ast.Try | ast.TryStar
@@ -28,6 +30,10 @@ def caught_names(handler: ast.ExceptHandler) -> tuple[str, ...]:
     if isinstance(caught, ast.Tuple):
         return tuple(ast.unparse(item) for item in caught.elts)
     return (ast.unparse(caught),)
+
+
+def is_exception_base(name: str) -> TypeIs[ExceptionBaseName]:
+    return name in EXCEPTION_BASE_NAMES
 
 
 def describe_try_block(statement: TryStatement) -> TryBlock:
@@ -66,7 +72,7 @@ class ExceptionBaseHandlerDetector:
             return
         symbol = symbol_of(node, ancestors)
         for name in caught_names(node):
-            if name in EXCEPTION_BASE_NAMES:
+            if is_exception_base(name):
                 yield Fact(
                     line=node.lineno,
                     symbol=symbol,

@@ -5,12 +5,7 @@ from itertools import chain, filterfalse
 from types import MappingProxyType
 from typing import TYPE_CHECKING
 
-from python_facts_mcp.calls.domain import (
-    ModuleScope,
-    SymbolDefinition,
-    SymbolKind,
-    TargetedProject,
-)
+from python_facts_mcp.calls.domain import ModuleScope, SymbolDefinition, TargetedProject
 from python_facts_mcp.calls.projections import LeftOutModule
 from python_facts_mcp.parsing.sources import TOO_DEEP_MESSAGE, UnreadableSource
 from python_facts_mcp.parsing.syntax import DEFINITION_TYPES, FUNCTION_TYPES, dotted_name
@@ -18,6 +13,7 @@ from python_facts_mcp.parsing.syntax import DEFINITION_TYPES, FUNCTION_TYPES, do
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
 
+    from python_facts_mcp.calls.domain import SymbolKind
     from python_facts_mcp.imports import ImportGraph, ProjectIndex
     from python_facts_mcp.parsing.sources import ParsedModule
 
@@ -49,12 +45,12 @@ def statement_names(statement: ast.stmt) -> tuple[str, ...]:
 
 def statement_kind(statement: ast.stmt) -> SymbolKind:
     if isinstance(statement, FUNCTION_TYPES):
-        return SymbolKind.FUNCTION
+        return 'function'
 
     if isinstance(statement, ast.ClassDef):
-        return SymbolKind.CLASS
+        return 'class'
 
-    return SymbolKind.CONSTANT
+    return 'constant'
 
 
 def define_statement_symbols(

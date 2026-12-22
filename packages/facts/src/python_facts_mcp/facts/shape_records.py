@@ -19,8 +19,11 @@ class MutableDefault(BaseModel, frozen=True):
     kind: Literal['mutable_default'] = 'mutable_default'
 
 
+type ElseStatement = Literal['if', 'while', 'for', 'try']
+
+
 class ElseBranch(BaseModel, frozen=True):
-    statement: str
+    statement: ElseStatement
     kind: Literal['else_branch'] = 'else_branch'
 
 

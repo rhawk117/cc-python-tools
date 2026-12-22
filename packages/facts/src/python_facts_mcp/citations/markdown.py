@@ -30,8 +30,10 @@ END_OF_DOCUMENT: NumberedLine = (0, '')
 
 
 def find_opening_fence(line: str) -> str | None:
-    found = FENCE_OPENING.match(line)
-    return str(found['marker']) if found else None
+    if found := FENCE_OPENING.match(line):
+        return str(found['marker'])
+
+    return None
 
 
 def closes_fence(line: str, marker: str) -> bool:
@@ -63,8 +65,10 @@ def unescape_table_pipes(text: str) -> str:
 
 
 def find_quote(line: str, start: int, end: int) -> str | None:
-    found = QUOTE.search(line, start, end)
-    return unescape_table_pipes(found['quote']) if found else None
+    if found := QUOTE.search(line, start, end):
+        return unescape_table_pipes(found['quote'])
+
+    return None
 
 
 def create_citation(document_line: int, match: re.Match[str], quote: str | None) -> Citation:
