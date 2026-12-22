@@ -199,7 +199,6 @@ An assertion several tests make becomes `assert_<claim>`: it takes values, asser
 
 ```python
 def assert_same_files(expected: Path, actual: Path, names: Iterable[str]) -> None:
-    __tracebackhide__ = True
     _, mismatched, unreadable = filecmp.cmpfiles(expected, actual, names, shallow=False)
     assert not mismatched
     assert not unreadable

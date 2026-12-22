@@ -193,13 +193,14 @@ rules:
       matcher: test-parameter
       names: [monkeypatch]
 
-  - id: assert-helper-traceback
-    severity: warning
-    message: assertion helper shows its own frame in failures
-    idiom: start the helper with __tracebackhide__ = True
-    source: https://docs.pytest.org/en/stable/example/simple.html#writing-well-integrated-assertion-helpers
+  - id: no-tracebackhide
+    severity: error
+    message: hidden frame leaves the line that failed and its locals out of the traceback
+    idiom: delete the assignment; name the helper for the claim it proves and let the traceback show the assert that failed
+    source: convention
     match:
-      matcher: assert-helper
+      matcher: assigned-name
+      names: [__tracebackhide__]
 
   - id: tier-directory
     severity: error

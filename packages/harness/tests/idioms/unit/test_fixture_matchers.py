@@ -97,12 +97,23 @@ class TestScopedFixtureMethodMatch:
         assert count_rule_matches(rule_catalog, 'scoped-fixture-method', source) == expected
 
 
-class TestAssertHelperMatch:
-    @given(name=identifiers, hides=st.booleans())
-    def test_helper_must_hide_its_frame(
-        self, rule_catalog: RuleCatalog, *, name: str, hides: bool
+class TestAssignedNameMatch:
+    hiding_lines = st.sampled_from((
+        '__tracebackhide__ = True',
+        '__tracebackhide__: bool = True',
+        "__tracebackhide__ = operator.methodcaller('errisinstance', ValueError)",
+    ))
+
+    @given(name=identifiers, hiding_line=hiding_lines)
+    def test_hiding_a_frame_is_flagged_in_any_function(
+        self, rule_catalog: RuleCatalog, *, name: str, hiding_line: str
     ) -> None:
-        first_line = '__tracebackhide__ = True' if hides else 'value = 1'
-        source = f'def assert_{name}(value):\n    {first_line}\n    assert value\n'
-        expected = int(not hides)
-        assert count_rule_matches(rule_catalog, 'assert-helper-traceback', source) == expected
+        source = f'def {name}(value):\n    checked = value\n    {hiding_line}\n    assert checked\n'
+        assert count_rule_matches(rule_catalog, 'no-tracebackhide', source) == 1
+
+    @given(name=identifiers)
+    def test_helper_that_shows_its_frame_is_allowed(
+        self, rule_catalog: RuleCatalog, *, name: str
+    ) -> None:
+        source = f'def assert_{name}(value):\n    assert value\n'
+        assert count_rule_matches(rule_catalog, 'no-tracebackhide', source) == 0

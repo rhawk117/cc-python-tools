@@ -78,7 +78,6 @@ class TestProjectEnvironment:
     def assert_formatted_without_changing_environment(
         self, project: HookProject, root: Path
     ) -> None:
-        __tracebackhide__ = True
         source = project.write_source('module.py')
         before = snapshot_environment(root)
         project.run_hook(source)

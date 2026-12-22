@@ -34,7 +34,6 @@ class TestResolve:
         return project
 
     def assert_refused(self, root: Path, path: str) -> None:
-        __tracebackhide__ = True
         with pytest.raises(PathOutsideProjectError) as caught:
             ProjectRoot(path=root).resolve(path)
         assert path in str(caught.value)

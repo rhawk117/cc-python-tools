@@ -66,7 +66,7 @@ test-harness <command> ...
 - One claim per `assert`. A collection property collects its failing members into a set and asserts the set is empty, rather than `assert all(...)`, which fails with `False` and names nothing.
 - Compare sets, dicts or `Counter`s rather than lists; where order is the behaviour, state it over `itertools.pairwise`.
 - Take a value before asserting on it; a state change inside an `assert` disappears under `python -O`.
-- A repeated act-and-assert becomes a helper method named for the outcome it proves. An assertion several modules make becomes `assert_<claim>` in the testkit, starting with `__tracebackhide__ = True`, and the root `conftest.py` registers the testkit with `pytest.register_assert_rewrite`.
+- A repeated act-and-assert becomes a helper method named for the outcome it proves. An assertion several modules make becomes `assert_<claim>` in the testkit, and the root `conftest.py` registers the testkit with `pytest.register_assert_rewrite`. Never set `__tracebackhide__`: it leaves the line that failed out of the traceback.
 
 ## References
 

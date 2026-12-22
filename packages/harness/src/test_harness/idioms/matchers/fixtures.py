@@ -1,7 +1,7 @@
 """Matchers over test functions and fixtures.
 
 They cover what a @given test receives, how fixtures are scoped, which tests patch process
-state directly and whether assertion helpers hide their own frames.
+state directly and which names no test code may assign.
 """
 
 import ast
@@ -102,26 +102,14 @@ class ParameterMatch(FrozenStruct, frozen=True, tag_field='matcher', tag='test-p
             yield from (Match.at(function.node, name) for name in requested)
 
 
-def hides_traceback(function: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
-    first = next(iter(function.body), None)
-    if not isinstance(first, ast.Assign):
-        return False
-    targets = {target.id for target in first.targets if isinstance(target, ast.Name)}
-    is_true = isinstance(first.value, ast.Constant) and first.value.value is True
-    return '__tracebackhide__' in targets and is_true
-
-
-class AssertHelperMatch(FrozenStruct, frozen=True, tag_field='matcher', tag='assert-helper'):
-    prefix: str = 'assert_'
+class AssignedNameMatch(FrozenStruct, frozen=True, tag_field='matcher', tag='assigned-name'):
+    names: frozenset[str]
 
     def describe(self) -> str:
-        return f'{self.prefix}* function not starting with __tracebackhide__ = True'
+        return f'assignment to {", ".join(sorted(self.names))}'
 
     def find_matches(self, module: ParsedModule) -> Iterator[Match]:
-        helpers = (
-            node
-            for node in ast.walk(module.tree)
-            if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)
-            and node.name.startswith(self.prefix)
-        )
-        yield from (Match.at(node) for node in helpers if not hides_traceback(node))
+        names = (node for node in ast.walk(module.tree) if isinstance(node, ast.Name))
+        for name in names:
+            if name.id in self.names and isinstance(name.ctx, ast.Store):
+                yield Match.at(name)

@@ -29,7 +29,7 @@ These rules add to the Python rules, which still apply in full. Tests are Hypoth
 - A repeated act-and-assert becomes a helper method on the class, named for the outcome it proves, so each test body reads as one scenario and one expectation.
 - A helper takes the scenario and the harness as arguments; building collaborators stays in fixtures or in a module-level factory the fixtures and helpers share.
 - A helper that only acts is named for what it returns and leaves the assert to the test (`find_storage_issue` below).
-- An assertion several modules make becomes `assert_<claim>` in `packages/<pkg>/src/<import name>/testing/`, starting with `__tracebackhide__ = True`. The root `conftest.py` registers that package with `pytest.register_assert_rewrite`, and `.property-tests.yaml` lists it under `testkit_packages`.
+- An assertion several modules make becomes `assert_<claim>` in `packages/<pkg>/src/<import name>/testing/`. Never set `__tracebackhide__`, which leaves the line that failed out of the traceback. The root `conftest.py` registers that package with `pytest.register_assert_rewrite`, and `.property-tests.yaml` lists it under `testkit_packages`.
 
 ```python
 @dataclass(slots=True, kw_only=True, frozen=True)

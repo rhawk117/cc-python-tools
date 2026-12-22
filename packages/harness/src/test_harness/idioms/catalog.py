@@ -11,7 +11,7 @@ from test_harness.config import Severity
 from test_harness.idioms.matchers.asserts import AssertMatch
 from test_harness.idioms.matchers.calls import CallMatch
 from test_harness.idioms.matchers.fixtures import (
-    AssertHelperMatch,
+    AssignedNameMatch,
     GivenFixtureMatch,
     GivenUsefixturesMatch,
     ParameterMatch,
@@ -36,7 +36,7 @@ type MatchSpec = (
     | GivenUsefixturesMatch
     | ScopedFixtureMethodMatch
     | ParameterMatch
-    | AssertHelperMatch
+    | AssignedNameMatch
     | TierMatch
     | AssertRewriteMatch
     | RequiredProfilesMatch
