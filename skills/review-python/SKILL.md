@@ -37,7 +37,7 @@ Exit 2 from any command means it could not run: report its message and stop.
 
 ## 1. Project check
 
-Run `worker-plan project`. When it exits non-zero, stop and give the user its message.
+Run `worker-plan project`. When it exits non-zero, stop and give the user its message. Otherwise keep the check commands it prints and any `missing: KIND` line.
 
 ## 2. Scope
 
@@ -69,7 +69,8 @@ Dispatch one `python-agent-tools:python-reviewer` with the scope, the cited fact
 
 1. Open the cited line of each finding. Record each one that holds with `conventions add --source review`: `--rule` is the reviewer's rule, `--message` its why, `--evidence` the quoted line, `--write` its fix. Critical and high map to `--severity error`; medium and low to `--severity warning`. Drop the rest and say why in the report.
 2. Create `.python-agent-tools/.gitignore` with the single line `*` when it does not exist, then write `.python-agent-tools/reviews/<scope-slug>.md` from `${CLAUDE_SKILL_DIR}/assets/report.template.md`. Use a kebab-case slug of the scope. The report is a draft.
-3. Run `check_citations` with `path` set to the report. Correct or drop each citation it reports, rewrite the report, and run it again. The report is finished only when `passed` is true.
+3. Run `check_citations` with `path` set to the report. Correct or drop each citation it reports, rewrite the report, and run it again.
+4. `passed` is also true when no citation was read, so count every reference to a line of code in the report, in whatever form you wrote it and repeats included, and compare that count with `checked` in the result. Each finding cites at least one line, so a report with findings never has a count of 0. A smaller `checked` means citations were not read: only the form `path.py:line` or `path.py:start-end` is read. Rewrite each unread one in that form, or drop it when it cites a file that is not `.py`, and run `check_citations` again. The report is finished only when `passed` is true and `checked` is not smaller than your count.
 
 ## 8. Ask which to fix
 
@@ -79,11 +80,15 @@ Run `conventions report` and show its output unchanged. Then ask with AskUserQue
 
 1. When nothing is picked, stop: no plan is written.
 2. `conventions plan --pick EXPR` with the user's answer as written.
-3. The plan does not record the choice or the contract. Read `.python-agent-tools/plan.yaml`, add `conventions:` with the chosen value and, when there is a contract, `contract_file:` with its path, and write the file back with Write.
+3. `conventions plan` writes `goal` and the slices, and none of the other keys the recipe requires on entry at build. Read `.python-agent-tools/plan.yaml`, add the keys below, and write the file back with Write:
+   - `conventions`: the choice from step 3 of this skill;
+   - `check_commands`: the commands `worker-plan project` printed in step 1. When it printed none, leave the key out and tell the user that the plan has no check commands;
+   - `stages`: follows the slices, `[build]` for `python-worker` slices, `[tests]` for test slices, `[build, tests]` for both;
+   - `contract_file`: the contract path, only when there is a contract.
 4. Run `worker-plan check` and fix each problem it names until it passes.
 5. Hand the plan to `python-agent-tools:implement`, which starts at its build stage. Do not dispatch workers from this skill.
 
 ## Done when
 
-- the report passed `check_citations`, or it is named as a draft with the citations still failing;
+- the report passed `check_citations` with every citation checked, or it is named as a draft with the citations still failing or unread;
 - the picks are asked, and the plan is written and checked, or nothing was picked.

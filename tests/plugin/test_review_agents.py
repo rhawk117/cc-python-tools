@@ -1,5 +1,6 @@
 """Pin the reader and reviewer agents to their tools and to the facts server's tool names."""
 
+import re
 from typing import TYPE_CHECKING
 
 import pytest
@@ -68,16 +69,46 @@ class TestReviewAgents:
 class TestReviewSkill:
     record_step = '## 7. Record and write the report'
     choice_step = '## 8. Ask which to fix'
+    plan_step = '## 9. Plan and build'
+    done_step = '## Done when'
+    entry_step = '## Enter at build'
 
     @pytest.fixture
-    def record_step_lines(self, repository_root: Path) -> list[str]:
-        lines = (
-            repository_root
-            .joinpath('skills', 'review-python', 'SKILL.md')
-            .read_text('utf-8')
-            .splitlines()
+    def skill_lines(self, repository_root: Path) -> list[str]:
+        skill = repository_root.joinpath('skills', 'review-python', 'SKILL.md')
+        return skill.read_text('utf-8').splitlines()
+
+    @pytest.fixture
+    def record_step_lines(self, skill_lines: list[str]) -> list[str]:
+        start = skill_lines.index(self.record_step)
+        return skill_lines[start : skill_lines.index(self.choice_step)]
+
+    @pytest.fixture
+    def plan_step_text(self, skill_lines: list[str]) -> str:
+        start = skill_lines.index(self.plan_step)
+        return '\n'.join(skill_lines[start : skill_lines.index(self.done_step)])
+
+    @pytest.fixture
+    def entry_plan_keys(self, repository_root: Path) -> frozenset[str]:
+        recipe = repository_root.joinpath('skills', 'implement', 'references', 'recipe.md')
+        entry = recipe.read_text('utf-8').partition(self.entry_step)[2].partition('\n### ')[0]
+        return frozenset(re.findall(r'^- `(\w+)`', entry, re.MULTILINE))
+
+    def test_plan_step_names_every_key_the_recipe_requires(
+        self, plan_step_text: str, entry_plan_keys: frozenset[str]
+    ) -> None:
+        assert entry_plan_keys, 'The recipe lists no plan key under its entry step'
+        missing = {key for key in entry_plan_keys if f'`{key}' not in plan_step_text}
+        assert missing == set()
+
+    def test_report_is_finished_only_when_every_citation_was_checked(
+        self, record_step_lines: list[str]
+    ) -> None:
+        gates = [line for line in record_step_lines if '`checked`' in line and 'count' in line]
+        assert gates, 'The record step does not compare `checked` with the citation count'
+        assert any('in whatever form' in line for line in gates), (
+            'The citation count does not cover references in whatever form they were written'
         )
-        return lines[lines.index(self.record_step) : lines.index(self.choice_step)]
 
     def test_report_is_finished_only_when_check_citations_passes(
         self, record_step_lines: list[str]
