@@ -72,21 +72,21 @@ class TestRun:
 
     @given(text=sections, overshoot=overshoots)
     def test_an_offset_at_or_past_the_section_length_raises(
-        self, text: str, overshoot: int
+        self, *, text: str, overshoot: int
     ) -> None:
         catalogs = create_catalogs(text)
         with pytest.raises(OffsetOutOfRangeError):
             asyncio.run(run(catalogs, read_request(JOIN.name, offset=len(text) + overshoot)))
 
     @given(text=sections)
-    def test_the_last_offset_returns_the_last_character_and_marks_the_end(self, text: str) -> None:
+    def test_the_last_offset_returns_the_last_character_and_marks_the_end(
+        self, *, text: str
+    ) -> None:
         catalogs = create_catalogs(text)
         page = asyncio.run(run(catalogs, read_request(JOIN.name, offset=len(text) - 1)))
         body = page.split('\n\n')[-2]
-        assert (body, page.endswith(f'End of section ({len(text)} characters).')) == (
-            text[-1],
-            True,
-        )
+        assert body == text[-1]
+        assert page.endswith(f'End of section ({len(text)} characters).')
 
     async def test_offset_zero_on_an_empty_section_renders_the_end_of_the_section(self) -> None:
         page = await run(create_catalogs(''), read_request(JOIN.name))

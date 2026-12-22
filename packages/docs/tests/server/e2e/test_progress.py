@@ -26,7 +26,7 @@ READ_TOOL = 'read_python_docs'
 CHUNK_BYTES = 64
 
 
-@dataclass(slots=True, kw_only=True, eq=False)
+@dataclass(frozen=True, slots=True, kw_only=True, eq=False)
 class ProgressLog:
     events: list[tuple[float, float | None]] = field(default_factory=list)
     messages: list[str | None] = field(default_factory=list)
@@ -41,7 +41,10 @@ class StoredInventory:
     content: bytes
 
     def read(self, version: PythonVersion) -> bytes | None:
-        return self.content if version.text == DOCS_VERSION else None
+        if version.text != DOCS_VERSION:
+            return None
+
+        return self.content
 
     def write(self, version: PythonVersion, content: bytes) -> None: ...
 
@@ -222,8 +225,11 @@ class TestConcurrentProgress:
                 )
                 await watchers.until_ready()
                 held.site.release()
-        assert run.results == [True, True]
-        assert [bool(run.first_log.events), bool(run.second_log.events)] == [True, True]
+        [one_succeeded, other_succeeded] = run.results
+        assert one_succeeded
+        assert other_succeeded
+        assert run.first_log.events
+        assert run.second_log.events
         assert held.site.request_count(INVENTORY_PATH) == 1
 
     async def test_a_normal_search_logs_no_progress_board_warning(
@@ -233,7 +239,9 @@ class TestConcurrentProgress:
             async with anyio.create_task_group() as clients:
                 for log in (run.first_log, run.second_log):
                     clients.start_soon(self.search_with_progress, shared.client, log, run.results)
-        assert run.results == [True, True]
+        [one_succeeded, other_succeeded] = run.results
+        assert one_succeeded
+        assert other_succeeded
         assert [r for r in caplog.records if r.name == self.board_logger] == []
 
     async def test_cancelling_the_client_that_started_a_shared_download_spares_the_other(

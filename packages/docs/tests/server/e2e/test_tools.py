@@ -1,4 +1,5 @@
 import json
+from collections import Counter
 from typing import TYPE_CHECKING, Any
 
 import anyio
@@ -78,7 +79,8 @@ async def floor_client(harness: ServerHarness, tmp_path: Path) -> AsyncGenerator
 class TestListing:
     async def test_exactly_the_two_documentation_tools_are_listed(self, client: Client) -> None:
         listed = await client.list_tools()
-        assert sorted(tool.name for tool in listed.tools) == [READ_TOOL, SEARCH_TOOL]
+        names = Counter(tool.name for tool in listed.tools)
+        assert names == Counter([READ_TOOL, SEARCH_TOOL])
 
     async def test_both_tools_advertise_read_only_idempotent_open_world(
         self, client: Client
@@ -90,21 +92,22 @@ class TestListing:
             for tool in listed.tools
             if tool.annotations is not None
         ]
-        assert hints == [(True, True, True)] * 2
+        assert Counter(hints) == Counter({(True, True, True): 2})
 
     async def test_both_tools_carry_a_title_and_the_always_load_meta(self, client: Client) -> None:
         listed = await client.list_tools()
         titles = {tool.name: tool.title for tool in listed.tools}
         assert titles == {SEARCH_TOOL: 'Search Python docs', READ_TOOL: 'Read Python docs'}
-        assert [tool.meta for tool in listed.tools] == [{'anthropic/alwaysLoad': True}] * 2
+        first, second = listed.tools
+        assert first.meta == {'anthropic/alwaysLoad': True}
+        assert second.meta == {'anthropic/alwaysLoad': True}
 
     async def test_the_search_limit_is_bounded_and_defaults_to_ten(self, client: Client) -> None:
         listed = await client.list_tools()
         search = next(tool for tool in listed.tools if tool.name == SEARCH_TOOL)
         limit = argument_fields(search)['limit']
-        bound = limit['maximum']
-        default = limit['default']
-        assert (bound, default) == (30, 10)
+        assert limit['maximum'] == 30
+        assert limit['default'] == 10
 
     async def test_a_search_limit_above_thirty_is_rejected(self, client: Client) -> None:
         arguments = {'model_params': {'version': DOCS_VERSION, 'query': 'os.path', 'limit': 31}}
@@ -121,7 +124,8 @@ class TestCalls:
         )
         structured = result.structured_content
         assert structured is not None
-        assert (result.is_error, structured['query']) == (False, 'os.path')
+        assert result.is_error is False
+        assert structured['query'] == 'os.path'
         assert structured == json.loads(first_text(result))
 
     async def test_search_without_a_limit_returns_at_most_ten_matches(self, client: Client) -> None:
@@ -138,13 +142,8 @@ class TestCalls:
         }
         result = await client.call_tool(READ_TOOL, arguments)
         lines = first_text(result).splitlines()
-        assert (
-            lines[0].startswith('os.path (module) | Python 3.13'),
-            'offset=' in lines[-1],
-        ) == (
-            True,
-            True,
-        )
+        assert lines[0].startswith('os.path (module) | Python 3.13')
+        assert 'offset=' in lines[-1]
 
     async def test_the_last_page_marks_the_end_of_the_section(self, client: Client) -> None:
         arguments = {'model_params': {'version': DOCS_VERSION, 'symbol': 'os.path.isfile'}}
@@ -154,11 +153,9 @@ class TestCalls:
     async def test_an_unknown_symbol_is_a_tool_error_with_its_message(self, client: Client) -> None:
         arguments = {'model_params': {'version': DOCS_VERSION, 'symbol': 'os.path.nope'}}
         result = await client.call_tool(READ_TOOL, arguments)
-        assert (
-            result.is_error,
-            'Unknown symbol' in first_text(result),
-            first_text(result) == f'Error executing tool {READ_TOOL}',
-        ) == (True, True, False)
+        assert result.is_error is True
+        assert 'Unknown symbol' in first_text(result)
+        assert first_text(result) != f'Error executing tool {READ_TOOL}'
 
     async def test_an_offset_past_the_section_end_is_a_tool_error_with_its_message(
         self, client: Client
@@ -171,20 +168,20 @@ class TestCalls:
             }
         }
         result = await client.call_tool(READ_TOOL, arguments)
-        assert (result.is_error, 'past the end of the section' in first_text(result)) == (
-            True,
-            True,
-        )
+        assert result.is_error is True
+        assert 'past the end of the section' in first_text(result)
 
     async def test_a_call_past_its_deadline_is_a_tool_error(self, stalled_client: Client) -> None:
         arguments = {'model_params': {'version': DOCS_VERSION, 'query': 'os.path'}}
         result = await stalled_client.call_tool(SEARCH_TOOL, arguments)
-        assert (result.is_error, 'deadline' in first_text(result)) == (True, True)
+        assert result.is_error is True
+        assert 'deadline' in first_text(result)
 
     async def test_a_read_past_its_deadline_is_a_tool_error(self, stalled_client: Client) -> None:
         arguments = {'model_params': {'version': DOCS_VERSION, 'symbol': 'os.path'}}
         result = await stalled_client.call_tool(READ_TOOL, arguments)
-        assert (result.is_error, 'deadline' in first_text(result)) == (True, True)
+        assert result.is_error is True
+        assert 'deadline' in first_text(result)
 
     async def test_a_search_for_an_unpublished_version_is_a_tool_error_with_its_message(
         self, client: Client
@@ -192,10 +189,8 @@ class TestCalls:
         result = await client.call_tool(
             SEARCH_TOOL, {'model_params': {'version': '3.9', 'query': 'os.path'}}
         )
-        assert (result.is_error, 'documentation is not published' in first_text(result)) == (
-            True,
-            True,
-        )
+        assert result.is_error is True
+        assert 'documentation is not published' in first_text(result)
 
     async def test_the_tool_inputs_exclude_the_injected_service(self, client: Client) -> None:
         listed = await client.list_tools()
@@ -215,12 +210,10 @@ class TestVersionDefault:
             version = argument_fields(tool)['version']
             variants = version.get('anyOf', [version])
             text = next(variant for variant in variants if variant.get('type') == 'string')
-            assert (
-                'version' in argument_definition(tool).get('required', []),
-                {'type': 'null'} in variants,
-                'lower bound of the project' in text['description'],
-                text['pattern'].startswith('^'),
-            ) == (False, True, True, True), tool.name
+            assert 'version' not in argument_definition(tool).get('required', []), tool.name
+            assert {'type': 'null'} in variants, tool.name
+            assert 'lower bound of the project' in text['description'], tool.name
+            assert text['pattern'].startswith('^'), tool.name
 
     async def test_a_search_without_version_reads_the_project_floor(
         self, floor_client: Client
@@ -228,7 +221,8 @@ class TestVersionDefault:
         result = await floor_client.call_tool(SEARCH_TOOL, {'model_params': {'query': 'os.path'}})
         structured = result.structured_content
         assert structured is not None
-        assert (result.is_error, structured['python_version']) == (False, DOCS_VERSION)
+        assert result.is_error is False
+        assert structured['python_version'] == DOCS_VERSION
 
     async def test_a_read_without_version_reads_the_project_floor(
         self, floor_client: Client
@@ -241,13 +235,18 @@ class TestVersionDefault:
     async def test_an_explicit_version_wins_over_the_floor(self, floor_client: Client) -> None:
         arguments = {'model_params': {'version': '3.9', 'symbol': 'os.path'}}
         result = await floor_client.call_tool(READ_TOOL, arguments)
-        assert (result.is_error, '3.13' in first_text(result)) == (True, False)
+        assert result.is_error is True
+        assert '3.13' not in first_text(result)
 
-    @pytest.mark.parametrize('tool', [SEARCH_TOOL, READ_TOOL])
-    async def test_no_floor_is_a_tool_error_asking_for_version(
-        self, client: Client, tool: str
-    ) -> None:
-        result = await client.call_tool(
-            tool, {'model_params': {'query': 'os.path', 'symbol': 'os.path'}}
-        )
-        assert (result.is_error, 'Pass version' in first_text(result)) == (True, True)
+    async def test_no_floor_is_a_tool_error_asking_for_version(self, client: Client) -> None:
+        arguments = {'model_params': {'query': 'os.path', 'symbol': 'os.path'}}
+        succeeded: set[str] = set()
+        silent: set[str] = set()
+        for tool in (SEARCH_TOOL, READ_TOOL):
+            result = await client.call_tool(tool, arguments)
+            if not result.is_error:
+                succeeded.add(tool)
+            if 'Pass version' not in first_text(result):
+                silent.add(tool)
+        assert not succeeded
+        assert not silent

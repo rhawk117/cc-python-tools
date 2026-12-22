@@ -1,6 +1,6 @@
 import os
 import stat
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from io import BytesIO
 from typing import TYPE_CHECKING
 
@@ -26,11 +26,11 @@ if TYPE_CHECKING:
     from python_docs_mcp.core.interfaces import InventoryStore
     from python_docs_mcp.testing.server import ServerHarness
 
-SUFFIXES = {'.inv', '.sha256'}
+SUFFIXES = frozenset({'.inv', '.sha256'})
 INVENTORY_PATH = f'/{DOCS_VERSION}/objects.inv'
 
 
-@dataclass(slots=True, kw_only=True)
+@dataclass(slots=True, kw_only=True, frozen=True)
 class ClosingFails:
     descriptor: int
 
@@ -48,6 +48,17 @@ def failing_close(descriptor: int, mode: str) -> ClosingFails:
     return ClosingFails(descriptor=descriptor)
 
 
+@dataclass(slots=True, kw_only=True, frozen=True)
+class FailingOpen:
+    opened: list[int] = field(default_factory=list)
+
+    def open(self, descriptor: int, mode: str) -> BytesIO:
+        assert mode == 'wb'
+        self.opened.append(descriptor)
+        message = 'open failed'
+        raise OSError(message)
+
+
 def make_version(text: str) -> PythonVersion:
     version = create_python_version(text)
     assert isinstance(version, PythonVersion)
@@ -55,6 +66,8 @@ def make_version(text: str) -> PythonVersion:
 
 
 TTL_SECONDS = 60.0
+VERSION = make_version(DOCS_VERSION)
+CONTENT = b'inventory bytes'
 
 
 @pytest.fixture
@@ -77,68 +90,69 @@ def data_file_of(data_directory: Path) -> Path:
 
 
 class TestInventoryStore:
-    version = make_version(DOCS_VERSION)
-    content = b'inventory bytes'
-
     def test_written_bytes_are_read_back(
         self, store: InventoryStore, data_directory: Path, clock: FakeClock
     ) -> None:
-        store.write(self.version, self.content)
+        store.write(VERSION, CONTENT)
         clock.set_epoch(data_file_of(data_directory).stat().st_mtime)
-        assert store.read(self.version) == self.content
+        assert store.read(VERSION) == CONTENT
 
     def test_an_unknown_version_is_absent(self, store: InventoryStore) -> None:
-        assert store.read(self.version) is None
+        assert store.read(VERSION) is None
 
     def test_every_cache_path_stays_inside_the_data_directory(
         self, store: InventoryStore, data_directory: Path
     ) -> None:
-        store.write(self.version, self.content)
+        store.write(VERSION, CONTENT)
         written = cached_files(data_directory)
         assert written
-        assert all(path.resolve().is_relative_to(data_directory.resolve()) for path in written)
+        root = data_directory.resolve()
+        escaped = {path for path in written if not path.resolve().is_relative_to(root)}
+        assert not escaped
 
-    def test_an_unset_data_directory_writes_nothing(self, tmp_path: Path, clock: FakeClock) -> None:
-        store = create_inventory_store({}, TTL_SECONDS, clock)
-        store.write(self.version, self.content)
-        assert store.read(self.version) is None
+    @pytest.fixture
+    def unset_store(self, clock: FakeClock) -> InventoryStore:
+        return create_inventory_store({}, TTL_SECONDS, clock)
+
+    def test_an_unset_data_directory_writes_nothing(
+        self, unset_store: InventoryStore, tmp_path: Path
+    ) -> None:
+        unset_store.write(VERSION, CONTENT)
+        assert unset_store.read(VERSION) is None
         assert list(tmp_path.iterdir()) == []
 
 
 class TestRejectedEntries:
-    version = make_version(DOCS_VERSION)
-    content = b'inventory bytes'
+    @pytest.fixture
+    def data_file(self, store: InventoryStore, data_directory: Path) -> Path:
+        store.write(VERSION, CONTENT)
+        return data_file_of(data_directory)
 
-    def test_a_truncated_copy_is_deleted(self, store: InventoryStore, data_directory: Path) -> None:
-        store.write(self.version, self.content)
-        data_file = data_file_of(data_directory)
-        data_file.write_bytes(self.content[:4])
-        assert store.read(self.version) is None
+    def assert_read_misses_and_deletes(self, store: InventoryStore, data_directory: Path) -> None:
+        assert store.read(VERSION) is None
         assert cached_files(data_directory) == []
+
+    def test_a_truncated_copy_is_deleted(
+        self, store: InventoryStore, data_directory: Path, data_file: Path
+    ) -> None:
+        data_file.write_bytes(CONTENT[:4])
+        self.assert_read_misses_and_deletes(store, data_directory)
 
     def test_a_same_length_tampered_copy_is_deleted(
-        self, store: InventoryStore, data_directory: Path
+        self, store: InventoryStore, data_directory: Path, data_file: Path
     ) -> None:
-        store.write(self.version, self.content)
-        data_file = data_file_of(data_directory)
-        data_file.write_bytes(b'x' * len(self.content))
-        assert store.read(self.version) is None
-        assert cached_files(data_directory) == []
+        data_file.write_bytes(b'x' * len(CONTENT))
+        self.assert_read_misses_and_deletes(store, data_directory)
 
     def test_a_copy_older_than_the_ttl_is_deleted(
-        self, store: InventoryStore, data_directory: Path, clock: FakeClock
+        self, store: InventoryStore, data_directory: Path, data_file: Path, clock: FakeClock
     ) -> None:
-        store.write(self.version, self.content)
         file_age_seconds = TTL_SECONDS + 1
-        data_file = data_file_of(data_directory)
         clock.set_epoch(data_file.stat().st_mtime + file_age_seconds)
-        assert store.read(self.version) is None
-        assert cached_files(data_directory) == []
+        self.assert_read_misses_and_deletes(store, data_directory)
 
 
 class TestEntryAge:
-    version = make_version(DOCS_VERSION)
-    content = b'inventory bytes'
     stamp = 1_700_000_000
     future_ages = st.integers(min_value=1, max_value=10**6)
     fresh_ages = st.integers(min_value=0, max_value=int(TTL_SECONDS))
@@ -147,15 +161,15 @@ class TestEntryAge:
         environment = {DATA_DIRECTORY_VARIABLE: str(root)}
         clock = FakeClock()
         store = create_inventory_store(environment, TTL_SECONDS, clock)
-        store.write(self.version, self.content)
+        store.write(VERSION, CONTENT)
         data_file = data_file_of(root)
         os.utime(data_file, (self.stamp, self.stamp))
         clock.set_epoch(self.stamp + age_seconds)
-        return store.read(self.version)
+        return store.read(VERSION)
 
     @given(age_seconds=future_ages)
     def test_an_entry_stamped_in_the_future_is_stale_and_deleted(
-        self, tmp_path_factory: pytest.TempPathFactory, age_seconds: int
+        self, tmp_path_factory: pytest.TempPathFactory, *, age_seconds: int
     ) -> None:
         root = tmp_path_factory.mktemp('future')
         assert self.read_entry_aged(root, -age_seconds) is None
@@ -165,83 +179,93 @@ class TestEntryAge:
     @example(age_seconds=0)
     @example(age_seconds=int(TTL_SECONDS))
     def test_an_entry_within_the_ttl_is_fresh(
-        self, tmp_path_factory: pytest.TempPathFactory, age_seconds: int
+        self, tmp_path_factory: pytest.TempPathFactory, *, age_seconds: int
     ) -> None:
         root = tmp_path_factory.mktemp('fresh')
-        assert self.read_entry_aged(root, age_seconds) == self.content
+        assert self.read_entry_aged(root, age_seconds) == CONTENT
+
+
+@pytest.fixture
+def cache_directory(data_directory: Path) -> Path:
+    return data_directory.joinpath(CACHE_DIRECTORY)
+
+
+class TestFailingHandle:
+    @pytest.fixture
+    def close_fails(self) -> Iterator[None]:
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(os, 'fdopen', failing_close)
+            yield
+
+    @pytest.fixture
+    def failing_open(self) -> FailingOpen:
+        return FailingOpen()
+
+    @pytest.fixture
+    def open_fails(self, failing_open: FailingOpen) -> Iterator[None]:
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(os, 'fdopen', failing_open.open)
+            yield
+
+    @pytest.mark.usefixtures('close_fails')
+    def test_a_failing_close_leaves_no_temporary_file(
+        self, store: InventoryStore, cache_directory: Path
+    ) -> None:
+        store.write(VERSION, CONTENT)
+        assert list(cache_directory.iterdir()) == []
+
+    @pytest.mark.usefixtures('open_fails')
+    def test_a_failing_handle_open_closes_the_descriptor_and_leaves_no_temporary_file(
+        self, store: InventoryStore, cache_directory: Path, failing_open: FailingOpen
+    ) -> None:
+        store.write(VERSION, CONTENT)
+        assert len(failing_open.opened) == 1
+        with pytest.raises(OSError, match='Bad file descriptor'):
+            os.fstat(failing_open.opened[0])
+        assert list(cache_directory.iterdir()) == []
 
 
 class TestUnusableDataDirectory:
-    version = make_version(DOCS_VERSION)
-    content = b'inventory bytes'
+    @pytest.fixture
+    def read_only_root(self, data_directory: Path) -> Iterator[Path]:
+        data_directory.mkdir()
+        data_directory.chmod(stat.S_IRUSR | stat.S_IXUSR)
+        yield data_directory
+        data_directory.chmod(stat.S_IRWXU)
 
     @pytest.fixture
-    def read_only_root(self, tmp_path: Path) -> Iterator[Path]:
-        root = tmp_path.joinpath('plugin-data')
-        root.mkdir()
-        root.chmod(stat.S_IRUSR | stat.S_IXUSR)
-        yield root
-        root.chmod(stat.S_IRWXU)
+    def read_only_store(self, read_only_root: Path) -> InventoryStore:
+        environment = {DATA_DIRECTORY_VARIABLE: str(read_only_root)}
+        return create_inventory_store(environment, TTL_SECONDS)
 
-    def store_for(self, root: Path) -> InventoryStore:
-        return create_inventory_store({DATA_DIRECTORY_VARIABLE: str(root)}, 60.0)
+    @pytest.fixture
+    def directory_at_entry(self, cache_directory: Path) -> None:
+        cache_directory.joinpath(f'{DOCS_VERSION}.inv').mkdir(parents=True)
 
     def test_a_read_only_directory_swallows_the_write_and_reads_a_miss(
-        self, read_only_root: Path
+        self, read_only_store: InventoryStore, read_only_root: Path
     ) -> None:
-        store = self.store_for(read_only_root)
-        store.write(self.version, self.content)
-        assert store.read(self.version) is None
+        read_only_store.write(VERSION, CONTENT)
+        assert read_only_store.read(VERSION) is None
         assert list(read_only_root.rglob('*')) == []
 
-    def test_a_failed_replace_leaves_no_temporary_file(self, tmp_path: Path) -> None:
-        store = self.store_for(tmp_path)
-        cache_directory = tmp_path.joinpath(CACHE_DIRECTORY)
-        cache_directory.joinpath(f'{DOCS_VERSION}.inv').mkdir(parents=True)
-        store.write(self.version, self.content)
+    @pytest.mark.usefixtures('directory_at_entry')
+    def test_a_failed_replace_leaves_no_temporary_file(
+        self, store: InventoryStore, cache_directory: Path
+    ) -> None:
+        store.write(VERSION, CONTENT)
         leftovers = [path for path in cache_directory.iterdir() if path.suffix not in SUFFIXES]
         assert leftovers == []
 
-    def test_a_failing_close_leaves_no_temporary_file(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        store = self.store_for(tmp_path)
-        monkeypatch.setattr(os, 'fdopen', failing_close)
-        store.write(self.version, self.content)
-        cache_directory = tmp_path.joinpath(CACHE_DIRECTORY)
-        assert list(cache_directory.iterdir()) == []
-
-    def test_a_failing_handle_open_closes_the_descriptor_and_leaves_no_temporary_file(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        store = self.store_for(tmp_path)
-        opened: list[int] = []
-
-        def failing_open(descriptor: int, mode: str) -> BytesIO:
-            assert mode == 'wb'
-            opened.append(descriptor)
-            message = 'open failed'
-            raise OSError(message)
-
-        monkeypatch.setattr(os, 'fdopen', failing_open)
-        store.write(self.version, self.content)
-        assert len(opened) == 1
-        with pytest.raises(OSError, match='Bad file descriptor'):
-            os.fstat(opened[0])
-        assert list(tmp_path.joinpath(CACHE_DIRECTORY).iterdir()) == []
-
-    def test_an_unreadable_entry_is_a_miss(self, tmp_path: Path) -> None:
-        store = self.store_for(tmp_path)
-        cache_directory = tmp_path.joinpath(CACHE_DIRECTORY)
-        cache_directory.joinpath(f'{DOCS_VERSION}.inv').mkdir(parents=True)
-        assert store.read(self.version) is None
+    @pytest.mark.usefixtures('directory_at_entry')
+    def test_an_unreadable_entry_is_a_miss(self, store: InventoryStore) -> None:
+        assert store.read(VERSION) is None
 
     async def test_a_search_still_returns_matches_from_the_network(
-        self, harness: ServerHarness, read_only_root: Path
+        self, harness: ServerHarness, read_only_store: InventoryStore
     ) -> None:
         site = DocsSite(pages=standard_pages())
-        store = self.store_for(read_only_root)
-        options = ServiceOptions(transport=site.transport(), store=store)
+        options = ServiceOptions(transport=site.transport(), store=read_only_store)
         async with harness.connect(options=options) as client:
             result = await client.call_tool(
                 'search_python_docs',
@@ -252,8 +276,6 @@ class TestUnusableDataDirectory:
 
 
 class TestRestartedServer:
-    version = make_version(DOCS_VERSION)
-
     @pytest.fixture
     def environment(self, tmp_path: Path) -> dict[str, str]:
         return {DATA_DIRECTORY_VARIABLE: str(tmp_path)}
@@ -264,7 +286,7 @@ class TestRestartedServer:
         store = create_inventory_store(environment, settings.cache_ttl_seconds)
         options = ServiceOptions(transport=site.transport(), store=store)
         async with open_documentation_service(settings, options) as service:
-            catalog = await service.catalog(self.version)
+            catalog = await service.catalog(VERSION)
             assert catalog
         return site
 

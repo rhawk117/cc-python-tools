@@ -2,16 +2,13 @@ import operator
 import re
 from dataclasses import dataclass
 from itertools import accumulate
-from typing import TYPE_CHECKING, Literal
+from typing import Literal
 
 import pytest
 from hypothesis import assume, example, given
 from hypothesis import strategies as st
 from python_docs_mcp.schemas.domain_types import DocumentationUrl, Symbol
 from python_docs_mcp.services.read_python_docs import SectionPage
-
-if TYPE_CHECKING:
-    from _pytest.mark import ParameterSet
 
 SOURCE_URL = DocumentationUrl(text='https://docs.python.org/3.13/library/os.path.html#os.path.join')
 JOIN = Symbol(name='os.path.join', kind='function', source_url=SOURCE_URL)
@@ -22,51 +19,34 @@ PAGE_CHARACTERS = 4
 
 @dataclass(slots=True, kw_only=True, frozen=True)
 class PageBoundary:
-    name: str
     offset: int
     body: str
     footer: str
-    marks: tuple[pytest.MarkDecorator, ...] = ()
-
-    @property
-    def param(self) -> ParameterSet:
-        return pytest.param(self, id=self.name, marks=self.marks)
 
 
-def section_page_boundary_cases() -> pytest.MarkDecorator:
-    first_page = PageBoundary(
-        name='offset-zero',
-        offset=0,
-        body='abcd',
-        footer='More: call read_python_docs again with offset=4 (4 of 10 characters shown).',
-    )
-    mid_section = PageBoundary(
-        name='mid-section',
-        offset=4,
-        body='efgh',
-        footer='More: call read_python_docs again with offset=8 (8 of 10 characters shown).',
-    )
-    ends_on_length = PageBoundary(
-        name='offset-plus-page-equals-length',
-        offset=6,
-        body='ghij',
-        footer='End of section (10 characters).',
-    )
-    at_length = PageBoundary(
-        name='offset-equals-length',
-        offset=10,
-        body='',
-        footer='End of section (10 characters).',
-    )
-    return pytest.mark.parametrize(
-        'boundary',
-        [first_page.param, mid_section.param, ends_on_length.param, at_length.param],
-    )
+FIRST_PAGE = PageBoundary(
+    offset=0,
+    body='abcd',
+    footer='More: call read_python_docs again with offset=4 (4 of 10 characters shown).',
+)
+MID_SECTION = PageBoundary(
+    offset=4,
+    body='efgh',
+    footer='More: call read_python_docs again with offset=8 (8 of 10 characters shown).',
+)
+ENDS_ON_LENGTH = PageBoundary(offset=6, body='ghij', footer='End of section (10 characters).')
+AT_LENGTH = PageBoundary(offset=10, body='', footer='End of section (10 characters).')
 
 
 class TestRender:
-    @section_page_boundary_cases()
-    def test_the_page_has_a_header_a_body_and_a_footer(self, boundary: PageBoundary) -> None:
+    boundaries = st.sampled_from((FIRST_PAGE, MID_SECTION, ENDS_ON_LENGTH, AT_LENGTH))
+
+    @given(boundary=boundaries)
+    @example(boundary=FIRST_PAGE).via('offset-zero')
+    @example(boundary=MID_SECTION).via('mid-section')
+    @example(boundary=ENDS_ON_LENGTH).via('offset-plus-page-equals-length')
+    @example(boundary=AT_LENGTH).via('offset-equals-length')
+    def test_the_page_has_a_header_a_body_and_a_footer(self, *, boundary: PageBoundary) -> None:
         page = SectionPage(
             symbol=JOIN,
             documentation_version='3.13',
@@ -138,20 +118,22 @@ class TestPageEnds:
 
     @given(text=texts, max_chars=st.integers(1, 30))
     def test_a_page_ends_on_a_newline_unless_its_window_holds_none(
-        self, text: str, max_chars: int
+        self, *, text: str, max_chars: int
     ) -> None:
         pages = read_pages(text, max_chars)
-        ends = [
-            page.excerpt.endswith('\n')
-            or ('\n' not in page.excerpt and len(page.excerpt) == max_chars)
+        misended = {
+            page.excerpt
             for page in pages[:-1]
-        ]
-        assert all(ends)
+            if not page.excerpt.endswith('\n')
+            and ('\n' in page.excerpt or len(page.excerpt) != max_chars)
+        }
+        assert not misended
 
     @given(text=texts, max_chars=st.integers(1, 30))
-    def test_every_page_stays_within_the_page_size(self, text: str, max_chars: int) -> None:
+    def test_every_page_stays_within_the_page_size(self, *, text: str, max_chars: int) -> None:
         pages = read_pages(text, max_chars)
-        assert all(len(page.excerpt) <= max_chars for page in pages)
+        oversized = {page.excerpt for page in pages if len(page.excerpt) > max_chars}
+        assert not oversized
 
 
 def read_pages(text: str, max_chars: int) -> list[SectionPage]:
@@ -221,23 +203,25 @@ class TestFencedPages:
         return bool(opening_ok and closing_ok)
 
     @given(text=section_texts, max_chars=st.integers(1, 30))
-    def test_every_page_has_balanced_fences(self, text: str, max_chars: int) -> None:
+    def test_every_page_has_balanced_fences(self, *, text: str, max_chars: int) -> None:
         pages = read_pages(text, max_chars)
-        assert all(is_balanced(page.render()) for page in pages)
+        unbalanced = {page.offset for page in pages if not is_balanced(page.render())}
+        assert not unbalanced
 
     @given(text=section_texts, max_chars=st.integers(1, 30))
     def test_pages_reproduce_the_section_once_fence_lines_are_removed(
-        self, text: str, max_chars: int
+        self, *, text: str, max_chars: int
     ) -> None:
         pages = read_pages(text, max_chars)
-        assert all(map(self.is_added_fence_line, pages))
+        foreign = {page.offset for page in pages if not self.is_added_fence_line(page)}
+        assert not foreign
         assert ''.join(map(self.strip_added_lines, pages)) == text
 
     @pytest.mark.regression
     @given(text=section_texts, max_chars=st.integers(1, 30))
     @example(text='```\ncode', max_chars=3)
     def test_every_line_renders_with_the_status_it_has_in_the_source(
-        self, text: str, max_chars: int
+        self, *, text: str, max_chars: int
     ) -> None:
         fence_lengths = [
             len(line.text) for line in read_source_lines(text) if line.status == 'fence'

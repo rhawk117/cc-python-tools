@@ -9,7 +9,7 @@ from python_docs_mcp.adapters import progress
 from python_docs_mcp.adapters.progress import ProgressBoard
 
 
-@dataclass(slots=True, kw_only=True)
+@dataclass(slots=True, kw_only=True, frozen=True)
 class RecordingWatcher:
     reports: list[tuple[int, int | None]] = field(default_factory=list)
 
@@ -17,7 +17,7 @@ class RecordingWatcher:
         self.reports.append((read, total))
 
 
-@dataclass(slots=True, kw_only=True)
+@dataclass(slots=True, kw_only=True, frozen=True)
 class RaisingWatcher:
     failure: BaseException
     attempts: list[tuple[int, int | None]] = field(default_factory=list)
@@ -27,7 +27,7 @@ class RaisingWatcher:
         raise self.failure
 
 
-@dataclass(slots=True, kw_only=True)
+@dataclass(slots=True, kw_only=True, frozen=True)
 class LeavingWatcher:
     failure: BaseException
     scope: ExitStack = field(default_factory=ExitStack)
@@ -80,7 +80,8 @@ class TestProgressBoard:
         assert harness.recorder.reports == [(1, 10), (2, 10), (3, 10)]
         records = [record for record in caplog.records if record.name == self.logger_name]
         assert [record.levelno for record in records] == [logging.WARNING]
-        assert all(record.exc_info is not None for record in records)
+        untraced = {record.getMessage() for record in records if record.exc_info is None}
+        assert not untraced
 
     async def test_failed_watcher_is_skipped_after_its_first_failure(
         self,
