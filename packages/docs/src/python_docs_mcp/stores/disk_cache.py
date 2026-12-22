@@ -8,6 +8,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, BinaryIO
 
+from python_agent_tools_core.project_root import find_path_inside
+
 from python_docs_mcp.core.clock import get_server_clock
 
 if TYPE_CHECKING:
@@ -46,8 +48,8 @@ class StoredEntry:
 
 
 def entry_paths(root: Path, version: PythonVersion) -> EntryPaths | None:
-    data = root.joinpath(f'{version.text}.inv').resolve()
-    if not data.is_relative_to(root):
+    data = find_path_inside(root, f'{version.text}.inv')
+    if data is None:
         return None
 
     return EntryPaths(data=data, digest=data.with_suffix('.sha256'))

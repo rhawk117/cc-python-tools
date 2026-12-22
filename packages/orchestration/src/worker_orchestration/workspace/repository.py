@@ -10,6 +10,7 @@ from pathlib import Path, PurePosixPath
 from typing import Self
 
 import pygit2
+from python_agent_tools_core.project_root import find_path_inside
 
 from worker_orchestration.errors import (
     MissingPathError,
@@ -42,8 +43,8 @@ class GitWorkspace:
         return StateFolder.inside(self.root)
 
     def resolve_inside(self, path: Path) -> Path | OutsideRepositoryError | MissingPathError:
-        resolved = self.root.joinpath(path).resolve()
-        if not resolved.is_relative_to(self.root):
+        resolved = find_path_inside(self.root, path)
+        if resolved is None:
             return OutsideRepositoryError(path=path, root=self.root)
 
         if not resolved.exists():

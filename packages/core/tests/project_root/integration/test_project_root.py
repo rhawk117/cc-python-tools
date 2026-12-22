@@ -7,7 +7,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 from python_agent_tools_core.exception import PathOutsideProjectError
-from python_agent_tools_core.project_root import ProjectRoot
+from python_agent_tools_core.project_root import ProjectRoot, find_path_inside
 from python_agent_tools_core.testing.projects import ProjectBuilder
 
 if TYPE_CHECKING:
@@ -67,6 +67,36 @@ class TestResolve:
 
     def test_symlink_leaving_the_root_is_refused(self, linked_project: ProjectBuilder) -> None:
         self.assert_refused(linked_project.root, 'link/secret.py')
+
+
+class TestFindPathInside:
+    @pytest.fixture
+    def module(self, project: ProjectBuilder) -> Path:
+        return project.write('pkg/mod.py')
+
+    @pytest.fixture
+    def linked_project(self, project: ProjectBuilder, secret: Path) -> ProjectBuilder:
+        project.write('keep.py')
+        project.root.joinpath('link').symlink_to(secret.parent)
+        return project
+
+    def test_path_inside_the_root_is_returned_resolved(
+        self, project: ProjectBuilder, module: Path
+    ) -> None:
+        assert find_path_inside(project.root, 'pkg/mod.py') == module.resolve()
+
+    def test_path_climbing_out_of_the_root_is_not_found(self, project: ProjectBuilder) -> None:
+        assert find_path_inside(project.root, '../secret.py') is None
+
+    def test_absolute_path_outside_the_root_is_not_found(
+        self, project: ProjectBuilder, secret: Path
+    ) -> None:
+        assert find_path_inside(project.root, secret) is None
+
+    def test_symlink_leading_out_of_the_root_is_not_found(
+        self, linked_project: ProjectBuilder
+    ) -> None:
+        assert find_path_inside(linked_project.root, 'link/secret.py') is None
 
 
 class TestCollectPyprojectPaths:

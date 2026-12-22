@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from python_agent_tools_core.project_root import find_path_inside
 from python_agent_tools_core.toolchain import read_toolchain
 
 from python_agent_hooks.payload import ContextAnswer
@@ -110,8 +111,7 @@ class FormatHandler:
         if path.suffix not in self.options.python_suffixes or not self.uses_ruff:
             return False
 
-        target = self.project_dir.joinpath(path).resolve()
-        return target.is_relative_to(self.project_dir.resolve())
+        return find_path_inside(self.project_dir, path) is not None
 
     async def handle(self, hook_input: HookInput) -> HookAnswer | None:
         path = Path(hook_input.file_path)

@@ -14,6 +14,15 @@ if TYPE_CHECKING:
     from python_agent_tools_core.gitignore import IgnoreRules
 
 
+def find_path_inside(root: Path, target: Path | str) -> Path | None:
+    resolved_root = root.resolve()
+    candidate = resolved_root.joinpath(target).resolve()
+    if not candidate.is_relative_to(resolved_root):
+        return None
+
+    return candidate
+
+
 @dataclass(slots=True, kw_only=True, frozen=True)
 class ProjectRoot:
     path: Path
@@ -27,9 +36,8 @@ class ProjectRoot:
         return ProjectWalker(root=self.resolved)
 
     def resolve(self, relative: str) -> Path:
-        root = self.resolved
-        candidate = root.joinpath(relative).resolve()
-        if not candidate.is_relative_to(root):
+        candidate = find_path_inside(self.path, relative)
+        if candidate is None:
             raise PathOutsideProjectError(path=relative)
         return candidate
 

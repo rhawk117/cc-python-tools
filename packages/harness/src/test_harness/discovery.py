@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from python_agent_tools_core.gitignore import ProjectWalker
+from python_agent_tools_core.project_root import find_path_inside
 
 from test_harness.exception import MissingTargetError, OutsideRootError
 
@@ -20,8 +21,8 @@ if TYPE_CHECKING:
 
 
 def resolve_inside(root: Path, target: Path) -> Path | OutsideRootError:
-    resolved = root.joinpath(target).resolve()
-    if not resolved.is_relative_to(root):
+    resolved = find_path_inside(root, target)
+    if resolved is None:
         return OutsideRootError(target=target, root=root)
     return resolved
 
