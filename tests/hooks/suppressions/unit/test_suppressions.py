@@ -7,7 +7,13 @@ from typing import TYPE_CHECKING
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
-from python_agent_hooks.payload import AskAnswer, HookHandler, HookInput, parse_hook_input
+from python_agent_hooks.payload import (
+    AskAnswer,
+    HookHandler,
+    HookInput,
+    NoteAnswer,
+    parse_hook_input,
+)
 from python_agent_hooks.suppressions import SuppressionHandler, SuppressionPolicy, TextChange
 
 if TYPE_CHECKING:
@@ -70,6 +76,28 @@ class TestSuppressionPolicy:
         assert self.find_answer(text, '') is None
 
 
+class TestSuppressionComments:
+    def find_answer(self, before: str, after: str) -> AskAnswer | None:
+        change = TextChange(before=before, after=after)
+        return SuppressionPolicy(change=change).get_suppression_answer()
+
+    def test_other_edit_on_a_suppressed_line_is_not_reported(self) -> None:
+        assert self.find_answer(NOQA_LINE, NOQA_LINE.replace('value', 'total')) is None
+
+    def test_widened_suppression_is_reported(self) -> None:
+        widened = f'{NOQA_LINE}, E501'
+        answer = self.find_answer(NOQA_LINE, widened)
+        assert answer == AskAnswer(reason=expected_reason(widened))
+
+    def test_narrowed_suppression_is_not_reported(self) -> None:
+        assert self.find_answer(f'{NOQA_LINE}, E501', NOQA_LINE) is None
+
+    def test_dropping_the_codes_is_reported(self) -> None:
+        blanket = f'value = 1  {HASH} noqa'
+        answer = self.find_answer(NOQA_LINE, blanket)
+        assert answer == AskAnswer(reason=expected_reason(blanket))
+
+
 class TestSuppressionHandler:
     handler = SuppressionHandler()
 
@@ -111,6 +139,59 @@ class TestSuppressionHandler:
 
     def test_handler_satisfies_the_hook_protocol(self) -> None:
         assert isinstance(self.handler, HookHandler)
+
+
+class TestEditOfAFileOnDisk:
+    handler = SuppressionHandler()
+
+    def answer(self, hook_input: HookInput) -> HookAnswer | None:
+        return asyncio.run(self.handler.handle(hook_input))
+
+    def test_edit_without_the_hash_in_its_strings_asks(self, tmp_path: Path) -> None:
+        target = tmp_path / 'module.py'
+        target.write_text(f'value = 1  {HASH} TODO\n', encoding='utf-8')
+        hook_input = edit_input(path=str(target), old='TODO', new='noqa: F401')
+        assert self.answer(hook_input) == AskAnswer(reason=expected_reason(NOQA_LINE))
+
+    def test_replace_all_reports_every_added_suppression(self, tmp_path: Path) -> None:
+        target = tmp_path / 'module.py'
+        target.write_text(f'value = 1  {HASH} TODO\n' * 2, encoding='utf-8')
+        hook_input = HookInput(
+            tool_name='Edit',
+            file_path=str(target),
+            old_string='TODO',
+            new_string='noqa: F401',
+            replace_all=True,
+        )
+        assert self.answer(hook_input) == AskAnswer(reason=expected_reason(NOQA_LINE, NOQA_LINE))
+
+    def test_edit_whose_old_string_is_absent_compares_the_strings(self, tmp_path: Path) -> None:
+        target = tmp_path / 'module.py'
+        target.write_text('value = 1\n', encoding='utf-8')
+        hook_input = edit_input(path=str(target), old='missing', new=NOQA_LINE)
+        assert self.answer(hook_input) == AskAnswer(reason=expected_reason(NOQA_LINE))
+
+    def test_edit_of_a_file_that_is_not_utf8_compares_the_strings(self, tmp_path: Path) -> None:
+        target = tmp_path / 'module.py'
+        target.write_bytes(b'\xff\n')
+        hook_input = edit_input(path=str(target), old='value = 1', new=NOQA_LINE)
+        assert self.answer(hook_input) == AskAnswer(reason=expected_reason(NOQA_LINE))
+
+    def test_write_over_a_path_that_cannot_be_read_does_not_raise(self, tmp_path: Path) -> None:
+        target = tmp_path / 'folder.py'
+        target.mkdir()
+        hook_input = write_input(path=str(target), content='value = 1\n')
+        assert self.answer(hook_input) is None
+
+
+class TestNoteAnswer:
+    def test_document_adds_context_without_a_permission_decision(self) -> None:
+        assert NoteAnswer(additional_context='note').document == {
+            'hookSpecificOutput': {
+                'hookEventName': 'PreToolUse',
+                'additionalContext': 'note',
+            },
+        }
 
 
 class TestParseHookInput:
