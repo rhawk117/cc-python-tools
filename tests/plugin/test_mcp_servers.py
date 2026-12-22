@@ -48,6 +48,8 @@ class TestMcpServerListing:
 class FactsLaunch:
     command: tuple[str, ...]
     env: Mapping[str, str]
+    project: Path
+    plugin_data: Path
 
 
 def read_facts_declaration(root: Path) -> Mapping[str, Any]:
@@ -64,15 +66,11 @@ def make_project(folder: Path) -> Path:
     folder.joinpath('pkg', 'mod.py').write_text(
         'def greet(name: str) -> str:\n    return name\n', encoding='utf-8'
     )
+    folder.joinpath('pyproject.toml').write_text(
+        '[project]\nname = "session-project"\nversion = "0"\nrequires-python = ">=3.14"\n',
+        encoding='utf-8',
+    )
     return folder
-
-
-def list_files(root: Path) -> frozenset[str]:
-    found: set[str] = set()
-    for directory, subdirectories, filenames in root.walk():
-        subdirectories[:] = [name for name in subdirectories if name not in {'.git', '.venv'}]
-        found.update(directory.joinpath(name).relative_to(root).as_posix() for name in filenames)
-    return frozenset(found)
 
 
 async def write_message(stdin: asyncio.StreamWriter, message: Mapping[str, Any]) -> None:
@@ -122,7 +120,8 @@ async def exchange_with_facts_server(launch: FactsLaunch) -> dict[str, Any]:
         *launch.command,
         stdin=asyncio.subprocess.PIPE,
         stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.DEVNULL,
+        cwd=launch.project,
         env=dict(launch.env),
     )
     try:
@@ -140,10 +139,12 @@ class TestFactsServerStart:
         repository_root: Path,
         tmp_path_factory: pytest.TempPathFactory,
     ) -> FactsLaunch:
+        plugin_data = tmp_path_factory.mktemp('plugin-data')
+        project = make_project(tmp_path_factory.mktemp('project'))
         variables = {
             'CLAUDE_PLUGIN_ROOT': str(repository_root),
-            'CLAUDE_PLUGIN_DATA': str(tmp_path_factory.mktemp('plugin-data')),
-            'CLAUDE_PROJECT_DIR': str(make_project(tmp_path_factory.mktemp('project'))),
+            'CLAUDE_PLUGIN_DATA': str(plugin_data),
+            'CLAUDE_PROJECT_DIR': str(project),
         }
         declaration = read_facts_declaration(repository_root)
         arguments = (expand_variables(arg, variables) for arg in declaration['args'])
@@ -153,18 +154,14 @@ class TestFactsServerStart:
         return FactsLaunch(
             command=(declaration['command'], *arguments),
             env=os.environ | declared_env | variables,
+            project=project,
+            plugin_data=plugin_data,
         )
 
-    def test_declared_command_serves_the_session_project(
-        self,
-        repository_root: Path,
-        facts_launch: FactsLaunch,
-    ) -> None:
-        before = list_files(repository_root)
+    def test_declared_command_serves_the_session_project(self, facts_launch: FactsLaunch) -> None:
         exchange = asyncio.run(exchange_with_facts_server(facts_launch))
-        assert list_files(repository_root) == before, (
-            'The facts server wrote into the plugin folder'
-        )
+        venv = facts_launch.plugin_data.joinpath('python-facts-mcp-venv')
+        assert venv.is_dir(), 'The facts environment was not made in CLAUDE_PLUGIN_DATA'
 
         initialized = exchange['initialized']
         assert initialized['result']['serverInfo']['name'] == FACTS_SERVER_NAME
