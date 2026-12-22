@@ -1,14 +1,11 @@
-"""Whether a rule matches its own examples and binds every variable its write uses."""
+"""Whether a pattern rule matches its own examples and binds every variable its write uses."""
 
 from dataclasses import dataclass
-from itertools import chain, filterfalse
+from itertools import chain
 from typing import TYPE_CHECKING
 
-from python_idioms.errors import (
-    MissedExampleError,
-    UnboundWriteVariableError,
-    UnexpectedMatchError,
-)
+from python_idioms.errors import UnboundWriteVariableError
+from python_idioms.examples import RuleExamplePolicy
 from python_idioms.matching import IdiomIndex
 from python_idioms.patterns import find_metavariables, parse_example
 
@@ -24,6 +21,12 @@ class IdiomRulePolicy:
     rule: IdiomRule
     rule_index: IdiomIndex
 
+    @property
+    def example_policy(self) -> RuleExamplePolicy:
+        return RuleExamplePolicy(
+            rule_name=self.rule.name, examples=self.rule.examples, example_matcher=self
+        )
+
     def matches_example(self, example: str) -> bool:
         example_module = parse_example(self.rule.name, example)
         return bool(self.rule_index.find_findings(example_module))
@@ -32,24 +35,15 @@ class IdiomRulePolicy:
         rendered_text = f'{self.rule.intent} {self.rule.write}'
         return find_metavariables(rendered_text).difference(find_metavariables(pattern))
 
-    def create_missed_example_error(self, example: str) -> MissedExampleError:
-        return MissedExampleError(rule_name=self.rule.name, example=example)
-
-    def create_unexpected_match_error(self, example: str) -> UnexpectedMatchError:
-        return UnexpectedMatchError(rule_name=self.rule.name, example=example)
-
     def create_unbound_variable_error(self, variable: str) -> UnboundWriteVariableError:
         return UnboundWriteVariableError(rule_name=self.rule.name, variable=variable)
 
     def get_rule_issues(self) -> list[IdiomCheckError]:
-        examples = self.rule.examples
-        missed_examples = filterfalse(self.matches_example, examples.match)
-        matched_ignores = filter(self.matches_example, examples.ignore)
-        unbound_variables = set[str]().union(*map(self.find_unbound_variables, self.rule.patterns))
+        patterns = self.rule.match.patterns
+        unbound_variables = set[str]().union(*map(self.find_unbound_variables, patterns))
         return list(
             chain(
-                map(self.create_missed_example_error, missed_examples),
-                map(self.create_unexpected_match_error, matched_ignores),
+                self.example_policy.get_example_issues(),
                 map(self.create_unbound_variable_error, sorted(unbound_variables)),
             )
         )

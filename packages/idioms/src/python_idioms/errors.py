@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 from python_agent_tools_core.exception import PythonAgentToolsError
 
 if TYPE_CHECKING:
+    from importlib.resources.abc import Traversable
     from pathlib import Path
 
 
@@ -13,9 +14,9 @@ class IdiomCheckError(PythonAgentToolsError):
 
 
 class InvalidCatalogError(IdiomCheckError):
-    def __init__(self, *, path: Path, reason: str) -> None:
-        self.path = path
-        super().__init__(f'{path} is not a valid idiom catalog: {reason}')
+    def __init__(self, *, rules_file: Traversable, reason: str) -> None:
+        self.rules_file = rules_file
+        super().__init__(f'{rules_file} is not a valid idiom catalog: {reason}')
 
 
 class InvalidSnippetError(IdiomCheckError):
@@ -29,14 +30,14 @@ class MissedExampleError(IdiomCheckError):
     def __init__(self, *, rule_name: str, example: str) -> None:
         self.rule_name = rule_name
         self.example = example
-        super().__init__(f'{rule_name}: no pattern matches the example {example!r}')
+        super().__init__(f'{rule_name}: the rule misses its example {example!r}')
 
 
 class UnexpectedMatchError(IdiomCheckError):
     def __init__(self, *, rule_name: str, example: str) -> None:
         self.rule_name = rule_name
         self.example = example
-        super().__init__(f'{rule_name}: a pattern matches the ignore example {example!r}')
+        super().__init__(f'{rule_name}: the rule matches its ignore example {example!r}')
 
 
 class UnboundWriteVariableError(IdiomCheckError):

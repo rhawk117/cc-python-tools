@@ -2,8 +2,7 @@
 
 Source files go through the python-idioms catalog and test files, as the project's
 scope tells them apart, through the test-harness rules.
-Python-idioms findings carry no severity of their own and count as warnings, except a
-file that does not parse, which is an error.
+A finding keeps the severity of its rule; a file that does not parse is an error.
 """
 
 from dataclasses import dataclass, field
@@ -33,13 +32,12 @@ if TYPE_CHECKING:
 
 
 def draft_source_finding(report: FindingReport, relative_path: str) -> FindingDraft:
-    severity = 'error' if report.rule == 'syntax-error' else 'warning'
     return FindingDraft(
         source='python-idioms',
         path=relative_path,
         line=report.line,
         rule=report.rule,
-        severity=severity,
+        severity=report.severity,
         message=report.intent,
         matched=report.matched,
         write=report.write,
@@ -57,6 +55,7 @@ def draft_test_findings(report: CheckReport, workspace: GitWorkspace) -> Iterato
             severity=finding.severity,
             message=finding.message,
             write=finding.idiom,
+            docs=finding.docs,
         )
         for finding in report.findings
     )

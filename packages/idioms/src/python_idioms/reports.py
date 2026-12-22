@@ -14,6 +14,7 @@ import msgspec
 import msgspec.json
 
 from python_idioms.markdown import DOCUMENT_RENDERER
+from python_idioms.rules import Severity
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -34,6 +35,7 @@ class FindingReport(msgspec.Struct, frozen=True, kw_only=True):
     end_column: int
     rule: str
     category: str
+    severity: Severity
     intent: str
     matched: str
     write: str
@@ -55,6 +57,7 @@ def create_syntax_error_report(source_path: Path, error: SyntaxError) -> Finding
         end_column=error.end_offset or column,
         rule='syntax-error',
         category='syntax',
+        severity='error',
         intent=error.msg,
         matched=error.text or '',
         write='',
@@ -90,7 +93,8 @@ class MarkdownReportWriter:
     def render_report(self, report: FindingReport) -> str:
         location = f'{report.line}:{report.column}'
         heading = DOCUMENT_RENDERER.render(t'### {location} {report.rule:code}')
-        intent = DOCUMENT_RENDERER.render(t'{report.intent} ([docs]({report.docs}))')
+        docs = f' ([docs]({report.docs}))' if report.docs else ''
+        intent = DOCUMENT_RENDERER.render(t'{report.intent}{docs}')
         found = f'Found:\n\n```python\n{report.matched}\n```'
         write = f'Write:\n\n```python\n{report.write}\n```' if report.write else ''
         return '\n\n'.join(filter(None, [heading, intent, found, write]))

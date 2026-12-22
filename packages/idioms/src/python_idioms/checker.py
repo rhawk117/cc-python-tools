@@ -8,12 +8,11 @@ import ast
 import difflib
 from dataclasses import dataclass
 from itertools import chain
-from pathlib import Path
 from typing import TYPE_CHECKING, Self
 
 from python_agent_tools_core.gitignore import ProjectWalker
 
-from python_idioms.domain import load_catalog
+from python_idioms.domain import IdiomRule, get_bundled_rules_file
 from python_idioms.errors import (
     SelfCheckFindingError,
     StaleReferenceError,
@@ -22,9 +21,12 @@ from python_idioms.matching import IdiomIndex
 from python_idioms.policy import IdiomRulePolicy, create_rule_policy
 from python_idioms.reference import render_reference_table
 from python_idioms.reports import create_syntax_error_report
+from python_idioms.rules import Catalog, load_catalog
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
+    from importlib.resources.abc import Traversable
+    from pathlib import Path
 
     from python_idioms.domain import IdiomCatalog
     from python_idioms.errors import (
@@ -32,7 +34,6 @@ if TYPE_CHECKING:
     )
     from python_idioms.reports import FindingReport
 
-BUNDLED_RULES_PATH = Path(__file__).resolve().with_name('idioms.yaml')
 SKIPPED_PATTERNS = ('.*', '__pycache__/')
 
 
@@ -59,8 +60,8 @@ class IdiomChecker:
     idiom_index: IdiomIndex
 
     @classmethod
-    def from_rules(cls, rules_path: Path = BUNDLED_RULES_PATH) -> Self:
-        catalog = load_catalog(rules_path)
+    def from_rules(cls, rules_file: Traversable | None = None) -> Self:
+        catalog = load_catalog(rules_file or get_bundled_rules_file(), Catalog[IdiomRule])
         return cls(catalog=catalog, idiom_index=IdiomIndex().mount(catalog.rules))
 
     def check_source_path(self, source_path: Path) -> list[FindingReport]:

@@ -1,16 +1,16 @@
-"""The idiom catalog as decoded from YAML."""
+"""The design catalog: its categories, its pattern matcher and the bundled rules file."""
 
 import string
 from enum import StrEnum, auto
+from importlib.resources import files
 from typing import TYPE_CHECKING
 
 import msgspec
-import msgspec.yaml
 
-from python_idioms.errors import InvalidCatalogError
+from python_idioms.rules import Catalog, Rule
 
 if TYPE_CHECKING:
-    from pathlib import Path
+    from importlib.resources.abc import Traversable
 
 
 class Category(StrEnum):
@@ -34,29 +34,20 @@ class Category(StrEnum):
         return string.capwords(self)
 
 
-class RuleExamples(msgspec.Struct, frozen=True, kw_only=True):
-    match: list[str] = msgspec.field(default_factory=list)
-    ignore: list[str] = msgspec.field(default_factory=list)
+class PatternMatch(
+    msgspec.Struct,
+    frozen=True,
+    kw_only=True,
+    forbid_unknown_fields=True,
+    tag_field='matcher',
+    tag='pattern',
+):
+    patterns: tuple[str, ...]
 
 
-class IdiomRule(msgspec.Struct, frozen=True, kw_only=True):
-    name: str
-    category: Category
-    intent: str
-    write: str
-    docs: str
-    patterns: list[str] = msgspec.field(default_factory=list)
-    examples: RuleExamples = msgspec.field(default_factory=RuleExamples)
+type IdiomRule = Rule[Category, PatternMatch]
+type IdiomCatalog = Catalog[IdiomRule]
 
 
-class IdiomCatalog(msgspec.Struct, frozen=True, kw_only=True):
-    rules: list[IdiomRule]
-
-
-def load_catalog(rules_path: Path) -> IdiomCatalog:
-    try:
-        catalog = msgspec.yaml.decode(rules_path.read_bytes(), type=IdiomCatalog)
-    except msgspec.MsgspecError as error:
-        raise InvalidCatalogError(path=rules_path, reason=str(error)) from error
-
-    return catalog
+def get_bundled_rules_file() -> Traversable:
+    return files('python_idioms').joinpath('assets', 'idioms.yaml')

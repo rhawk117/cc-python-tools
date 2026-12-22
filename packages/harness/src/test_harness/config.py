@@ -4,10 +4,11 @@ A missing file means every default applies; unknown keys are rejected, so a typo
 loudly.
 """
 
-from typing import TYPE_CHECKING, Annotated, Literal
+from typing import TYPE_CHECKING, Annotated
 
 import msgspec
 from python_agent_tools_core.gitignore import DEFAULT_IGNORE_PATTERNS
+from python_idioms.rules import Severity
 
 from test_harness.exception import InvalidConfigError
 from test_harness.structs import FrozenStruct
@@ -15,7 +16,6 @@ from test_harness.structs import FrozenStruct
 if TYPE_CHECKING:
     from pathlib import Path, PurePath
 
-type Severity = Literal['error', 'warning']
 CommandLine = Annotated[tuple[str, ...], msgspec.Meta(min_length=1)]
 
 

@@ -28,14 +28,21 @@ def name_docs_link(docs_url: str) -> str:
     return parsed_url.fragment or PurePosixPath(parsed_url.path).stem
 
 
+def describe_docs_cell(docs_url: str) -> str:
+    if not docs_url:
+        return ''
+
+    docs_name = name_docs_link(docs_url)
+    return TABLE_CELL_RENDERER.render(t'[{docs_name}]({docs_url})')
+
+
 def describe_pattern_cell(pattern: str) -> str:
     return TABLE_CELL_RENDERER.render(t'{pattern:code}')
 
 
 def describe_rule_row(rule: IdiomRule) -> str:
-    instead = ', '.join(map(describe_pattern_cell, rule.patterns))
-    docs_name = name_docs_link(rule.docs)
-    docs_link = TABLE_CELL_RENDERER.render(t'[{docs_name}]({rule.docs})')
+    instead = ', '.join(map(describe_pattern_cell, rule.match.patterns))
+    docs_link = describe_docs_cell(rule.docs)
     return TABLE_CELL_RENDERER.render(
         t'| {rule.intent} | {instead:raw} | {rule.write:code} | {docs_link:raw} |'
     )

@@ -41,3 +41,18 @@ class TestIdiomCheck:
         source_path = tmp_path.joinpath('sample.py')
         source_path.write_text('last = parts[-1]\n', encoding='utf-8')
         assert main(['check', str(source_path)], streams=captured.streams) == 0
+
+
+class TestCustomCatalog:
+    misplaced_patterns = (
+        'rules: [{name: sample, category: text, intent: a, write: b, patterns: ["f()"]}]\n'
+    )
+
+    def test_patterns_outside_match_are_refused(
+        self, tmp_path: Path, captured: CapturedStreams
+    ) -> None:
+        rules_path = tmp_path.joinpath('idioms.yaml')
+        rules_path.write_text(self.misplaced_patterns, encoding='utf-8')
+        exit_code = main(['--rules', str(rules_path), 'table'], streams=captured.streams)
+        assert exit_code == 2
+        assert 'patterns' in captured.stderr.getvalue()

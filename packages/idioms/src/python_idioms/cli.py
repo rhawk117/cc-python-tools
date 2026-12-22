@@ -1,6 +1,6 @@
 """Find hand-rolled Python that a stdlib idiom or a house convention already names.
 
-Rules ship with the python-idioms package as idioms.yaml. A pattern is Python code:
+Rules ship with the python-idioms package as assets/idioms.yaml. A pattern is Python code:
 $NAME matches one expression, a lone statement, or an identifier; a repeated $NAME
 must match the same code; $$NAME ending a list matches the rest of it, and as a def
 or lambda parameter matches every parameter. Literals, attribute names and keywords
@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Self, TextIO
 
-from python_idioms.checker import BUNDLED_RULES_PATH, CatalogVerification, IdiomChecker
+from python_idioms.checker import CatalogVerification, IdiomChecker
 from python_idioms.errors import IdiomCheckError
 from python_idioms.reference import render_reference_table
 from python_idioms.reports import ReportFormat, create_report_writers
@@ -101,7 +101,7 @@ def create_parser() -> argparse.ArgumentParser:
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument('--plugin-root', type=Path, default=Path.cwd())
-    parser.add_argument('--rules', type=Path, default=BUNDLED_RULES_PATH)
+    parser.add_argument('--rules', type=Path, help='default: the bundled catalog')
     parser.add_argument('--reference', type=Path)
     commands = parser.add_subparsers(dest='command', required=True)
     check_parser = commands.add_parser('check', help='report idioms in files or folders')

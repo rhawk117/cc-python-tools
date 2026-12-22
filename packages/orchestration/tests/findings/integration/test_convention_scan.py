@@ -35,6 +35,10 @@ class TestConventionScan:
         }
         assert ('tests/unit/demo/test_urls.py', 'no-parametrize') in test_rules
 
+    def test_test_findings_carry_the_docs_of_their_rule(self, record: FindingsRecord) -> None:
+        docs = {finding.docs for finding in record.findings if finding.rule == 'no-parametrize'}
+        assert docs == {'https://hypothesis.readthedocs.io/en/latest/reference/api.html'}
+
     def test_test_files_are_told_apart_from_source(self, record: FindingsRecord) -> None:
         assert record.test_paths == {'tests/unit/demo/test_urls.py'}
 

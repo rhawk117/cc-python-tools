@@ -101,7 +101,7 @@ class TestRulesCommand:
     def test_table_names_every_bundled_rule(self, streams: CapturedStreams) -> None:
         main(['rules'], std=streams.std)
         table = streams.stdout.getvalue()
-        rule_ids = {rule.rule_id for rule in RuleCatalog.bundled().rules}
+        rule_ids = {rule.name for rule in RuleCatalog.bundled().rules}
         missing = {rule_id for rule_id in rule_ids if rule_id not in table}
         assert not missing
 

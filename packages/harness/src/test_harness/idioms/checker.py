@@ -11,8 +11,9 @@ if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator
     from pathlib import Path
 
-    from test_harness.config import Severity
-    from test_harness.idioms.catalog import Rule
+    from python_idioms.rules import Severity
+
+    from test_harness.idioms.catalog import SuiteRule
     from test_harness.idioms.matchers.base import Match
     from test_harness.idioms.source import ParsedModule, SourceLoader
 
@@ -26,18 +27,20 @@ class Finding:
     severity: Severity
     message: str
     idiom: str
+    docs: str = ''
 
     @classmethod
-    def of(cls, rule: Rule, module: ParsedModule, match: Match) -> Self:
-        message = f'{rule.message} ({match.detail})' if match.detail else rule.message
+    def of(cls, rule: SuiteRule, module: ParsedModule, match: Match) -> Self:
+        message = f'{rule.intent} ({match.detail})' if match.detail else rule.intent
         return cls(
             path=module.relative.as_posix(),
             line=match.line,
             column=match.column,
-            rule_id=rule.rule_id,
+            rule_id=rule.name,
             severity=rule.severity,
             message=message,
-            idiom=rule.idiom,
+            idiom=rule.write,
+            docs=rule.docs,
         )
 
 
@@ -74,7 +77,7 @@ class CheckReport:
 
 @dataclass(slots=True, kw_only=True, frozen=True)
 class IdiomChecker:
-    rules: tuple[Rule, ...]
+    rules: tuple[SuiteRule, ...]
     loader: SourceLoader
 
     def check(self, files: Iterable[Path]) -> CheckReport:

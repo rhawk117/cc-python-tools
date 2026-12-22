@@ -2,6 +2,7 @@
 
 import ast
 import textwrap
+from dataclasses import dataclass
 from pathlib import PurePath
 from typing import TYPE_CHECKING
 
@@ -11,7 +12,7 @@ from test_harness.config import ProjectConfig
 from test_harness.idioms.source import ParsedModule
 
 if TYPE_CHECKING:
-    from test_harness.idioms.catalog import Rule, RuleCatalog
+    from test_harness.idioms.catalog import RuleCatalog, SuiteRule
     from test_harness.idioms.matchers.base import Match
 
 identifiers = st.from_regex(r'x[a-z0-9_]{0,10}', fullmatch=True)
@@ -41,12 +42,12 @@ def last_expression(module: ParsedModule) -> ast.expr:
     return statement.value
 
 
-def find_rule(catalog: RuleCatalog, rule_id: str, project: ProjectConfig) -> Rule:
-    return next(rule for rule in catalog.select(project) if rule.rule_id == rule_id)
+def find_rule(catalog: RuleCatalog, rule_id: str, project: ProjectConfig) -> SuiteRule:
+    return next(rule for rule in catalog.select(project) if rule.name == rule_id)
 
 
 def find_rule_matches(
-    rule: Rule, source: str, relative: str = 'tests/unit/test_sample.py'
+    rule: SuiteRule, source: str, relative: str = 'tests/unit/test_sample.py'
 ) -> list[Match]:
     return list(rule.match.find_matches(parse_sample(source, relative)))
 
@@ -54,3 +55,11 @@ def find_rule_matches(
 def count_rule_matches(catalog: RuleCatalog, rule_id: str, source: str) -> int:
     rule = find_rule(catalog, rule_id, ProjectConfig())
     return len(find_rule_matches(rule, source))
+
+
+@dataclass(slots=True, kw_only=True, frozen=True)
+class SampleMatcher:
+    rule: SuiteRule
+
+    def matches_example(self, example: str) -> bool:
+        return bool(find_rule_matches(self.rule, example))

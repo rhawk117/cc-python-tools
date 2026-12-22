@@ -165,5 +165,5 @@ def test_description_starts_with_the_filename(upload: Upload) -> None:
 
 ## Checking
 
-- `make harness.check` runs `test-harness check` over the suite; fix every finding in the tests you write or change. `skills/pytest-hypothesis/references/rules.md` names the idiom and source of each rule.
+- `make harness.check` runs `test-harness check` over the suite; fix every finding in the tests you write or change. `skills/pytest-hypothesis/references/rules.md` names the fix and docs of each rule.
 - To measure what tests are worth, run `uv run test-harness mutants --source FILE TESTS...` or `uv run test-harness replay --grep '^fix' TESTS...`. `skills/pytest-hypothesis/references/test-value.md` explains the report.

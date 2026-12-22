@@ -1,0 +1,378 @@
+# Rules for `test-harness check`, in the rule shape python_idioms/rules.py defines. `match`
+# names a matcher; the matchers and their fields are the MatchSpec union in idioms/catalog.py.
+# Names are qualified after import aliases resolve (st.floats -> hypothesis.strategies.floats),
+# so examples can write them in full. A rule without `docs` is a house convention. A rule whose
+# matcher reads .property-tests.yaml has no examples, because it finds nothing without one.
+
+rules:
+  - name: no-parametrize
+    category: strategies
+    severity: error
+    intent: hand-written case table
+    write: "@given over a strategy; pin named cases with @example(...).via('name'); exact input-output tables become st.sampled_from over frozen case dataclasses"
+    docs: https://hypothesis.readthedocs.io/en/latest/reference/api.html
+    match:
+      matcher: call
+      callees: [pytest.mark.parametrize, pytest.param]
+    examples:
+      match:
+        - 'pytest.mark.parametrize("size", [0, 1])'
+        - 'pytest.param(1, id="one")'
+      ignore:
+        - 'hypothesis.given(size=hypothesis.strategies.integers())'
+
+  - name: no-fixture-params
+    category: fixtures
+    severity: error
+    intent: fixture parametrized with params=
+    write: one contract suite subclassed per implementation, or a strategy that samples the implementations
+    docs: https://docs.pytest.org/en/stable/how-to/fixtures.html#parametrizing-fixtures
+    match:
+      matcher: call
+      callees: [pytest.fixture]
+      when:
+        - condition: keywords
+          present: [params]
+    examples:
+      match:
+        - 'pytest.fixture(params=["memory", "disk"])'
+      ignore:
+        - 'pytest.fixture(scope="session")'
+
+  - name: yield-fixture
+    category: fixtures
+    severity: error
+    intent: pytest.yield_fixture is removed in pytest 10
+    write: "@pytest.fixture with a yield"
+    docs: https://docs.pytest.org/en/stable/deprecations.html
+    match:
+      matcher: call
+      callees: [pytest.yield_fixture]
+      bare_references: true
+    examples:
+      match:
+        - 'pytest.yield_fixture'
+        - 'pytest.yield_fixture(scope="module")'
+      ignore:
+        - 'pytest.fixture'
+
+  - name: strategy-filter
+    category: strategies
+    severity: warning
+    intent: filtering a strategy to reach valid input
+    write: generate valid values directly (bounds, st.from_regex, unique_by=, @st.composite); a filter that rejects most draws fails filter_too_much
+    docs: https://hypothesis.readthedocs.io/en/latest/reference/strategies.html
+    match:
+      matcher: call
+      method:
+        name: filter
+        receiver_module: hypothesis.strategies
+    examples:
+      match:
+        - |-
+          from hypothesis import strategies as st
+          st.integers().filter(bool)
+      ignore:
+        - 'filter(bool, values)'
+        - 'query.filter(active=True)'
+
+  - name: assume-in-rule
+    category: strategies
+    severity: warning
+    intent: assume() picks items by state inside a state machine rule
+    write: give the state its own Bundle and move items between bundles with consumes() and target=
+    docs: https://hypothesis.readthedocs.io/en/latest/stateful.html
+    match:
+      matcher: call
+      callees: [hypothesis.assume]
+      when:
+        - condition: inside-decorator
+          names: [hypothesis.stateful.rule]
+    examples:
+      match:
+        - |-
+          @hypothesis.stateful.rule()
+          def take(self):
+              hypothesis.assume(self.items)
+      ignore:
+        - |-
+          def test_total(total):
+              hypothesis.assume(total)
+
+  - name: regex-unicode-class
+    category: strategies
+    severity: warning
+    intent: \d, \w or \s match any Unicode character in the class
+    write: spell the ASCII class ([0-9], [A-Za-z0-9_]) or prefix the pattern with (?a)
+    docs: https://docs.python.org/3/library/re.html#re.ASCII
+    match:
+      matcher: call
+      callees: [hypothesis.strategies.from_regex]
+      when:
+        - condition: first-argument
+          pattern: '\\[dwsDWS]'
+          pattern_absent: '\(\?[aiLmsux]*a'
+    examples:
+      match:
+        - 'hypothesis.strategies.from_regex(r"\d+")'
+      ignore:
+        - 'hypothesis.strategies.from_regex(r"[0-9]+")'
+        - 'hypothesis.strategies.from_regex(r"(?a)\d+")'
+
+  - name: floats-allow-nan
+    category: strategies
+    severity: warning
+    intent: st.floats() generates nan and inf by default, and nan != nan
+    write: pass allow_nan=False and allow_infinity=False unless the code must handle them; compare computed floats with math.isclose
+    docs: https://hypothesis.readthedocs.io/en/latest/reference/strategies.html
+    match:
+      matcher: call
+      callees: [hypothesis.strategies.floats]
+      when:
+        - condition: keywords
+          absent: [allow_nan]
+    examples:
+      match:
+        - 'hypothesis.strategies.floats(min_value=0)'
+      ignore:
+        - 'hypothesis.strategies.floats(allow_nan=False)'
+
+  - name: naive-datetimes
+    category: strategies
+    severity: warning
+    intent: st.datetimes() generates naive datetimes by default
+    write: st.datetimes(timezones=st.just(UTC))
+    docs: https://docs.python.org/3/library/datetime.html#aware-and-naive-objects
+    match:
+      matcher: call
+      callees: [hypothesis.strategies.datetimes]
+      when:
+        - condition: keywords
+          absent: [timezones]
+    examples:
+      match:
+        - 'hypothesis.strategies.datetimes()'
+      ignore:
+        - 'hypothesis.strategies.datetimes(timezones=zones)'
+
+  - name: sampled-from-set
+    category: strategies
+    severity: error
+    intent: sampled_from over a set raises InvalidArgument because its order is not stable
+    write: pass a tuple, or sorted(...) when the production collection is a set
+    docs: https://hypothesis.readthedocs.io/en/latest/reference/strategies.html
+    match:
+      matcher: call
+      callees: [hypothesis.strategies.sampled_from]
+      when:
+        - condition: first-argument
+          is_set: true
+    examples:
+      match:
+        - 'hypothesis.strategies.sampled_from({1, 2})'
+        - 'hypothesis.strategies.sampled_from(set(names))'
+      ignore:
+        - 'hypothesis.strategies.sampled_from((1, 2))'
+        - 'hypothesis.strategies.sampled_from(sorted({1, 2}))'
+
+  - name: ci-profile-parent
+    category: settings
+    severity: warning
+    intent: a ci profile registered without parent= drops the built-in ci settings when chosen with --hypothesis-profile=ci
+    write: settings.register_profile('ci', parent=settings.get_profile('ci'), max_examples=...)
+    docs: https://hypothesis.readthedocs.io/en/latest/reference/api.html
+    match:
+      matcher: call
+      callees: [hypothesis.settings.register_profile]
+      when:
+        - condition: first-argument
+          equals: ci
+        - condition: keywords
+          absent: [parent]
+    examples:
+      match:
+        - 'hypothesis.settings.register_profile("ci", max_examples=50)'
+      ignore:
+        - 'hypothesis.settings.register_profile("ci", parent=base)'
+        - 'hypothesis.settings.register_profile("dev", max_examples=50)'
+
+  - name: settings-in-test
+    category: settings
+    severity: warning
+    intent: run budget set on a single test
+    write: budgets (max_examples, deadline, stateful_step_count) live in profiles registered in the root conftest.py
+    docs: https://hypothesis.readthedocs.io/en/latest/reference/api.html
+    match:
+      matcher: call
+      callees: [hypothesis.settings]
+      when:
+        - condition: keywords
+          only: [suppress_health_check]
+    examples:
+      match:
+        - 'hypothesis.settings(max_examples=10)'
+      ignore:
+        - 'hypothesis.settings(suppress_health_check=[check])'
+
+  - name: assert-all-any
+    category: assertions
+    severity: error
+    intent: all() or any() in an assert fails with False and names no member
+    write: collect the failing members into a set and assert not failures
+    match:
+      matcher: assert
+      calls: [all, any]
+    examples:
+      match:
+        - 'assert all(results)'
+        - 'assert not any(failures)'
+      ignore:
+        - 'assert not failures'
+
+  - name: assert-sequence-equality
+    category: assertions
+    severity: warning
+    intent: ordered collection compared for equality
+    write: compare sets, dicts or collections.Counter, unpack ([item] = items), or state the order as a property over itertools.pairwise
+    match:
+      matcher: assert
+      ordered_comparison: true
+    examples:
+      match:
+        - 'assert names == ["a", "b"]'
+        - 'assert sorted(names) == expected'
+      ignore:
+        - 'assert set(names) == {"a", "b"}'
+
+  - name: assert-side-effect
+    category: assertions
+    severity: error
+    intent: a call that changes state inside an assert, which python -O strips
+    write: take the value first, then assert on it
+    docs: https://docs.python.org/3/reference/simple_stmts.html#the-assert-statement
+    match:
+      matcher: assert
+      methods: [pop, popleft, popitem, append, appendleft, extend, add, remove, discard, clear, update, insert, setdefault, send, write]
+    examples:
+      match:
+        - 'assert stack.pop() == 1'
+      ignore:
+        - 'assert top == 1'
+
+  - name: given-function-fixture
+    category: fixtures
+    severity: error
+    intent: "@given test takes a function-scoped fixture, which Hypothesis reuses across examples"
+    write: build per-example state inside the test (tmp_path_factory.mktemp, pytest.MonkeyPatch.context, contextlib.redirect_stdout) or use a session-scoped fixture
+    docs: https://hypothesis.readthedocs.io/en/latest/reference/api.html
+    match:
+      matcher: given-function-fixture
+      builtin_fixtures: [tmp_path, tmpdir, capsys, capsysbinary, capfd, capfdbinary, capteesys, caplog, monkeypatch, recwarn, record_property, record_xml_attribute, subtests]
+    examples:
+      match:
+        - |-
+          @hypothesis.given(size=hypothesis.strategies.integers())
+          def test_size(tmp_path, size): ...
+      ignore:
+        - |-
+          @hypothesis.given(size=hypothesis.strategies.integers())
+          def test_size(tmp_path_factory, size): ...
+        - 'def test_size(tmp_path): ...'
+
+  - name: given-usefixtures
+    category: fixtures
+    severity: warning
+    intent: a usefixtures fixture on a @given test runs once for all examples and the health check does not see it
+    write: keep it only when the fixture's state is the same for every example; otherwise enter the side effect per example inside the test
+    docs: https://docs.pytest.org/en/stable/how-to/fixtures.html#use-fixtures-in-classes-and-modules-with-usefixtures
+    match:
+      matcher: given-usefixtures
+    examples:
+      match:
+        - |-
+          @pytest.mark.usefixtures("clock")
+          @hypothesis.given(size=hypothesis.strategies.integers())
+          def test_size(size): ...
+      ignore:
+        - |-
+          @pytest.mark.usefixtures("clock")
+          def test_size(): ...
+
+  - name: scoped-fixture-method
+    category: fixtures
+    severity: error
+    intent: fixture scoped wider than function written as a method, removed in pytest 10
+    write: a module-level function or a conftest.py fixture; methods on a test class stay function-scoped
+    docs: https://docs.pytest.org/en/stable/deprecations.html
+    match:
+      matcher: scoped-fixture-method
+    examples:
+      match:
+        - |-
+          class TestStore:
+              @pytest.fixture(scope="class")
+              def store(self): ...
+      ignore:
+        - |-
+          @pytest.fixture(scope="module")
+          def store(): ...
+        - |-
+          class TestStore:
+              @pytest.fixture
+              def store(self): ...
+
+  - name: monkeypatch-in-test
+    category: fixtures
+    severity: warning
+    intent: test patches process state directly
+    write: inject the value when the code can take it; otherwise a side-effect fixture named for the state it creates, applied with @pytest.mark.usefixtures
+    docs: https://docs.pytest.org/en/stable/how-to/fixtures.html#use-fixtures-in-classes-and-modules-with-usefixtures
+    match:
+      matcher: test-parameter
+      names: [monkeypatch]
+    examples:
+      match:
+        - 'def test_home(monkeypatch): ...'
+      ignore:
+        - |-
+          @pytest.fixture
+          def patched_home(monkeypatch): ...
+
+  - name: no-tracebackhide
+    category: assertions
+    severity: error
+    intent: hidden frame leaves the line that failed and its locals out of the traceback
+    write: delete the assignment; name the helper for the claim it proves and let the traceback show the assert that failed
+    match:
+      matcher: assigned-name
+      names: [__tracebackhide__]
+    examples:
+      match:
+        - '__tracebackhide__ = True'
+      ignore:
+        - 'hidden = __tracebackhide__'
+
+  - name: tier-directory
+    category: layout
+    severity: error
+    intent: test module outside the tier folders named in .property-tests.yaml
+    write: move it under one of the tiers named in .property-tests.yaml
+    match:
+      matcher: tier-directory
+
+  - name: assert-rewrite
+    category: layout
+    severity: error
+    intent: testkit package not registered for assertion rewriting in the root conftest.py
+    write: pytest.register_assert_rewrite('<package>') in the root conftest.py, before anything imports it
+    docs: https://docs.pytest.org/en/stable/how-to/assert.html#assertion-introspection-details
+    match:
+      matcher: assert-rewrite
+
+  - name: required-profiles
+    category: settings
+    severity: error
+    intent: Hypothesis profile named in .property-tests.yaml not registered in the root conftest.py
+    write: settings.register_profile('<name>', ...) in the root conftest.py
+    match:
+      matcher: required-profiles

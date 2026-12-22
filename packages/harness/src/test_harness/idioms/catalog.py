@@ -1,13 +1,15 @@
-"""The rule catalog: rules.yaml decoded into rules, each a description plus a matcher,
-and the selection a project's overrides and expectations produce.
+"""The test rule catalog: assets/rules.yaml decoded into rules, each a description plus a
+matcher, and the selection a project's overrides and expectations produce.
 """
 
+from dataclasses import dataclass
 from importlib.resources import files
-from typing import TYPE_CHECKING, Self
+from typing import TYPE_CHECKING, Literal, Self
 
 import msgspec
+from python_idioms.markdown import TABLE_CELL_RENDERER
+from python_idioms.rules import Catalog, Rule, load_catalog
 
-from test_harness.config import Severity
 from test_harness.idioms.matchers.asserts import AssertMatch
 from test_harness.idioms.matchers.calls import CallMatch
 from test_harness.idioms.matchers.fixtures import (
@@ -22,13 +24,11 @@ from test_harness.idioms.matchers.project import (
     RequiredProfilesMatch,
     TierMatch,
 )
-from test_harness.structs import FrozenStruct
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
-
     from test_harness.config import ProjectConfig
 
+type SuiteCategory = Literal['strategies', 'fixtures', 'assertions', 'settings', 'layout']
 type MatchSpec = (
     CallMatch
     | AssertMatch
@@ -41,6 +41,7 @@ type MatchSpec = (
     | AssertRewriteMatch
     | RequiredProfilesMatch
 )
+type SuiteRule = Rule[SuiteCategory, MatchSpec]
 
 
 def configure_match(match: MatchSpec, project: ProjectConfig) -> MatchSpec:
@@ -49,56 +50,36 @@ def configure_match(match: MatchSpec, project: ProjectConfig) -> MatchSpec:
     return match
 
 
-class Rule(FrozenStruct, frozen=True):
-    rule_id: str = msgspec.field(name='id')
-    severity: Severity
-    message: str
-    idiom: str
-    source: str
-    match: MatchSpec
-
-    def configured_for(self, project: ProjectConfig) -> Self:
-        severity = project.rules.severity.get(self.rule_id, self.severity)
-        match = configure_match(self.match, project)
-        return msgspec.structs.replace(self, severity=severity, match=match)
-
-    @property
-    def source_cell(self) -> str:
-        return f'[link]({self.source})' if self.source.startswith('http') else self.source
+def configure_rule(rule: SuiteRule, project: ProjectConfig) -> SuiteRule:
+    severity = project.rules.severity.get(rule.name, rule.severity)
+    match = configure_match(rule.match, project)
+    return msgspec.structs.replace(rule, severity=severity, match=match)
 
 
-def escape_cell(text: str) -> str:
-    return ' '.join(text.replace('|', r'\|').split())
+def describe_rule_row(rule: SuiteRule) -> str:
+    docs = f'[link]({rule.docs})' if rule.docs else 'convention'
+    return TABLE_CELL_RENDERER.render(
+        t'| {rule.name:code} | {rule.category} | {rule.severity} | {rule.match.describe()} '
+        t'| {rule.intent} | {rule.write} | {docs:raw} |'
+    )
 
 
-class RuleCatalog(FrozenStruct, frozen=True):
-    rules: tuple[Rule, ...]
+@dataclass(slots=True, kw_only=True, frozen=True)
+class RuleCatalog:
+    rules: tuple[SuiteRule, ...]
 
     @classmethod
     def bundled(cls) -> Self:
-        document = files('test_harness.idioms').joinpath('rules.yaml').read_bytes()
-        return msgspec.yaml.decode(document, type=cls)
+        rules_file = files('test_harness').joinpath('assets', 'rules.yaml')
+        return cls(rules=load_catalog(rules_file, Catalog[SuiteRule]).rules)
 
-    def select(self, project: ProjectConfig) -> tuple[Rule, ...]:
-        enabled = (rule for rule in self.rules if rule.rule_id not in project.rules.disable)
-        return tuple(rule.configured_for(project) for rule in enabled)
+    def select(self, project: ProjectConfig) -> tuple[SuiteRule, ...]:
+        enabled = (rule for rule in self.rules if rule.name not in project.rules.disable)
+        return tuple(configure_rule(rule, project) for rule in enabled)
 
     def render_markdown(self) -> str:
         header = [
-            '| Rule | Severity | Matches | Problem | Idiom | Source |',
-            '|---|---|---|---|---|---|',
+            '| Rule | Category | Severity | Matches | Intent | Write | Docs |',
+            '|---|---|---|---|---|---|---|',
         ]
-        return '\n'.join([*header, *self.iter_rows()])
-
-    def iter_rows(self) -> Iterator[str]:
-        for rule in self.rules:
-            cells = (
-                f'`{rule.rule_id}`',
-                rule.severity,
-                escape_cell(rule.match.describe()),
-                escape_cell(rule.message),
-                escape_cell(rule.idiom),
-                rule.source_cell,
-            )
-            row = ' | '.join(cells)
-            yield f'| {row} |'
+        return '\n'.join([*header, *map(describe_rule_row, self.rules)])

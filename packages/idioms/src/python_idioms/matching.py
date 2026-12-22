@@ -150,6 +150,7 @@ class Finding:
             end_column=end_column + 1,
             rule=self.rule.name,
             category=self.rule.category,
+            severity=self.rule.severity,
             intent=self.render_rule_text(self.rule.intent),
             matched=matched,
             write=self.render_rule_text(self.rule.write),
@@ -178,7 +179,7 @@ def create_pattern_table() -> PatternTable:
 
 
 def compile_rule(rule: IdiomRule) -> list[CompiledPattern]:
-    patterns = (compile_pattern(rule.name, pattern) for pattern in rule.patterns)
+    patterns = (compile_pattern(rule.name, pattern) for pattern in rule.match.patterns)
     return [CompiledPattern(rule=rule, pattern=pattern) for pattern in patterns]
 
 
