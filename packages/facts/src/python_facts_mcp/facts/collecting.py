@@ -18,6 +18,7 @@ from python_facts_mcp.facts.projections import FactsViews, Narrowing
 from python_facts_mcp.facts.report import FactsReport, ModuleFacts
 from python_facts_mcp.facts.traversal import run_detectors
 from python_facts_mcp.parsing.sources import (
+    NOTHING_LOADED,
     TOO_DEEP_MESSAGE,
     LoadedSources,
     ParsedModule,
@@ -91,8 +92,10 @@ def order_distinct_sources(
     return tuple(sorted(distinct.values(), key=locate_outcome))
 
 
-def load_distinct_sources(root: ProjectRoot, paths: Iterable[str]) -> LoadedSources:
-    loaded = load_sources(root, paths)
+def load_distinct_sources(
+    root: ProjectRoot, paths: Iterable[str], indexed: LoadedSources
+) -> LoadedSources:
+    loaded = load_sources(root, paths, indexed)
     distinct = order_distinct_sources(root, chain(loaded.modules, loaded.unreadable))
     modules = tuple(item for item in distinct if isinstance(item, ParsedModule))
     unreadable = tuple(item for item in distinct if not isinstance(item, ParsedModule))
@@ -119,9 +122,11 @@ def collect_facts_or_unparsable(
         return UnparsableSource(path=module.source.path, line=None, message=TOO_DEEP_MESSAGE)
 
 
-def collect_facts(root: ProjectRoot, request: FactsRequest) -> FactsReport:
+def collect_facts(
+    root: ProjectRoot, request: FactsRequest, indexed: LoadedSources = NOTHING_LOADED
+) -> FactsReport:
     catalog = create_fact_catalog(request)
-    loaded = load_distinct_sources(root, request.paths)
+    loaded = load_distinct_sources(root, request.paths, indexed)
     outcomes = tuple(collect_facts_or_unparsable(module, catalog) for module in loaded.modules)
     modules = tuple(item for item in outcomes if isinstance(item, ModuleFacts))
     too_deep = (item for item in outcomes if isinstance(item, UnparsableSource))
@@ -129,7 +134,9 @@ def collect_facts(root: ProjectRoot, request: FactsRequest) -> FactsReport:
     return FactsReport(modules=modules, unparsable=(*unreadable, *too_deep))
 
 
-def render_facts_document(root: ProjectRoot, request: FactsRequest, options: OutputOptions) -> str:
+def render_facts_document(
+    report: FactsReport, request: FactsRequest, options: OutputOptions
+) -> str:
     narrowing = Narrowing(paths=request.paths, with_function_shapes=request.with_function_shapes)
-    views = FactsViews(report=collect_facts(root, request), narrowing=narrowing)
+    views = FactsViews(report=report, narrowing=narrowing)
     return render_sized_document(views, options)

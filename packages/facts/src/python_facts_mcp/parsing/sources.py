@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from python_facts_mcp.project_root import PathOutsideProjectError
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
+    from collections.abc import Iterable, Iterator
     from pathlib import Path
 
     from python_facts_mcp.project_root import ProjectRoot
@@ -69,6 +69,14 @@ class LoadedSources:
     modules: tuple[ParsedModule, ...]
     unreadable: tuple[UnreadableSource, ...]
 
+    @property
+    def by_path(self) -> dict[str, ParseOutcome]:
+        parsed: dict[str, ParseOutcome] = {module.source.path: module for module in self.modules}
+        return parsed | {source.path: source for source in self.unreadable}
+
+
+NOTHING_LOADED = LoadedSources((), ())
+
 
 def display_path(root: ProjectRoot, path: Path) -> str:
     return path.relative_to(root.resolved).as_posix()
@@ -101,7 +109,7 @@ def load_source(root: ProjectRoot, path: Path) -> ParseOutcome:
     return parse_source(source)
 
 
-def load_requested(root: ProjectRoot, requested: str) -> tuple[ParseOutcome, ...]:
+def find_requested(root: ProjectRoot, requested: str) -> tuple[Path | UnreadableSource, ...]:
     try:
         target = root.resolve(requested)
     except PathOutsideProjectError as error:
@@ -112,11 +120,24 @@ def load_requested(root: ProjectRoot, requested: str) -> tuple[ParseOutcome, ...
         return (UnreadableSource(requested, None, f'{requested} is neither a file nor a folder'),)
     if target.is_file() and target.suffix != '.py':
         return (UnreadableSource(requested, None, f'{requested} is not a Python file'),)
-    return tuple(load_source(root, path) for path in root.python_files(requested))
+    return root.python_files(requested)
 
 
-def load_sources(root: ProjectRoot, requested: Iterable[str]) -> LoadedSources:
-    outcomes = tuple(chain.from_iterable(load_requested(root, path) for path in requested))
+def load_sources(
+    root: ProjectRoot, requested: Iterable[str], loaded: LoadedSources = NOTHING_LOADED
+) -> LoadedSources:
+    found = tuple(chain.from_iterable(find_requested(root, path) for path in requested))
+    files = dict.fromkeys(item for item in found if not isinstance(item, UnreadableSource))
+    known = loaded.by_path
+    parsed = {
+        path: known.get(display_path(root, path)) or load_source(root, path) for path in files
+    }
+    outcomes = tuple(item if isinstance(item, UnreadableSource) else parsed[item] for item in found)
     modules = tuple(item for item in outcomes if isinstance(item, ParsedModule))
     unreadable = tuple(item for item in outcomes if isinstance(item, UnreadableSource))
     return LoadedSources(modules, unreadable)
+
+
+def stream_modules(root: ProjectRoot) -> Iterator[ParsedModule]:
+    outcomes = (load_source(root, path) for path in root.python_files('.'))
+    return (item for item in outcomes if isinstance(item, ParsedModule))

@@ -7,7 +7,7 @@ from pathlib import PurePosixPath
 from types import MappingProxyType
 from typing import TYPE_CHECKING
 
-from python_facts_mcp.parsing.sources import load_sources
+from python_facts_mcp.parsing.sources import load_sources, stream_modules
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator, Mapping
@@ -208,26 +208,37 @@ def edges_from_bindings(
     return tuple(first_by_pair.values())
 
 
+@dataclass(slots=True, kw_only=True, frozen=True)
+class ModuleImports:
+    ref: ModuleRef
+    bindings: tuple[ImportBinding, ...]
+
+
+def read_module_imports(layout: SourceLayout, module: ParsedModule) -> ModuleImports:
+    ref = ModuleRef(
+        name=layout.name_module(module.source.path),
+        path=module.source.path,
+        is_test=is_test_path(module.source.path),
+    )
+    return ModuleImports(ref=ref, bindings=tuple(collect_bindings(ref, module.tree)))
+
+
 def build_import_graph(project_root: ProjectRoot, modules: Iterable[ParsedModule]) -> ImportGraph:
     layout = SourceLayout(project_root=project_root)
-    parsed = tuple(modules)
-    refs = tuple(
-        ModuleRef(
-            name=layout.name_module(module.source.path),
-            path=module.source.path,
-            is_test=is_test_path(module.source.path),
-        )
-        for module in parsed
-    )
+    imports = tuple(read_module_imports(layout, module) for module in modules)
+    refs = tuple(item.ref for item in imports)
     by_name = MappingProxyType({ref.name: ref for ref in refs})
-    nested = (collect_bindings(ref, module.tree) for ref, module in zip(refs, parsed, strict=True))
-    bindings = tuple(chain.from_iterable(nested))
+    bindings = tuple(chain.from_iterable(item.bindings for item in imports))
     return ImportGraph(
         modules=by_name,
         bindings=bindings,
         edges=edges_from_bindings(bindings, by_name),
         left_out=tuple(ref for ref in refs if by_name[ref.name] is not ref),
     )
+
+
+def load_import_graph(project_root: ProjectRoot) -> ImportGraph:
+    return build_import_graph(project_root, stream_modules(project_root))
 
 
 def load_project_index(project_root: ProjectRoot) -> ProjectIndex:

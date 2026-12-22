@@ -17,8 +17,8 @@ from python_facts_mcp import arguments
 from python_facts_mcp.calls.mapping import CallsRequest, map_indexed_calls, render_calls_report
 from python_facts_mcp.citations.checking import CitationChecker
 from python_facts_mcp.diagnostics import describe_workspace
-from python_facts_mcp.facts.collecting import FactsRequest, render_facts_document
-from python_facts_mcp.imports import load_project_index
+from python_facts_mcp.facts.collecting import FactsRequest, collect_facts, render_facts_document
+from python_facts_mcp.imports import load_import_graph, load_project_index
 from python_facts_mcp.project_root import ProjectRoot
 from python_facts_mcp.result_size import OutputOptions
 
@@ -166,9 +166,11 @@ def collect_python_facts(  # noqa: PLR0913 - MCP builds the tool's arguments fro
             raise problem
 
         request = FactsRequest(paths=paths, with_function_shapes=with_function_shapes)
-        workspace = describe_workspace(root, load_project_index(root).graph)
+        index = load_project_index(root)
+        workspace = describe_workspace(root, index.graph)
         options = OutputOptions(detail=detail, budget=budget, workspace=workspace)
-        return render_facts_document(root, request, options)
+        report = collect_facts(root, request, index.sources)
+        return render_facts_document(report, request, options)
 
 
 @server.tool(title='Map Python calls', annotations=READ_ONLY_LOCAL, structured_output=False)
@@ -213,6 +215,6 @@ def check_citations(
     with ToolErrorTranslator():
         root = project.open_root()
         report = check_document_or_text(root, path, text)
-        workspace = describe_workspace(root, load_project_index(root).graph)
+        workspace = describe_workspace(root, load_import_graph(root))
         document = report.model_dump(mode='json') | {'workspace': workspace}
         return json.dumps(document, separators=(',', ':'))

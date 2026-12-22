@@ -9,6 +9,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 from python_facts_mcp.facts.collecting import FactsRequest, collect_facts, render_facts_document
+from python_facts_mcp.parsing.sources import load_sources
 from python_facts_mcp.project_root import ProjectRoot
 from python_facts_mcp.result_size import MINIMUM_BUDGET, Detail, OutputOptions
 
@@ -83,7 +84,8 @@ def pick_level(document: dict[str, Any]) -> dict[str, Any]:
 
 
 def render_document(root: ProjectRoot, options: OutputOptions) -> dict[str, Any]:
-    return json.loads(render_facts_document(root, FactsRequest(paths=('pkg',)), options))
+    request = FactsRequest(paths=('pkg',))
+    return json.loads(render_facts_document(collect_facts(root, request), request, options))
 
 
 class TestCollectFacts:
@@ -135,6 +137,13 @@ class TestCollectFacts:
             'parsed': {0: 'build/generated.py', 1: 'shop/cli.py', 2: 'shop/pricing.py'},
             'unparsable': {0: 'build/broken.py'},
         }
+
+    def test_file_the_index_skips_is_still_read(self, shop: ProjectRoot) -> None:
+        request = FactsRequest(paths=('.', 'build'))
+
+        report = collect_facts(shop, request, load_sources(shop, ('.',)))
+
+        assert report == collect_facts(shop, request)
 
     def test_missing_path_is_reported_once_with_its_reason(self, shop: ProjectRoot) -> None:
         report = collect_facts(shop, FactsRequest(paths=('gone.py', 'gone.py')))
