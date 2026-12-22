@@ -1,10 +1,13 @@
 """Ask before an edit changes the dependencies or tool settings of a Python project."""
 
 import asyncio
+import configparser
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
+
+from python_agent_tools_core.toolchain import CONFIG_FILES, PYPROJECT_NAME
 
 from python_agent_hooks.edits import describe_change, describe_edit, read_existing_text
 from python_agent_hooks.payload import AskAnswer
@@ -18,8 +21,9 @@ if TYPE_CHECKING:
 type SectionPath = tuple[str, ...]
 type Facts = dict[SectionPath, object]
 
-PYPROJECT_NAME = 'pyproject.toml'
-SETTINGS_NAMES = ('ruff.toml', '.ruff.toml', 'ty.toml', 'pytest.toml')
+SETTINGS_TOOLS = ('uv', 'ruff', 'ty', 'pytest')
+SETTINGS_NAMES = tuple(name for tool in SETTINGS_TOOLS for name in CONFIG_FILES[tool])
+INI_SUFFIX = '.ini'
 WATCHED_NAMES = (PYPROJECT_NAME, *SETTINGS_NAMES)
 PYPROJECT_SECTIONS: tuple[SectionPath, ...] = (
     ('project', 'dependencies'),
@@ -33,7 +37,32 @@ PYPROJECT_SECTIONS: tuple[SectionPath, ...] = (
 WHOLE_FILE: tuple[SectionPath, ...] = ((),)
 
 
-def load_document(text: str) -> Mapping[str, object] | None:
+def join_filled_lines(value: str) -> str:
+    return '\n'.join(filter(None, value.splitlines()))
+
+
+def keep_case(optionstr: str) -> str:
+    return optionstr
+
+
+def load_ini(text: str) -> Mapping[str, object] | None:
+    parser = configparser.ConfigParser(interpolation=None, default_section='')
+    parser.optionxform = keep_case
+    try:
+        parser.read_string(text)
+    except configparser.Error:
+        return None
+
+    return {
+        section: {key: join_filled_lines(value) for key, value in parser.items(section)}
+        for section in parser.sections()
+    }
+
+
+def load_document(name: str, text: str) -> Mapping[str, object] | None:
+    if name.endswith(INI_SUFFIX):
+        return load_ini(text)
+
     try:
         return tomllib.loads(text)
     except tomllib.TOMLDecodeError:
@@ -66,7 +95,8 @@ def get_changed_keys(before: Facts, after: Facts) -> list[str]:
 
 
 def describe_unparseable(name: str) -> str:
-    return f'{name} cannot be parsed as TOML before or after this change'
+    syntax = 'INI' if name.endswith(INI_SUFFIX) else 'TOML'
+    return f'{name} cannot be parsed as {syntax} before or after this change'
 
 
 def is_unreadable(path: Path) -> bool:
@@ -90,8 +120,8 @@ class SettingsPolicy:
     change: TextChange
 
     def get_settings_issue(self) -> str | None:
-        before = load_document(self.change.before)
-        after = load_document(self.change.after)
+        before = load_document(self.name, self.change.before)
+        after = load_document(self.name, self.change.after)
         if before is None or after is None:
             return describe_unparseable(self.name)
 

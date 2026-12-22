@@ -16,6 +16,7 @@ UV_SETTINGS_NAME = 'uv.toml'
 UV_TABLE = 'uv'
 DEPENDENCY_NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]*')
 CONFIG_FILES = MappingProxyType({
+    'uv': (UV_SETTINGS_NAME,),
     'ruff': ('ruff.toml', '.ruff.toml'),
     'ty': ('ty.toml',),
     'pytest': ('pytest.toml', '.pytest.toml', 'pytest.ini', '.pytest.ini'),

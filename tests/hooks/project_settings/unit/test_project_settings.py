@@ -19,6 +19,9 @@ pytestmark = pytest.mark.unit
 
 PROJECT = '[project]\nname = "demo"\ndescription = "first"\ndependencies = ["requests"]\n'
 RUFF = '[lint]\nselect = ["E"]\n'
+TOML_NAMES = ('uv.toml', 'ruff.toml', '.ruff.toml', 'ty.toml', 'pytest.toml', '.pytest.toml')
+INI_NAMES = ('pytest.ini', '.pytest.ini')
+INI = '[pytest]\naddopts = -q\ntestpaths =\n    tests\n    more\n'
 
 
 def expected_reason(name: str, *keys: str) -> str:
@@ -87,6 +90,55 @@ class TestSettingsPolicy:
 
 def answer(hook_input: HookInput) -> HookAnswer | None:
     return asyncio.run(ProjectSettingsHandler().handle(hook_input))
+
+
+class TestEveryRecognizedSettingsFile:
+    words = st.text(alphabet='abcdefgh', min_size=1, max_size=8)
+    toml_names = st.sampled_from(TOML_NAMES)
+    ini_names = st.sampled_from(INI_NAMES)
+
+    @given(name=toml_names, value=words)
+    def test_new_toml_setting_names_the_key(self, *, name: str, value: str) -> None:
+        hook_input = write_input(path=f'/absent/{name}', content=f'[table]\nkey = "{value}"\n')
+        assert answer(hook_input) == AskAnswer(reason=expected_reason(name, 'table.key'))
+
+    @given(name=ini_names, value=words)
+    def test_new_ini_setting_names_the_key(self, *, name: str, value: str) -> None:
+        hook_input = write_input(path=f'/absent/{name}', content=f'[pytest]\nkey = {value}\n')
+        assert answer(hook_input) == AskAnswer(reason=expected_reason(name, 'pytest.key'))
+
+    @given(name=ini_names, value=words)
+    def test_changed_ini_value_names_the_key(self, *, name: str, value: str) -> None:
+        after = INI.replace('-q', f'-q --{value}')
+        assert settings_issue(name, INI, after) == expected_reason(name, 'pytest.addopts')
+
+    @given(name=ini_names, note=words)
+    def test_ini_comment_and_layout_are_not_a_change(self, *, name: str, note: str) -> None:
+        after = f'# {note}\n[pytest]\ntestpaths = tests\n\n    ; {note}\n    more\naddopts: -q\n'
+        assert settings_issue(name, INI, after) is None
+
+    @given(name=toml_names, note=words)
+    def test_toml_comment_and_layout_are_not_a_change(self, *, name: str, note: str) -> None:
+        after = f'# {note}\n\n[lint]\nselect=[\n    "E",\n]\n'
+        assert settings_issue(name, RUFF, after) is None
+
+    @given(name=ini_names)
+    def test_changed_ini_key_case_names_both_keys(self, *, name: str) -> None:
+        after = INI.replace('addopts', 'AddOpts')
+        assert settings_issue(name, INI, after) == expected_reason(
+            name, 'pytest.AddOpts', 'pytest.addopts'
+        )
+
+    @given(name=ini_names, value=words)
+    def test_default_ini_section_is_an_ordinary_section(self, *, name: str, value: str) -> None:
+        after = f'{INI}[DEFAULT]\nkey = {value}\n'
+        assert settings_issue(name, INI, after) == expected_reason(name, 'DEFAULT.key')
+
+    @given(name=ini_names)
+    def test_unparseable_ini_asks_as_ini(self, *, name: str) -> None:
+        assert settings_issue(name, INI, 'addopts = -q\n') == (
+            f'{name} cannot be parsed as INI before or after this change'
+        )
 
 
 class TestProjectSettingsHandler:
