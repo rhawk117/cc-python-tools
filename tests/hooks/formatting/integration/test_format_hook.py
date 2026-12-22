@@ -119,6 +119,19 @@ class TestFailedRun:
         failure = f'ruff format exited {run.exit_code}: no error output'
         assert answer == ContextAnswer(additional_context=failure)
 
+    def test_unreadable_file_reports_the_failure(
+        self, tmp_path_factory: pytest.TempPathFactory
+    ) -> None:
+        project = create_project(tmp_path_factory, UV_RUFF_PROJECT)
+        source = project.write_source('module.py')
+        source.chmod(0o000)
+        handler = FormatHandler(project_dir=project.root)
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setenv('PATH', str(create_uv_stand_in(tmp_path_factory, 'exit 2')))
+            answer = asyncio.run(handler.handle(HookInput(file_path=str(source))))
+
+        assert answer == ContextAnswer(additional_context='ruff format exited 2: no error output')
+
 
 class TestFormatHook:
     hostile_names = st.sampled_from((
@@ -154,6 +167,16 @@ class TestFormatHook:
         completed = project.run_hook(source)
         answer = json.loads(completed.output)['hookSpecificOutput']
         assert answer['additionalContext'] == 'This file was automatically formatted.'
+        assert source.read_text(encoding='utf-8') == FORMATTED
+
+    def test_formatted_python_file_ends_quietly(
+        self, tmp_path_factory: pytest.TempPathFactory
+    ) -> None:
+        project = create_project(tmp_path_factory, UV_RUFF_PROJECT)
+        source = project.write_source('module.py')
+        source.write_text(FORMATTED, encoding='utf-8')
+        completed = project.run_hook(source)
+        assert completed == QUIET_END
         assert source.read_text(encoding='utf-8') == FORMATTED
 
     @settings(deadline=None)

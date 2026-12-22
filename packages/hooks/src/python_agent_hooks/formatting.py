@@ -44,7 +44,10 @@ def create_plain_environment(environ: Mapping[str, str]) -> dict[str, str]:
 
 
 def read_content(path: Path) -> bytes:
-    return path.read_bytes() if path.is_file() else b''
+    try:
+        return path.read_bytes()
+    except OSError:
+        return b''
 
 
 async def run_ruff_format(project_dir: Path, path: Path) -> CompletedFormat:
