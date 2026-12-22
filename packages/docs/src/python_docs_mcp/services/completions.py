@@ -25,7 +25,7 @@ MAX_COMPLETION_VALUES = 100
 VERSION_ARGUMENT = 'version'
 SYMBOL_ARGUMENT = 'symbol'
 OFFSET_ARGUMENT = 'offset'
-OFFSET_VALUES = ['0']
+OFFSET_VALUES = ('0',)
 
 
 def version_window(settings: Settings) -> list[str]:
@@ -47,6 +47,10 @@ def resolved_arguments(context: CompletionContext | None) -> dict[str, str]:
     return arguments or {}
 
 
+def complete_offset(prefix: str) -> Completion:
+    return capped([value for value in OFFSET_VALUES if value.startswith(prefix)])
+
+
 @dataclass(frozen=True, slots=True, kw_only=True, eq=False)
 class DocumentationCompletions:
     service: DocumentationService
@@ -62,9 +66,6 @@ class DocumentationCompletions:
 
     def complete_version(self, prefix: str) -> Completion:
         return capped([name for name in self.version_names() if name.startswith(prefix)])
-
-    def complete_offset(self, prefix: str) -> Completion:
-        return capped([value for value in OFFSET_VALUES if value.startswith(prefix)])
 
     async def symbol_names(self, version_text: str, prefix: str) -> list[str]:
         version = create_python_version(version_text)
@@ -102,6 +103,6 @@ class DocumentationCompletions:
             return await self.complete_symbol(argument.value, context)
 
         if argument.name == OFFSET_ARGUMENT:
-            return self.complete_offset(argument.value)
+            return complete_offset(argument.value)
 
         return None

@@ -52,7 +52,8 @@ def search_match(match: SymbolMatch) -> SearchMatch:
 async def run(service: DocumentationCatalogs, request: SearchRequest) -> SearchResult:
     catalog = await service.catalog(PythonVersion(text=request.version))
     options = matching.create_match_options(service.settings)
-    result = matching.match_symbols(catalog, request.query, options)
+    matcher = matching.SymbolMatcher(catalog=catalog, options=options)
+    result = matcher.match_symbols(request.query)
     matches = result.matches
     return SearchResult(
         python_version=request.version,

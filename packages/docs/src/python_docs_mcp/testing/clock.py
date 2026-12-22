@@ -2,7 +2,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
 
-@dataclass(slots=True)
+@dataclass(slots=True, kw_only=True)
 class ClockReading:
     epoch: float = 0
     monotonic: float = 0

@@ -3,7 +3,8 @@
 Environment overrides use PYTHON_DOCS_<FIELD_NAME>; sizes are bytes.
 """
 
-from typing import Annotated, NamedTuple, Self
+from dataclasses import dataclass
+from typing import Annotated, Self
 
 from pydantic import (
     AllowInfNan,
@@ -28,16 +29,17 @@ PositiveCount = Annotated[int, Field(gt=0)]
 NonNegativeCount = Annotated[int, Field(ge=0)]
 
 
-class CapacityRule(NamedTuple):
+@dataclass(frozen=True, slots=True, kw_only=True)
+class CapacityRule:
     larger: str
     smaller: str
 
 
 CAPACITY_RULES = (
-    CapacityRule('page_cache_bytes', 'download_max_bytes'),
-    CapacityRule('section_cache_characters', 'download_max_bytes'),
-    CapacityRule('download_max_bytes', 'download_chunk_bytes'),
-    CapacityRule('http_max_connections', 'http_max_keepalive_connections'),
+    CapacityRule(larger='page_cache_bytes', smaller='download_max_bytes'),
+    CapacityRule(larger='section_cache_characters', smaller='download_max_bytes'),
+    CapacityRule(larger='download_max_bytes', smaller='download_chunk_bytes'),
+    CapacityRule(larger='http_max_connections', smaller='http_max_keepalive_connections'),
 )
 
 

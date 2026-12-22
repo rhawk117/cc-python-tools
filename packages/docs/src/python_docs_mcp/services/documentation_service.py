@@ -106,7 +106,7 @@ class DocumentationService:
         if (catalog := await self.loader.stored(version)) is None:
             return None
 
-        self.catalogs.remember(version, FillSucceeded(catalog))
+        self.catalogs.remember(version, FillSucceeded(value=catalog))
         return catalog
 
     async def section(self, symbol: Symbol) -> str:

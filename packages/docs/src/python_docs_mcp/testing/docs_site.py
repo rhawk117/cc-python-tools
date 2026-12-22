@@ -15,7 +15,7 @@ async def streamed(body: bytes) -> AsyncIterator[bytes]:
     yield body
 
 
-@dataclass(slots=True, kw_only=True, eq=False)
+@dataclass(slots=True, kw_only=True, frozen=True, eq=False)
 class DocsSite:
     pages: Mapping[str, bytes]
     unsized: AbstractSet[str] = frozenset()

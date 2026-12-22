@@ -1,10 +1,9 @@
 """Validated documentation versions, official URLs, and the per-version symbol index."""
 
-import re
 from dataclasses import dataclass
 from urllib.parse import urldefrag, urlsplit
 
-from python_agent_tools_core.version import VERSION_PATTERN, PythonVersion
+from python_agent_tools_core.version import PythonVersion, python_version_violation
 
 from python_docs_mcp.core.exception import (
     AmbiguousUrlError,
@@ -49,7 +48,7 @@ def is_official_origin(url: str) -> bool:
     return (
         parsed.scheme == 'https'
         and parsed.netloc == DOCUMENTATION_HOST
-        and '?' not in url.partition('#')[0]
+        and '?' not in urldefrag(url).url
     )
 
 
@@ -59,7 +58,7 @@ def documentation_url_violation(url: str) -> UrlViolation | None:
     if not is_official_origin(url):
         return ForeignUrlError()
     version_text, _, page = urlsplit(url).path.removeprefix('/').partition('/')
-    if not page or re.fullmatch(VERSION_PATTERN, version_text) is None:
+    if not page or python_version_violation(version_text) is not None:
         return UnversionedUrlError()
     return None
 

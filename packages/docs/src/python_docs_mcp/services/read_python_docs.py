@@ -9,7 +9,7 @@ from python_docs_mcp.core.exception import OffsetOutOfRangeError, UnknownSymbolE
 from python_docs_mcp.schemas import arguments
 from python_docs_mcp.schemas import base as schemas
 from python_docs_mcp.services.fences import fence_before, scan_fence
-from python_docs_mcp.services.matching import create_match_options, match_symbols
+from python_docs_mcp.services.matching import SymbolMatcher, create_match_options
 
 if TYPE_CHECKING:
     from python_docs_mcp.schemas.domain_types import Symbol
@@ -43,7 +43,10 @@ class SectionPage:
             return len(self.text)
 
         newline = self.text.rfind('\n', self.offset, limit)
-        return newline + 1 if newline >= 0 else limit
+        if newline >= 0:
+            return newline + 1
+
+        return limit
 
     @property
     def header(self) -> str:
@@ -67,7 +70,10 @@ class SectionPage:
     @property
     def opening(self) -> str:
         fence = fence_before(self.text, self.offset)
-        return f'{fence.opening}\n' if fence else ''
+        if fence is None:
+            return ''
+
+        return f'{fence.opening}\n'
 
     @property
     def closing(self) -> str:
@@ -87,8 +93,8 @@ class SectionPage:
 
 
 def suggested_names(catalog: SymbolCatalog, symbol: str, settings: Settings) -> list[str]:
-    options = create_match_options(settings)
-    result = match_symbols(catalog, symbol, options)
+    matcher = SymbolMatcher(catalog=catalog, options=create_match_options(settings))
+    result = matcher.match_symbols(symbol)
     return [match.name for match in result.matches[: settings.suggestion_count]]
 
 

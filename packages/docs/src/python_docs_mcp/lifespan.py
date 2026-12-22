@@ -102,7 +102,10 @@ class ServiceHolder:
 
     def get_service(self) -> DocumentationService | None:
         state = self.get_state()
-        return state.service if state else None
+        if not state:
+            return None
+
+        return state.service
 
     @contextmanager
     def attach(self, state: ServerState) -> Generator[None]:

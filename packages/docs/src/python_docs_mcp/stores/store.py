@@ -33,12 +33,12 @@ def clone_failure(error: Exception) -> Exception:
     return clone
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class FillSucceeded[V]:
     value: V
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class FillFailed:
     error: Exception
 
@@ -91,14 +91,14 @@ class CachedLoader[K: Hashable, V]:
         try:
             pending.outcome = await self.load_within_deadline(key)
         except Exception as error:  # noqa: BLE001 - every waiter receives the failure through its PendingFill
-            pending.outcome = FillFailed(error)
+            pending.outcome = FillFailed(error=error)
         finally:
             self.settle(key, pending)
 
     async def load_within_deadline(self, key: K) -> FillSucceeded[V]:
         try:
             with anyio.fail_after(self.fill_timeout_seconds):
-                return FillSucceeded(await self.loader.load(key))
+                return FillSucceeded(value=await self.loader.load(key))
         except TimeoutError as error:
             raise FillTimeoutError(self.fill_timeout_seconds) from error
 
