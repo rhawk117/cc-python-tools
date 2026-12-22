@@ -3,6 +3,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
 if TYPE_CHECKING:
     from types import ModuleType
@@ -23,6 +25,7 @@ def load_root_conftest() -> ModuleType:
 
 ROOT_CONFTEST_MODULE = load_root_conftest()
 TIER_NAMES_BY_TREE = ROOT_CONFTEST_MODULE.TIER_NAMES_BY_TREE
+CORE_TIER_NAMES = ROOT_CONFTEST_MODULE.CORE_TIER_NAMES
 get_tier_tree = ROOT_CONFTEST_MODULE.get_tier_tree
 has_tier_directory = ROOT_CONFTEST_MODULE.has_tier_directory
 
@@ -57,6 +60,27 @@ class TestHasTierDirectory:
     def test_unknown_directory_is_not_a_tier(self) -> None:
         assert not has_tier_directory('docs', ('concept', 'helpers', 'test_a.py'))
 
+    @given(tier=st.sampled_from(sorted(CORE_TIER_NAMES)))
+    def test_hooks_and_facts_take_the_core_tiers(self, *, tier: str) -> None:
+        assert has_tier_directory('hooks', ('concept', tier, 'test_a.py'))
+        assert has_tier_directory('facts', ('concept', tier, 'test_a.py'))
+
+    def test_e2e_belongs_to_facts(self) -> None:
+        assert has_tier_directory('facts', ('concept', 'e2e', 'test_a.py'))
+
+    def test_e2e_is_not_a_hooks_tier(self) -> None:
+        assert not has_tier_directory('hooks', ('concept', 'e2e', 'test_a.py'))
+
+    def test_hooks_path_is_located_under_its_tree(self) -> None:
+        path = ROOT.joinpath('tests', 'hooks', 'concept', 'unit', 'test_a.py')
+
+        assert get_tier_tree(ROOT, path) == ('hooks', ('concept', 'unit', 'test_a.py'))
+
+    def test_facts_path_is_located_under_its_tree(self) -> None:
+        path = ROOT.joinpath('tests', 'facts', 'concept', 'e2e', 'test_a.py')
+
+        assert get_tier_tree(ROOT, path) == ('facts', ('concept', 'e2e', 'test_a.py'))
+
 
 @pytest.mark.integration
 class TestDocsTierCollection:
@@ -87,6 +111,24 @@ class TestDocsTierCollection:
         project.makepyfile(**{f'tests/docs/concept/{tier}/test_tiered': TEST_BODY})
 
         result = project.runpytest_subprocess('-m', tier)
+
+        assert result.ret == pytest.ExitCode.OK
+        result.assert_outcomes(passed=1)
+
+    def test_module_outside_a_tier_directory_fails_collection_under_hooks(
+        self, project: pytest.Pytester
+    ) -> None:
+        project.makepyfile(**{'tests/hooks/concept/test_stray': TEST_BODY})
+
+        result = project.runpytest_subprocess()
+
+        assert result.ret == pytest.ExitCode.INTERRUPTED
+        result.stdout.fnmatch_lines(['*pytest.UsageError*integration, smoke, unit*'])
+
+    def test_e2e_module_under_facts_gets_the_e2e_marker(self, project: pytest.Pytester) -> None:
+        project.makepyfile(**{'tests/facts/concept/e2e/test_tiered': TEST_BODY})
+
+        result = project.runpytest_subprocess('-m', 'e2e')
 
         assert result.ret == pytest.ExitCode.OK
         result.assert_outcomes(passed=1)
