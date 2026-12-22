@@ -2,6 +2,7 @@ import asyncio
 import json
 import os
 from dataclasses import dataclass
+from itertools import chain
 from string import Template
 from typing import TYPE_CHECKING, Any
 
@@ -17,6 +18,10 @@ if TYPE_CHECKING:
 FACTS_SERVER_NAME = 'python-facts-mcp'
 PROTOCOL_VERSION = '2025-11-25'
 REPLY_TIMEOUT_SECONDS = 120
+PLUGIN_SNAPSHOT_FOLDERS = ('packages', 'mcp-servers')
+PLUGIN_SNAPSHOT_FILES = ('pyproject.toml', 'uv.lock')
+
+type FileStamps = dict[str, tuple[int, int]]
 
 
 class TestMcpServerListing:
@@ -59,6 +64,25 @@ def read_facts_declaration(root: Path) -> Mapping[str, Any]:
 
 def expand_variables(text: str, variables: Mapping[str, str]) -> str:
     return Template(text).substitute(variables)
+
+
+def list_plugin_files(root: Path) -> list[Path]:
+    tracked = [root.joinpath(name) for name in PLUGIN_SNAPSHOT_FILES]
+    folders = [root.joinpath(folder).rglob('*') for folder in PLUGIN_SNAPSHOT_FOLDERS]
+    candidates = chain(tracked, *folders)
+    return [
+        path
+        for path in candidates
+        if path.is_file() and '__pycache__' not in path.relative_to(root).parts
+    ]
+
+
+def stamp_plugin_files(root: Path) -> FileStamps:
+    stamps = {}
+    for path in list_plugin_files(root):
+        stat = path.stat()
+        stamps[path.relative_to(root).as_posix()] = (stat.st_size, stat.st_mtime_ns)
+    return stamps
 
 
 def make_project(folder: Path) -> Path:
@@ -170,3 +194,16 @@ class TestFactsServerStart:
         assert reply['result']['isError'] is False
         document = json.loads(reply['result']['content'][0]['text'])
         assert [module['path'] for module in document['result']['modules']] == ['pkg/mod.py']
+
+    def test_start_leaves_the_plugin_files_unchanged(
+        self, facts_launch: FactsLaunch, repository_root: Path
+    ) -> None:
+        before = stamp_plugin_files(repository_root)
+        asyncio.run(exchange_with_facts_server(facts_launch))
+        after = stamp_plugin_files(repository_root)
+        changed = {
+            path for path in before.keys() | after.keys() if before.get(path) != after.get(path)
+        }
+        assert changed == set(), (
+            f'Starting the facts server changed plugin files: {sorted(changed)}'
+        )

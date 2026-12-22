@@ -63,3 +63,30 @@ class TestReviewAgents:
 
     def test_reviewer_runs_on_sonnet(self, reviewer: Frontmatter) -> None:
         assert reviewer.fields['model'] == 'sonnet'
+
+
+class TestReviewSkill:
+    record_step = '## 7. Record and write the report'
+    choice_step = '## 8. Ask which to fix'
+
+    @pytest.fixture
+    def record_step_lines(self, repository_root: Path) -> list[str]:
+        lines = (
+            repository_root
+            .joinpath('skills', 'review-python', 'SKILL.md')
+            .read_text('utf-8')
+            .splitlines()
+        )
+        return lines[lines.index(self.record_step) : lines.index(self.choice_step)]
+
+    def test_report_is_finished_only_when_check_citations_passes(
+        self, record_step_lines: list[str]
+    ) -> None:
+        gates = [
+            line
+            for line in record_step_lines
+            if 'check_citations' in line and ('passes' in line or 'passed' in line)
+        ]
+        assert gates, (
+            'The record step does not say the report is finished when check_citations passes'
+        )
