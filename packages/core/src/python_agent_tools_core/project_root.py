@@ -1,13 +1,17 @@
 """Paths and Python files the tools may read, held inside the project root."""
 
 from dataclasses import dataclass
+from fnmatch import fnmatchcase
 from typing import TYPE_CHECKING
 
 from python_agent_tools_core.exception import PathOutsideProjectError
 from python_agent_tools_core.gitignore import ProjectWalker
+from python_agent_tools_core.project import PYPROJECT_NAME
 
 if TYPE_CHECKING:
     from pathlib import Path
+
+    from python_agent_tools_core.gitignore import IgnoreRules
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -17,6 +21,10 @@ class ProjectRoot:
     @property
     def resolved(self) -> Path:
         return self.path.resolve()
+
+    @property
+    def walker(self) -> ProjectWalker:
+        return ProjectWalker(root=self.resolved)
 
     def resolve(self, relative: str) -> Path:
         root = self.resolved
@@ -28,13 +36,19 @@ class ProjectRoot:
     def python_files(self, relative: str) -> tuple[Path, ...]:
         target = self.resolve(relative)
         if not target.is_file():
-            return self.walk_python_files(target)
+            return self.collect_files(target, '*.py')
         if target.suffix != '.py':
             return ()
         return (target,)
 
-    def walk_python_files(self, folder: Path) -> tuple[Path, ...]:
+    def collect_pyproject_paths(self) -> tuple[Path, ...]:
+        return self.collect_files(self.resolved, PYPROJECT_NAME)
+
+    def get_ignore_file_rules(self, relative: str = '.') -> IgnoreRules:
+        return self.walker.read_rules_in(self.resolve(relative))
+
+    def collect_files(self, folder: Path, name_pattern: str) -> tuple[Path, ...]:
         root = self.resolved
-        files = ProjectWalker(root=root).iter_files(folder)
-        existing = (file for file in files if file.suffix == '.py' and file.is_file())
-        return tuple(sorted(file for file in existing if file.resolve().is_relative_to(root)))
+        files = self.walker.iter_files(folder)
+        named = (file for file in files if fnmatchcase(file.name, name_pattern) and file.is_file())
+        return tuple(sorted(file for file in named if file.resolve().is_relative_to(root)))

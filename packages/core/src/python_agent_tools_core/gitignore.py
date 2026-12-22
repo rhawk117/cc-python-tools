@@ -127,6 +127,9 @@ class ProjectWalker:
         inherited = read_inherited_rules(top, start)
         return defaults.extend(inherited.rules)
 
+    def read_rules_in(self, folder: Path) -> IgnoreRules:
+        return self.read_rules_above(folder).extend(read_ignore_rules(folder))
+
     def iter_files(self, start: Path) -> Iterator[Path]:
         rules_above = {start: self.read_rules_above(start)}
         for folder, folder_names, file_names in start.walk():

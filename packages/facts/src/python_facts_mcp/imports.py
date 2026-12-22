@@ -118,10 +118,13 @@ class SourceLayout:
         members = (folder for folder in folders if folder.joinpath('pyproject.toml').is_file())
         return tuple(map(member_source_root, members))
 
+    def list_member_source_roots(self) -> tuple[Path, ...]:
+        members = (path.parent for path in self.project_root.collect_pyproject_paths())
+        return tuple(map(member_source_root, members))
+
     def list_project_source_roots(self) -> tuple[Path, ...]:
-        files = self.project_root.python_files('.')
-        roots = chain.from_iterable(map(self.list_source_roots, files))
-        return tuple(dict.fromkeys((*roots, self.project_root.resolved)))
+        roots = (*self.list_member_source_roots(), self.project_root.resolved)
+        return tuple(dict.fromkeys(roots))
 
     def name_module(self, path: str) -> str:
         absolute = self.project_root.resolve(path)

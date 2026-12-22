@@ -63,6 +63,55 @@ class TestResolve:
         self.assert_refused(linked_project.root, 'link/secret.py')
 
 
+class TestCollectPyprojectPaths:
+    @pytest.fixture
+    def workspace(self, project: ProjectBuilder) -> ProjectBuilder:
+        project.write('.gitignore', 'build/\n')
+        project.write('build/member/pyproject.toml')
+        project.write('docs/pyproject.toml.md')
+        return project
+
+    def test_every_member_is_found_outside_ignored_folders(self, workspace: ProjectBuilder) -> None:
+        expected = {
+            workspace.write('pyproject.toml').resolve(),
+            workspace.write('packages/member/pyproject.toml').resolve(),
+        }
+
+        assert set(ProjectRoot(path=workspace.root).collect_pyproject_paths()) == expected
+
+    def test_link_leaving_the_root_is_left_out(
+        self, workspace: ProjectBuilder, outside: ProjectBuilder
+    ) -> None:
+        workspace.root.joinpath('pyproject.toml').symlink_to(outside.write('pyproject.toml'))
+
+        assert ProjectRoot(path=workspace.root).collect_pyproject_paths() == ()
+
+
+class TestIgnoreFileRules:
+    @pytest.fixture
+    def root(self, project: ProjectBuilder) -> ProjectRoot:
+        project.write('.gitignore', '*.log\n')
+        project.write('src/.gitignore', '!keep.log\n')
+        return ProjectRoot(path=project.root)
+
+    def test_root_rules_join_the_defaults_and_the_root_file(self, root: ProjectRoot) -> None:
+        rules = root.get_ignore_file_rules()
+
+        assert rules.ignores(root.resolve('keep.log'), is_folder=False)
+        assert rules.ignores(root.resolve('.venv'), is_folder=True)
+        assert not rules.ignores(root.resolve('main.py'), is_folder=False)
+
+    def test_folder_rules_add_its_own_file(self, root: ProjectRoot) -> None:
+        rules = root.get_ignore_file_rules('src')
+
+        assert rules.ignores(root.resolve('src/run.log'), is_folder=False)
+        assert not rules.ignores(root.resolve('src/keep.log'), is_folder=False)
+
+    def test_folder_outside_the_root_is_refused(self, root: ProjectRoot) -> None:
+        with pytest.raises(PathOutsideProjectError):
+            root.get_ignore_file_rules('..')
+
+
 class TestPythonFiles:
     skipped_folders = st.sampled_from(('.hidden', '.git', '.venv', '__pycache__'))
     listed_folders = st.sampled_from(('build', 'dist', 'node_modules', 'venv'))
