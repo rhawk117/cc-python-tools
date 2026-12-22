@@ -20,7 +20,7 @@ A report marked partial means the worker hit its turn limit. Read `git diff -- F
 | --- | --- |
 | a fact in the repository (a name, a path, an existing helper) | send a `snake-eyes` for it, add the answer to the slice's `reuse` or `behavior`, dispatch again |
 | a choice between behaviors, a dependency, tool config, a public signature | ask the user with AskUserQuestion, giving the worker's options as written; write the answer into the slice and dispatch again |
-| a rule conflict (the brief against python-design, the skill against the repository's config) | ask the user which wins; the worker cannot decide this |
+| a rule conflict (the brief against tasteful-python, the skill against the repository's config) | ask the user which wins; the worker cannot decide this |
 
 A slice blocked twice on the same question stops. Slices that do not wait on it carry on, and the final report lists it as open.
 

@@ -48,6 +48,12 @@ def find_allowed_commands(skill_file: Path) -> set[str]:
     return {name for tool in allowed_tools for name in ALLOWED_COMMAND.findall(tool)}
 
 
+def is_model_only(skill_file: Path) -> bool:
+    fields = read_frontmatter(skill_file).fields
+    switches = (fields.get('user-invocable'), fields.get('disable-model-invocation'))
+    return switches == ('false', 'false')
+
+
 def measure_listing(skill_file: Path) -> int:
     _, frontmatter, _ = skill_file.read_text('utf-8').split('---\n', 2)
     fields = yaml.safe_load(frontmatter)
@@ -127,6 +133,10 @@ class TestShippedComponents:
     def test_each_skill_is_named_after_its_folder(self, shipped: ShippedComponents) -> None:
         declared = {read_frontmatter(path).fields['name'] for path in shipped.skill_files}
         assert declared == shipped.skill_names
+
+    def test_only_agent_skills_are_hidden_from_users(self, shipped: ShippedComponents) -> None:
+        hidden = {path for path in shipped.skill_files if is_model_only(path)}
+        assert hidden == set(shipped.root.glob('skills/agents/*/SKILL.md'))
 
     def test_every_named_component_ships(self, shipped: ShippedComponents) -> None:
         texts = (document.read_text('utf-8') for document in shipped.documents)

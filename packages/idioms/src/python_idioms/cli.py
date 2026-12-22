@@ -55,14 +55,14 @@ class PluginLayout:
     @property
     def reference_path(self) -> Path:
         return self.plugin_root.joinpath(
-            'skills', 'agents', 'python-design', 'references', 'idioms.md'
+            'skills', 'agents', 'tasteful-python', 'references', 'idioms.md'
         )
 
     @property
     def self_check_paths(self) -> tuple[Path, ...]:
         return (
             self.plugin_root.joinpath('packages', 'idioms', 'src'),
-            self.plugin_root.joinpath('skills', 'agents', 'python-design', 'assets'),
+            self.plugin_root.joinpath('skills', 'agents', 'tasteful-python', 'assets'),
         )
 
 

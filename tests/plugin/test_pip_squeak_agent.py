@@ -1,4 +1,4 @@
-"""Pin the pip-squeak plugin agent to the python-design skill it preloads."""
+"""Pin the pip-squeak plugin agent to the tasteful-python skill it preloads."""
 
 from typing import TYPE_CHECKING
 
@@ -12,7 +12,7 @@ if TYPE_CHECKING:
     from plugin.conftest import PluginInventory
     from plugin.frontmatter import Frontmatter
 
-SKILL_NAME = 'python-design'
+SKILL_NAME = 'tasteful-python'
 PLUGIN_ROOT_VARIABLE = 'CLAUDE_PLUGIN_ROOT'
 SKILL_DIR_VARIABLE = 'CLAUDE_SKILL_DIR'
 
@@ -61,7 +61,7 @@ class TestPipSqueakAgent:
 
 
 @pytest.mark.unit
-class TestPythonDesignSkill:
+class TestTastefulPythonSkill:
     skill_directory = ('skills', 'agents', SKILL_NAME)
     listing_cap = 1_536
 
@@ -86,7 +86,7 @@ class TestPythonDesignSkill:
         assert skill_frontmatter.fields['disable-model-invocation'] == 'false'
 
     def test_skill_activates_on_python_files(self, skill_frontmatter: Frontmatter) -> None:
-        assert '"**/*.py"' in skill_frontmatter.lists['paths']
+        assert '**/*.py' in skill_frontmatter.lists['paths']
 
     def test_listing_text_fits_the_skill_listing_cap(self, skill_frontmatter: Frontmatter) -> None:
         listing = skill_frontmatter.fields['description'] + skill_frontmatter.fields['when_to_use']

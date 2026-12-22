@@ -1,7 +1,7 @@
 ---
-name: python-design
+name: tasteful-python
 argument-hint: "[file-or-directory ...]"
-user-invocable: true
+user-invocable: false
 disable-model-invocation: false
 license: MIT
 description: >-
@@ -24,7 +24,7 @@ allowed-tools:
   - Bash(idiom-check *)
 ---
 
-# Python design
+# Tasteful Python
 
 Linters and type checkers enforce the mechanical rules. This skill holds the judgment they cannot see.
 Apply the reason behind each rule, not its surface shape. Examples show the target shape;
@@ -59,7 +59,7 @@ Paths given when the skill was invoked: $ARGUMENTS. When there are any, run the 
 4. To add an idiom, work in a checkout of this plugin's repository, because the installed copy is replaced on every update. Add a rule to `packages/idioms/src/python_idioms/assets/idioms.yaml`, with its patterns under `match: {matcher: pattern, patterns: [...]}`; an empty list lists the idiom in the table only. A pattern is Python with metavariables: `$NAME` matches one expression, one statement when it stands alone on a line, or any identifier where Python expects a name (`def $NAME`, `self.$MEMBER`); a repeated `$NAME` must match the same code; `$$NAME` at the end of a list matches the rest of it, possibly nothing (arguments, `**$$OPTIONS` keywords, a block's statements), and `def $NAME($$PARAMETERS)` matches any parameter list. Keyword arguments match in the order written, and a call with an extra keyword does not match, which is how a rule requires a keyword to be absent. A pattern may be a whole statement such as a `class`, `def`, `if` or `try` block. Every rule with a pattern carries `match` and `ignore` examples. Then regenerate the table and verify:
 
    ```sh
-   bin/idiom-check table > skills/agents/python-design/references/idioms.md
+   bin/idiom-check table > skills/agents/tasteful-python/references/idioms.md
    bin/idiom-check verify
    ```
 

@@ -44,7 +44,7 @@ pre-commit: ## Run every prek hook on all files
 check: lint test ## Run lint then test
 
 IDIOM_CHECK := $(UV) run --package python-idioms idiom-check
-IDIOM_REFERENCE := skills/agents/python-design/references/idioms.md
+IDIOM_REFERENCE := skills/agents/tasteful-python/references/idioms.md
 
 idioms: ## Report idiom leads in packages and tests (each finding is a lead, not a verdict)
 	$(IDIOM_CHECK) check packages tests
@@ -52,14 +52,14 @@ idioms: ## Report idiom leads in packages and tests (each finding is a lead, not
 idioms.verify: ## Test every idiom rule against its examples and the generated reference table
 	$(IDIOM_CHECK) verify
 
-idioms.table: ## Regenerate the python-design idiom table from the bundled idioms.yaml
+idioms.table: ## Regenerate the tasteful-python idiom table from the bundled idioms.yaml
 	table="$$($(IDIOM_CHECK) table)" && printf '%s\n' "$$table" > $(IDIOM_REFERENCE)
 
 HARNESS := $(UV) run --package test-harness test-harness
-RULE_REFERENCE := skills/agents/pytest-hypothesis/references/rules.md
+RULE_REFERENCE := skills/agents/property-based-testing/references/rules.md
 
 harness.check: ## Check the tests against the test-harness rules (.property-tests.yaml sets severities)
 	$(HARNESS) check
 
-harness.rules: ## Regenerate the pytest-hypothesis rule reference from the bundled rules.yaml
+harness.rules: ## Regenerate the property-based-testing rule reference from the bundled rules.yaml
 	$(HARNESS) rules > $(RULE_REFERENCE)

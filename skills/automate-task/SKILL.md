@@ -3,14 +3,14 @@ name: automate-task
 description: >-
   Turns a task the user repeats into one Python script that is checked before anyone relies on it.
   Agrees a brief with the user (inputs, outputs, side effects, dry run, exit codes, packages,
-  schedule), writes it as a contract file, then enters the implement recipe at build with the script
-  checker among the check commands. Works in a uv project and in a folder with no project, where the
-  script declares its own dependencies.
+  schedule), writes it as a contract file, then enters the implementation-loop recipe at build with
+  the script checker among the check commands. Works in a uv project and in a folder with no
+  project, where the script declares its own dependencies.
 when_to_use: >-
   Use when the user wants a script for a task they do by hand or repeat: a data clean-up, file
   moves, a system check, an API pull, a CI or release step, a cloud inventory, or anything to run on
-  a schedule. Not for changing an existing project's code (use implement) and not for a one-off
-  command.
+  a schedule. Not for changing an existing project's code (use implementation-loop) and not for a
+  one-off command.
 argument-hint: "[task description]"
 allowed-tools:
   - Bash(worker-plan *)
@@ -87,7 +87,7 @@ When step 2 printed `git repository: yes`, write `.python-agent-tools/plan.yaml`
 
 A brief does not expand `${CLAUDE_SKILL_DIR}`. Write the absolute path of this skill's folder in place of the variable in every plan command and in `reuse`.
 
-Run `worker-plan check`, fix every problem it reports, and show the user the slice's files and its done check. The brief accepted in step 5 is the approval of this one-slice plan. Then follow `${CLAUDE_PLUGIN_ROOT}/skills/agents/implement/references/recipe.md` from `## Enter at build`. The contract stage is already done, so the recipe starts at build.
+Run `worker-plan check`, fix every problem it reports, and show the user the slice's files and its done check. The brief accepted in step 5 is the approval of this one-slice plan. Then follow `${CLAUDE_PLUGIN_ROOT}/skills/agents/implementation-loop/references/recipe.md` from `## Enter at build`. The contract stage is already done, so the recipe starts at build.
 
 **No git repository.** When step 2 printed `git repository: no`, the other `worker-plan` commands cannot run: each exits 2 with `PATH is not inside a git repository`. Write no plan and run no `worker-plan` command. Hand one `python-agent-tools:pip-squeak` a brief written by hand, with these lines: `Goal:`, `Files:`, `Conventions:` (always `plugin` here), `Check commands:` (the two script commands with the absolute path), `Contract file:`, `Behavior:` and `Done when:`. Then run the check commands yourself. Never run `git init` for the user; say the folder is not a repository and the plan was skipped.
 

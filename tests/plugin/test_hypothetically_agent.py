@@ -1,4 +1,4 @@
-"""Pin the hypothetically agent to the pytest-hypothesis skill and the harness it runs."""
+"""Pin the hypothetically agent to the property-based-testing skill and the harness it runs."""
 
 from typing import TYPE_CHECKING
 
@@ -13,7 +13,7 @@ if TYPE_CHECKING:
     from plugin.conftest import PluginInventory
     from plugin.frontmatter import Frontmatter
 
-SKILL_NAME = 'pytest-hypothesis'
+SKILL_NAME = 'property-based-testing'
 PLUGIN_ROOT_VARIABLE = 'CLAUDE_PLUGIN_ROOT'
 SKILL_DIR_VARIABLE = 'CLAUDE_SKILL_DIR'
 HARNESS_COMMAND = 'Bash(test-harness *)'
@@ -56,7 +56,7 @@ class TestHypotheticallyAgent:
 
 
 @pytest.mark.unit
-class TestPytestHypothesisSkill:
+class TestPropertyBasedTestingSkill:
     skill_directory = ('skills', 'agents', SKILL_NAME)
     listing_cap = 1_536
 
@@ -81,8 +81,7 @@ class TestPytestHypothesisSkill:
         assert skill_frontmatter.fields['disable-model-invocation'] == 'false'
 
     def test_skill_activates_on_conftest_files(self, skill_frontmatter: Frontmatter) -> None:
-        paths = {path.strip('"\'') for path in skill_frontmatter.lists['paths']}
-        assert '**/conftest.py' in paths
+        assert '**/conftest.py' in skill_frontmatter.lists['paths']
 
     def test_harness_is_the_only_allowed_command(self, skill_frontmatter: Frontmatter) -> None:
         assert skill_frontmatter.lists['allowed-tools'] == (HARNESS_COMMAND,)

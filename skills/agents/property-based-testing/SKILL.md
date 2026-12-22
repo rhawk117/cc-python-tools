@@ -1,7 +1,7 @@
 ---
-name: pytest-hypothesis
+name: property-based-testing
 license: MIT
-user-invocable: true
+user-invocable: false
 disable-model-invocation: false
 description: >-
   Write, review and migrate pytest suites built on Hypothesis property tests, check test code
@@ -25,7 +25,7 @@ allowed-tools:
   - Bash(test-harness *)
 ---
 
-# pytest with Hypothesis
+# Property-based testing
 
 A test earns its place by failing when the code is wrong. Properties state a claim over every value of a kind and let Hypothesis search for the counterexample; hand-written case tables stop where the author's imagination did. This skill writes tests that way, checks them with `test-harness check`, and measures them with `test-harness mutants` and `test-harness replay`.
 

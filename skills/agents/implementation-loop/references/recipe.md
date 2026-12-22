@@ -1,6 +1,6 @@
 # Implement recipe
 
-The stages of an implement run, and the steps other skills enter at. Each row names what the stage runs, the file it reads and the file it writes. A stage the user did not choose is skipped, and the stage after it reads what the table names in its place.
+The stages of an implementation-loop run, and the steps other skills enter at. Each row names what the stage runs, the file it reads and the file it writes. A stage the user did not choose is skipped, and the stage after it reads what the table names in its place.
 
 | Stage | Runs | Reads | Writes |
 | --- | --- | --- | --- |
@@ -24,7 +24,7 @@ Build runs the plan's `pip-squeak` slices. It reads the contract file, when ther
 
 ## Tests
 
-Tests runs the plan's `hypothetically` slices, in waves after the code they cover. It reads the contract file and the code build wrote, and writes the test files its slices name. The agent preloads `python-agent-tools:pytest-hypothesis`. Dispatch and verify follow under `## Enter at build`.
+Tests runs the plan's `hypothetically` slices, in waves after the code they cover. It reads the contract file and the code build wrote, and writes the test files its slices name. The agent preloads `python-agent-tools:property-based-testing`. Dispatch and verify follow under `## Enter at build`.
 
 ## Review
 
@@ -47,7 +47,7 @@ The steps below are written for any plan and for either writing agent, `pip-sque
 Run `worker-plan start`. Then, wave by wave:
 
 1. For each slice in the wave, run `worker-plan brief SLICE` and hand its output unchanged to the slice's agent. Slices in one wave run in parallel.
-2. Handle each report as `${CLAUDE_PLUGIN_ROOT}/skills/agents/implement/references/worker-reports.md` describes, and run `worker-plan scope --slice SLICE` for every slice that reports `done`.
+2. Handle each report as `${CLAUDE_PLUGIN_ROOT}/skills/agents/implementation-loop/references/worker-reports.md` describes, and run `worker-plan scope --slice SLICE` for every slice that reports `done`.
 3. Once the wave is in, dispatch one reader per slice of the next wave whose files or `reuse` names the last wave touched: "Do these names, signatures and behaviors still hold in the current code?", with the list from the brief. Correct the plan where they do not, and rerun `worker-plan check`.
 4. Start the next wave only when every slice it waits on is done. Slices that do not wait on a blocked slice carry on.
 

@@ -7,7 +7,10 @@ description: >-
   apart from what it inferred. Use it to fan out reading, one question per dispatch, for example
   what a test module asserts, which tests exercise a function, what state a class changes, where a
   name is defined or called, or what a config sets. It never edits files.
-tools: Read, Grep, Glob, Bash, mcp__plugin_python-agent-tools_python-facts-mcp__collect_python_facts, mcp__plugin_python-agent-tools_python-facts-mcp__map_python_calls, mcp__plugin_python-agent-tools_python-facts-mcp__check_citations
+tools: >-
+  Read, Grep, Glob, Bash, mcp__plugin_python-agent-tools_python-facts-mcp__collect_python_facts,
+  mcp__plugin_python-agent-tools_python-facts-mcp__map_python_calls,
+  mcp__plugin_python-agent-tools_python-facts-mcp__check_citations
 model: haiku
 effort: medium
 maxTurns: 30

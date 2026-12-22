@@ -1,4 +1,4 @@
-# test-harness configuration. See skills/agents/pytest-hypothesis/assets/property-tests.yaml for every key.
+# test-harness configuration. See skills/agents/property-based-testing/assets/property-tests.yaml for every key.
 
 tests:
   include: ['packages/*/tests/**/*.py', 'packages/*/src/*/testing/**/*.py', 'tests/**/*.py', 'conftest.py']

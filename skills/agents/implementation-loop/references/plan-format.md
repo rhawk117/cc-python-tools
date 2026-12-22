@@ -21,7 +21,7 @@
 | `stages` | no | top level: the stages the run agreed to, from `contract`, `build`, `tests` and `review` |
 | `contract_file` | no | top level: the contract file the contract stage wrote, such as `.python-agent-tools/contracts/NAME.md`; the slices' `behavior` follows its declarations |
 
-The implement recipe sets `conventions`, `check_commands` and `stages` and sets `contract_file` when the contract stage runs. `references/recipe.md` says which stage reads and writes which file.
+The implementation-loop recipe sets `conventions`, `check_commands` and `stages` and sets `contract_file` when the contract stage runs. `references/recipe.md` says which stage reads and writes which file.
 
 ```yaml
 goal: Store uploads in batches, one transaction per batch.

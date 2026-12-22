@@ -4,12 +4,13 @@ description: >-
   Reviews Python for maintainability with checked citations: asks for the scope and the conventions
   to follow, runs the project check and the checkers, sends snake-eyes agents for facts and one
   guido-says, writes one report under .python-agent-tools/reviews/, calls it finished only after
-  check_citations passes it, then asks which findings to fix and hands the picked ones to implement
-  as a work plan. Edits no project code.
+  check_citations passes it, then asks which findings to fix and hands the picked ones to
+  implementation-loop as a work plan. Edits no project code.
 when_to_use: >-
   Use when asked to review Python for maintainability, design smells or convention drift, for a
   branch diff, a path or the whole project, or before a change is built. Also usable as the last
-  stage of implement. Not for fixing code without picked findings and not for writing tests.
+  stage of implementation-loop. Not for fixing code without picked findings and not for writing
+  tests.
 argument-hint: "[--base REF | paths]"
 allowed-tools:
   - Bash(conventions *)
@@ -53,9 +54,9 @@ Take the scope from the request: `--base REF` for a branch diff, paths for a fol
 
 Use the `conventions` value only when the request or the stage that called this skill gives it. A `plan.yaml` left by an earlier run does not answer for this run. Otherwise ask with AskUserQuestion, recommended first, one sentence each:
 
-- `plugin-where-silent`: the project's instruction files decide wherever they speak, and this plugin's python-design rules decide where they are silent.
+- `plugin-where-silent`: the project's instruction files decide wherever they speak, and this plugin's tasteful-python rules decide where they are silent.
 - `project`: only the project's instruction files decide; this plugin's rules are not applied.
-- `plugin`: this plugin's python-design rules decide.
+- `plugin`: this plugin's tasteful-python rules decide.
 
 Take the contract file from the request, the calling stage or the user, the same way. When none of these names one, Glob `.python-agent-tools/contracts/*.md`; when that finds one, ask whether to judge against it, otherwise the contract is `none`.
 
@@ -65,7 +66,7 @@ Run `conventions scan [PATHS] [--base REF] --conventions CHOICE` before the firs
 
 ## 5. Readers
 
-Dispatch `python-agent-tools:snake-eyes` agents in parallel, one question each, written as `${CLAUDE_PLUGIN_ROOT}/skills/agents/implement/references/reader-questions.md` says. Each question names a few files and asks for facts with `path:line`: what a module holds, which functions and types mix concerns, what a changed behaviour touches and who calls it, and logic repeated across files. Ask for facts, not verdicts. When the scope needs more than about thirty readers, tell the user the count and offer a narrower scope first.
+Dispatch `python-agent-tools:snake-eyes` agents in parallel, one question each, written as `${CLAUDE_PLUGIN_ROOT}/skills/agents/implementation-loop/references/reader-questions.md` says. Each question names a few files and asks for facts with `path:line`: what a module holds, which functions and types mix concerns, what a changed behaviour touches and who calls it, and logic repeated across files. Ask for facts, not verdicts. When the scope needs more than about thirty readers, tell the user the count and offer a narrower scope first.
 
 ## 6. Review
 
@@ -92,7 +93,7 @@ Run `conventions report` and show its output unchanged. Then ask with AskUserQue
    - `stages`: follows the slices, `[build]` for `pip-squeak` slices, `[tests]` for test slices, `[build, tests]` for both;
    - `contract_file`: the contract path, only when there is a contract.
 4. Run `worker-plan check` and fix each problem it names until it passes.
-5. Hand the plan to `python-agent-tools:implement`, which starts at its build stage. Do not dispatch workers from this skill.
+5. Hand the plan to `python-agent-tools:implementation-loop`, which starts at its build stage. Do not dispatch workers from this skill.
 
 ## Done when
 

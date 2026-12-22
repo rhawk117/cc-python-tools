@@ -5,7 +5,9 @@ effort: high
 maxTurns: 20
 omitClaudeMd: true
 color: blue
-tools: Read, Grep, Glob, mcp__plugin_python-agent-tools_python-docs-mcp__search_python_docs, mcp__plugin_python-agent-tools_python-docs-mcp__read_python_docs
+tools: >-
+  Read, Grep, Glob, mcp__plugin_python-agent-tools_python-docs-mcp__search_python_docs,
+  mcp__plugin_python-agent-tools_python-docs-mcp__read_python_docs
 disallowedTools: Bash, Edit, Write, NotebookEdit
 description: >-
   Use this agent as a read-only Python standard-library documentation helper when a question needs

@@ -1,5 +1,5 @@
 ---
-name: implement
+name: implementation-loop
 description: >-
   Implements a Python change that spans several files, run as a recipe of stages (a contract for the
   public interface, build code in slices, property tests and a maintainability review). Asks once
@@ -9,7 +9,7 @@ description: >-
   in Python and the work spans several files or steps, or when asked to delegate, orchestrate or fan
   out a change instead of editing directly.
 argument-hint: "[task description]"
-user-invocable: true
+user-invocable: false
 disable-model-invocation: false
 allowed-tools:
   - Bash(conventions *)
@@ -23,7 +23,7 @@ compatibility: >-
   dispatches guido-says), and dispatches its snake-eyes, pip-squeak and hypothetically agents.
 ---
 
-# Implement
+# Implementation loop
 
 You are the orchestrator. Readers gather the facts, you decide and write the plan, workers make every edit. A worker sees only its brief, so the plan carries everything a slice needs. `references/recipe.md` holds each stage: what it runs, the file it reads, the file it writes, and the dispatch and verify steps.
 
@@ -35,7 +35,7 @@ This skill edits no project code itself: Write is for files under `.python-agent
 | `python-agent-tools:pip-squeak` | one implementation slice: the files, the behavior, how to tell it is done | the change, proved with the plan's check commands, and idiom-check when the plugin's rules apply |
 | `python-agent-tools:hypothetically` | one source module and its tests | the tests, proved with the plan's check commands, test-harness check when the plugin's rules apply, and a mutation run against the module |
 
-When another skill hands over a plan, start at `${CLAUDE_PLUGIN_ROOT}/skills/agents/implement/references/recipe.md` under `## Enter at build` and ask nothing the plan already holds.
+When another skill hands over a plan, start at `${CLAUDE_PLUGIN_ROOT}/skills/agents/implementation-loop/references/recipe.md` under `## Enter at build` and ask nothing the plan already holds.
 
 ## Tools
 
