@@ -3,6 +3,8 @@
 import asyncio
 import os
 from dataclasses import dataclass
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING, Literal
 
 import msgspec
@@ -10,7 +12,6 @@ import pytest
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
-    from pathlib import Path
 
     from _pytest.mark import ParameterSet
 
@@ -147,10 +148,13 @@ class TestShippedHooks:
         assert asking == DeclaredCommand(command=SHIPPED_LAUNCHER, args=('suppressions',))
         assert formatting == DeclaredCommand(command=SHIPPED_LAUNCHER, args=('format',))
 
-    def test_written_python_file_is_formatted(self, harness: HookHarness, module: Path) -> None:
-        reply = harness.run_hook('PostToolUse', 'Write', ToolInput(file_path=str(module)))
-        assert reply.additional_context == 'This file was automatically formatted.'
-        assert module.read_text(encoding='utf-8') == 'x = 1\n'
+    def test_written_python_file_is_formatted(self, harness: HookHarness) -> None:
+        with TemporaryDirectory(dir=harness.project) as folder:
+            module = Path(folder, 'module.py')
+            module.write_text('x=1\n', encoding='utf-8')
+            reply = harness.run_hook('PostToolUse', 'Write', ToolInput(file_path=str(module)))
+            assert reply.additional_context == 'This file was automatically formatted.'
+            assert module.read_text(encoding='utf-8') == 'x = 1\n'
 
     def test_added_suppression_asks(self, harness: HookHarness, module: Path) -> None:
         change = ToolInput(file_path=str(module), old_string='x=1', new_string=SUPPRESSED_LINE)

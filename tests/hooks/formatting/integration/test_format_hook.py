@@ -2,73 +2,32 @@
 
 import asyncio
 import json
-import os
 from dataclasses import dataclass
-from pathlib import Path
 from typing import TYPE_CHECKING
 
-import pytest
-from hypothesis import given, settings
+from hypothesis import example, given, settings
 from hypothesis import strategies as st
 from python_agent_hooks.formatting import FormatHandler
 from python_agent_hooks.payload import AskAnswer, ContextAnswer, HookInput, parse_hook_input
 
+from tests.hooks.formatting.projects import (
+    FORMATTED,
+    QUIET_END,
+    UNFORMATTED,
+    UV_RUFF_PROJECT,
+    assert_left_untouched,
+    create_bare_project,
+    create_project,
+    install_ruff_stand_in,
+)
+
 if TYPE_CHECKING:
+    from pathlib import Path
+
+    import pytest
     from python_agent_hooks.payload import HookAnswer
 
-LAUNCHER = Path(__file__).parents[4].joinpath('scripts', 'run-hook.sh')
-UNFORMATTED = 'value = {"a":1}\n'
-FORMATTED = "value = {'a': 1}\n"
-UV_RUFF_PROJECT = "[tool.uv]\n\n[tool.ruff.format]\nquote-style = 'single'\n"
-
-
-@dataclass(slots=True, kw_only=True, frozen=True)
-class CompletedHook:
-    exit_code: int | None
-    output: str
-    errors: str
-
-
-QUIET_END = CompletedHook(exit_code=0, output='', errors='')
-
-
-async def run_launcher(payload: bytes, environment: dict[str, str]) -> CompletedHook:
-    process = await asyncio.create_subprocess_exec(
-        LAUNCHER,
-        'format',
-        env=environment,
-        stdin=asyncio.subprocess.PIPE,
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.PIPE,
-    )
-    output, errors = await process.communicate(payload)
-    return CompletedHook(
-        exit_code=process.returncode,
-        output=output.decode(),
-        errors=errors.decode(),
-    )
-
-
-@dataclass(slots=True, kw_only=True, frozen=True)
-class HookProject:
-    root: Path
-
-    def write_source(self, name: str) -> Path:
-        source = self.root.joinpath(name)
-        source.write_text(UNFORMATTED, encoding='utf-8')
-        return source
-
-    def run_hook(self, source: Path, search_path: str | None = None) -> CompletedHook:
-        payload = {'tool_name': 'Write', 'tool_input': {'file_path': str(source)}}
-        environment = {**os.environ, 'CLAUDE_PROJECT_DIR': str(self.root)}
-        environment['PATH'] = os.environ['PATH'] if search_path is None else search_path
-        return asyncio.run(run_launcher(json.dumps(payload).encode(), environment))
-
-
-def create_project(factory: pytest.TempPathFactory, pyproject: str) -> HookProject:
-    root = factory.mktemp('project')
-    root.joinpath('pyproject.toml').write_text(pyproject, encoding='utf-8')
-    return HookProject(root=root)
+    from tests.hooks.formatting.projects import HookProject
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -86,12 +45,10 @@ def create_status_run(status: int) -> FailedRun:
     return FailedRun(script=f'exit {status}', exit_code=status)
 
 
-def create_uv_stand_in(factory: pytest.TempPathFactory, script: str) -> Path:
-    directory = factory.mktemp('bin')
-    stand_in = directory.joinpath('uv')
-    stand_in.write_text(f'#!/bin/sh\n{script}\n', encoding='utf-8')
-    stand_in.chmod(0o755)
-    return directory
+def create_stand_in_project(factory: pytest.TempPathFactory, script: str) -> HookProject:
+    project = create_bare_project(factory, UV_RUFF_PROJECT)
+    install_ruff_stand_in(project.root, f'#!/bin/sh\n{script}\n')
+    return project
 
 
 class TestFailedRun:
@@ -100,36 +57,27 @@ class TestFailedRun:
         st.integers(min_value=1, max_value=255).map(create_status_run),
     )
 
-    def format_with_stand_in(
-        self, factory: pytest.TempPathFactory, project: HookProject, script: str
-    ) -> HookAnswer | None:
-        source = project.write_source('module.py')
+    def format_source(self, project: HookProject, source: Path) -> HookAnswer | None:
         handler = FormatHandler(project_dir=project.root)
-        with pytest.MonkeyPatch.context() as patch:
-            patch.setenv('PATH', str(create_uv_stand_in(factory, script)))
-            return asyncio.run(handler.handle(HookInput(file_path=str(source))))
+        return asyncio.run(handler.handle(HookInput(file_path=str(source))))
 
     @settings(deadline=None)
     @given(run=failed_runs)
     def test_unchanged_file_reports_the_failure(
         self, tmp_path_factory: pytest.TempPathFactory, *, run: FailedRun
     ) -> None:
-        project = create_project(tmp_path_factory, UV_RUFF_PROJECT)
-        answer = self.format_with_stand_in(tmp_path_factory, project, run.script)
+        project = create_stand_in_project(tmp_path_factory, run.script)
+        answer = self.format_source(project, project.write_source('module.py'))
         failure = f'ruff format exited {run.exit_code}: no error output'
         assert answer == ContextAnswer(additional_context=failure)
 
     def test_unreadable_file_reports_the_failure(
         self, tmp_path_factory: pytest.TempPathFactory
     ) -> None:
-        project = create_project(tmp_path_factory, UV_RUFF_PROJECT)
+        project = create_stand_in_project(tmp_path_factory, 'exit 2')
         source = project.write_source('module.py')
         source.chmod(0o000)
-        handler = FormatHandler(project_dir=project.root)
-        with pytest.MonkeyPatch.context() as patch:
-            patch.setenv('PATH', str(create_uv_stand_in(tmp_path_factory, 'exit 2')))
-            answer = asyncio.run(handler.handle(HookInput(file_path=str(source))))
-
+        answer = self.format_source(project, source)
         assert answer == ContextAnswer(additional_context='ruff format exited 2: no error output')
 
 
@@ -151,13 +99,7 @@ class TestFormatHook:
         '[tool.uv]\n\n[tool.black]\n',
         '',
     ))
-
-    def assert_left_untouched(self, project: HookProject, name: str) -> None:
-        __tracebackhide__ = True
-        source = project.write_source(name)
-        completed = project.run_hook(source)
-        assert completed == QUIET_END
-        assert source.read_text(encoding='utf-8') == UNFORMATTED
+    black_with_ruff_lint = '[tool.uv]\n\n[tool.black]\n\n[tool.ruff.lint]\nselect = ["E"]\n'
 
     def test_python_file_is_formatted_by_the_project_settings(
         self, tmp_path_factory: pytest.TempPathFactory
@@ -184,14 +126,15 @@ class TestFormatHook:
     def test_other_file_is_left_untouched(
         self, tmp_path_factory: pytest.TempPathFactory, *, name: str
     ) -> None:
-        self.assert_left_untouched(create_project(tmp_path_factory, UV_RUFF_PROJECT), name)
+        assert_left_untouched(create_project(tmp_path_factory, UV_RUFF_PROJECT), name)
 
     @settings(deadline=None)
     @given(pyproject=other_projects)
+    @example(pyproject=black_with_ruff_lint).via('black formats, ruff only lints')
     def test_project_without_uv_or_ruff_is_left_untouched(
         self, tmp_path_factory: pytest.TempPathFactory, *, pyproject: str
     ) -> None:
-        self.assert_left_untouched(create_project(tmp_path_factory, pyproject), 'module.py')
+        assert_left_untouched(create_project(tmp_path_factory, pyproject), 'module.py')
 
     def test_missing_uv_ends_quietly(self, tmp_path_factory: pytest.TempPathFactory) -> None:
         project = create_project(tmp_path_factory, UV_RUFF_PROJECT)

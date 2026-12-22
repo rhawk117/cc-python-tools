@@ -16,6 +16,8 @@ if TYPE_CHECKING:
     from python_agent_hooks.payload import HookAnswer, HookInput
 
 FORMATTER = 'ruff'
+ENVIRONMENT_VARIABLE = 'UV_PROJECT_ENVIRONMENT'
+ENVIRONMENT_NAME = '.venv'
 COLOR_VARIABLES = frozenset({'CLICOLOR_FORCE', 'FORCE_COLOR'})
 
 
@@ -50,21 +52,40 @@ def read_content(path: Path) -> bytes:
         return b''
 
 
-async def run_ruff_format(project_dir: Path, path: Path) -> CompletedFormat:
-    process = await asyncio.create_subprocess_exec(
-        'uv',
-        'run',
-        '--quiet',
-        FORMATTER,
-        'format',
-        '--exit-non-zero-on-format',
-        '--',
-        str(path),
-        cwd=project_dir,
-        env=create_plain_environment(os.environ),
-        stdout=asyncio.subprocess.DEVNULL,
-        stderr=asyncio.subprocess.PIPE,
-    )
+def find_project_environment(project_dir: Path) -> Path | None:
+    if configured := os.environ.get(ENVIRONMENT_VARIABLE):
+        return project_dir.joinpath(configured)
+
+    folders = (project_dir, *project_dir.parents)
+    candidates = (folder.joinpath(ENVIRONMENT_NAME) for folder in folders)
+    return next((candidate for candidate in candidates if candidate.is_dir()), None)
+
+
+def find_ruff_executable(project_dir: Path) -> Path | None:
+    if not (environment := find_project_environment(project_dir)):
+        return None
+
+    executable = environment.joinpath('bin', FORMATTER)
+    return executable if executable.is_file() else None
+
+
+async def run_ruff_format(project_dir: Path, ruff: Path, path: Path) -> CompletedFormat | None:
+    try:
+        process = await asyncio.create_subprocess_exec(
+            ruff,
+            'format',
+            '--force-exclude',
+            '--exit-non-zero-on-format',
+            '--',
+            str(path),
+            cwd=project_dir,
+            env=create_plain_environment(os.environ),
+            stdout=asyncio.subprocess.DEVNULL,
+            stderr=asyncio.subprocess.PIPE,
+        )
+    except OSError:
+        return None
+
     _, errors = await process.communicate()
     return CompletedFormat(
         exit_code=process.returncode or 0,
@@ -82,15 +103,25 @@ class FormatHandler:
         toolchain = read_toolchain(self.project_dir)
         return toolchain.uv and FORMATTER in toolchain.formatters
 
+    def covers(self, path: Path) -> bool:
+        if path.suffix not in self.options.python_suffixes or not self.uses_ruff:
+            return False
+
+        target = self.project_dir.joinpath(path).resolve()
+        return target.is_relative_to(self.project_dir.resolve())
+
     async def handle(self, hook_input: HookInput) -> HookAnswer | None:
         path = Path(hook_input.file_path)
-        if path.suffix not in self.options.python_suffixes or not self.uses_ruff:
+        if not self.covers(path):
+            return None
+
+        if not (ruff := find_ruff_executable(self.project_dir)):
             return None
 
         target = self.project_dir.joinpath(path)
         content = read_content(target)
-        formatting = await run_ruff_format(self.project_dir, path)
-        if not formatting.exit_code:
+        formatting = await run_ruff_format(self.project_dir, ruff, path)
+        if not formatting or not formatting.exit_code:
             return None
 
         changed = read_content(target) != content
