@@ -1,2 +1,98 @@
-# cc-python-tools
-My personal python claude code harness and skills.
+# python-agent-tools
+
+A Claude Code plugin for working on Python code. It adds skills that write, review and test
+Python through small worker agents, hooks that ask before risky edits and commands, and MCP
+servers for standard library documentation and facts about your code.
+
+## Requirements
+
+- [uv](https://docs.astral.sh/uv/), installed and on your `PATH`, and git. The plugin's tools
+  require Python 3.14 or newer.
+- A project managed by uv: it has a `uv.lock`, a `uv.toml` or a `[tool.uv]` table. Elsewhere,
+  `worker-plan project`, which `implement`, `review-python`, `enforce-conventions` and
+  `upgrade-tests` run first, stops them with this message:
+
+```text
+worker-plan: only uv projects are supported: <root> has no uv.lock, uv.toml or [tool.uv] table; run `uv lock` there to create uv.lock
+```
+
+`automate-task` also works in a folder with no project.
+
+## Install
+
+Load a checkout of this repository, where `PATH` is its folder:
+
+```sh
+claude --plugin-dir PATH
+```
+
+## Skills
+
+| Skill | What it does | Use it when |
+| --- | --- | --- |
+| `python-agent-tools:implement` | Plans a change in slices and dispatches worker agents to make it | A change spans several files or steps |
+| `python-agent-tools:design-contract` | Agrees public types, signatures and errors with you and writes them to a contract file, editing no code | Rules or expected failures must be settled before coding |
+| `python-agent-tools:review-python` | Reviews maintainability, writes a report with checked citations and plans the fixes you pick | You want a diff, a path or the project reviewed |
+| `python-agent-tools:enforce-conventions` | Finds breaches of the checkers and your instruction files and fixes the ones you pick | You want code or tests brought in line with house rules |
+| `python-agent-tools:upgrade-tests` | Plans and carries out a test suite upgrade in tiny slices, measured by mutation testing | A suite is slow, flaky, brittle or misses bugs |
+| `python-agent-tools:automate-task` | Turns a repeated task into one checked Python script with its own dependencies | You do something by hand again and again |
+| `python-agent-tools:python-design` | Design rules, templates and the `idiom-check` command | Writing, reviewing or refactoring Python |
+| `python-agent-tools:pytest-hypothesis` | Hypothesis-first testing rules and the `test-harness` command | Writing or judging pytest tests |
+
+## How a change runs
+
+`implement` runs a recipe of stages and asks which ones to run:
+
+1. **contract**: agree the public interface first.
+2. **build**: workers write the code, one slice each.
+3. **tests**: property tests for the code that was built.
+4. **review**: a maintainability review, with the findings you pick fixed.
+
+`implement`, `review-python`, `enforce-conventions`, `upgrade-tests` and `automate-task` also
+ask which conventions to follow. They ask on every run and never carry the answer over to the
+next one (`automate-task` outside a project uses `plugin` without asking):
+
+- `plugin-where-silent`: your project's instruction files decide wherever they speak, and the
+  plugin's python-design rules decide where they are silent.
+- `project`: only your project's instruction files decide; the plugin's rules are not applied.
+- `plugin`: the plugin's python-design rules decide.
+
+## Hooks
+
+| Hook | When it runs | What it does | Asks? |
+| --- | --- | --- | --- |
+| `suppressions` | Before a Write or Edit of a `.py` or `.pyi` file | Checks for an added `noqa`, `type: ignore` or `ty: ignore` | Yes |
+| `settings` | Before a Write or Edit of `pyproject.toml`, `ruff.toml`, `.ruff.toml`, `ty.toml` or `pytest.toml` | Checks for changed dependencies or uv, ruff, ty or pytest settings, and for TOML it cannot parse | Yes |
+| `shell` | Before a Bash command | Catches `uv add` and `uv remove`; in a uv project, tells Claude to use `uv run python` instead of bare `python` | For `uv add` and `uv remove` |
+| `format` | After a Write or Edit of a `.py` or `.pyi` file | Runs `ruff format` in a uv project that uses ruff | No |
+
+Limits to know about:
+
+- A hook that asks refuses the edit or command when nobody can answer, as in an unattended run.
+- The hooks start uv on every Write and Edit and on every Bash command, Python or not.
+- A missing uv turns the hooks off silently.
+
+## Agents
+
+- `peptalk`: answers standard library questions from the official documentation.
+- `python-reader`: answers one question about your code with `path:line` facts.
+- `python-reviewer`: judges those facts and returns maintainability findings.
+- `python-worker`: writes one scoped piece of Python and checks it.
+- `property-test-writer`: writes Hypothesis property tests for one module.
+- `test-rewriter`: makes one small change to one test file.
+
+## MCP servers
+
+- `python-docs-mcp`: `search_python_docs`, `read_python_docs`.
+- `python-facts-mcp`: `collect_python_facts`, `map_python_calls`, `check_citations`.
+
+## Working files
+
+Plans, contracts and review reports go to `.python-agent-tools/` in your project. The folder
+ignores itself in git.
+
+## Development
+
+`make setup` prepares a checkout, `make check` lints and tests, and `make quality` runs every
+hook and the tests of CI's quality job. See [.claude/CLAUDE.md](.claude/CLAUDE.md) for the
+rest.
