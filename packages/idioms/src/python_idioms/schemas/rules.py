@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Literal
 import msgspec
 import msgspec.yaml
 
-from python_idioms.core.exception import InvalidCatalogError
+from python_idioms.core.exception import InvalidCatalogError, UnreadableCatalogError
 
 if TYPE_CHECKING:
     from importlib.resources.abc import Traversable
@@ -46,3 +46,6 @@ def load_catalog[RuleT](
         return msgspec.yaml.decode(rules_file.read_bytes(), type=catalog_type)
     except msgspec.MsgspecError as error:
         raise InvalidCatalogError(rules_file=rules_file, reason=str(error)) from error
+    except OSError as error:
+        reason = error.strerror or str(error)
+        raise UnreadableCatalogError(rules_file=rules_file, reason=reason) from error

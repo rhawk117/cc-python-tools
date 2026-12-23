@@ -69,3 +69,23 @@ class TestCustomCatalog:
         exit_code = main(['--rules', str(rules_path), 'table'], streams=captured.streams)
         assert exit_code == 2
         assert 'patterns' in captured.stderr.getvalue()
+
+    def assert_unreadable_rules_refused(self, rules_path: Path, captured: CapturedStreams) -> None:
+        exit_code = main(['--rules', str(rules_path), 'table'], streams=captured.streams)
+        error_text = captured.stderr.getvalue()
+        assert exit_code == 2
+        assert str(rules_path) in error_text
+        assert len(error_text.splitlines()) == 1
+        assert 'Traceback' not in error_text
+
+    @pytest.mark.regression
+    def test_a_missing_rules_file_is_refused(
+        self, tmp_path: Path, captured: CapturedStreams
+    ) -> None:
+        self.assert_unreadable_rules_refused(tmp_path.joinpath('absent.yaml'), captured)
+
+    @pytest.mark.regression
+    def test_a_folder_given_as_rules_is_refused(
+        self, tmp_path: Path, captured: CapturedStreams
+    ) -> None:
+        self.assert_unreadable_rules_refused(tmp_path, captured)

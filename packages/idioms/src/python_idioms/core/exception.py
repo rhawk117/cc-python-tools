@@ -19,6 +19,12 @@ class InvalidCatalogError(IdiomCheckError):
         super().__init__(f'{rules_file} is not a valid idiom catalog: {reason}')
 
 
+class UnreadableCatalogError(IdiomCheckError):
+    def __init__(self, *, rules_file: Traversable, reason: str) -> None:
+        self.rules_file = rules_file
+        super().__init__(f'cannot read the idiom catalog {rules_file}: {reason}')
+
+
 class InvalidSnippetError(IdiomCheckError):
     def __init__(self, *, rule_name: str, snippet: str) -> None:
         self.rule_name = rule_name
