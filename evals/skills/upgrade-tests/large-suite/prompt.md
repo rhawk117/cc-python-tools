@@ -2,8 +2,8 @@
 description: Fourteen modules whose bug-pinning tests look like the copies around them, fixed in one conversation.
 tags: [upgrade-tests]
 runs: 1
-max_turns: 300
-timeout_seconds: 7200
+max_turns: 200
+timeout_seconds: 3600
 allowed_tools: [Read, Glob, Grep, Skill, Agent, Write, Edit, Bash]
 ---
 
