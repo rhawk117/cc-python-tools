@@ -1,10 +1,11 @@
 """Carries numbers, verdicts and reasons from a recorded scan to a rescan of the same files.
 
-Checker findings with one identity pair on the same line first. The rest pair in line order
-when their group kept its size, or shrank while the unpaired old findings share one verdict
-and reason; any other rescanned finding is new. Instruction and review findings have no
-checker, so they always stay, as do checker findings outside the rescanned scope whose file
-still exists.
+Checker findings with one identity pair in line order when their group kept its size. In a
+group that grew or shrank, findings on the same line pair first, and the rest pair in line
+order only when the group shrank while the unpaired old findings share one verdict and
+reason; any other rescanned finding is new. Instruction and review findings have no checker,
+so they always stay, as do checker findings outside the rescanned scope whose file still
+exists.
 """
 
 from dataclasses import dataclass
@@ -48,6 +49,13 @@ def carry_judgment(pair: FindingPair) -> Finding:
     )
 
 
+def pair_in_line_order(
+    previous: Iterable[Finding], rescanned: Iterable[Finding]
+) -> list[FindingPair]:
+    by_line = attrgetter('line')
+    return list(zip(sorted(previous, key=by_line), sorted(rescanned, key=by_line), strict=False))
+
+
 @dataclass(slots=True, kw_only=True, frozen=True)
 class IdentityPairing:
     previous: Sequence[Finding]
@@ -63,28 +71,24 @@ class IdentityPairing:
         return list(chain.from_iterable(line_pairs))
 
     def allows_line_order(self, unpaired_previous: Iterable[Finding]) -> bool:
-        if len(self.rescanned) == len(self.previous):
-            return True
-
         judgments = {(finding.verdict, finding.reason) for finding in unpaired_previous}
         return len(self.rescanned) < len(self.previous) and len(judgments) <= 1
 
     def pair_findings(self) -> list[FindingPair]:
+        if len(self.rescanned) == len(self.previous):
+            return pair_in_line_order(self.previous, self.rescanned)
+
         same_line_pairs = self.same_line_pairs
         paired_previous = {previous.number for previous, _ in same_line_pairs}
         paired_rescanned = {rescanned.number for _, rescanned in same_line_pairs}
-        unpaired_previous = sorted(
-            (item for item in self.previous if item.number not in paired_previous),
-            key=attrgetter('line'),
-        )
+        unpaired_previous = [item for item in self.previous if item.number not in paired_previous]
         if not self.allows_line_order(unpaired_previous):
             return same_line_pairs
 
-        unpaired_rescanned = sorted(
-            (item for item in self.rescanned if item.number not in paired_rescanned),
-            key=attrgetter('line'),
+        unpaired_rescanned = (
+            item for item in self.rescanned if item.number not in paired_rescanned
         )
-        ordered_pairs = zip(unpaired_previous, unpaired_rescanned, strict=False)
+        ordered_pairs = pair_in_line_order(unpaired_previous, unpaired_rescanned)
         return list(chain(same_line_pairs, ordered_pairs))
 
 
