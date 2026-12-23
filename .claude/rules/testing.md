@@ -159,7 +159,7 @@ markers = [
 
 ```python
 @given(upload=st.builds(Upload))
-def test_description_starts_with_the_filename(upload: Upload) -> None:
+def test_description_starts_with_the_filename(*, upload: Upload) -> None:
     assert describe_upload(upload).startswith(upload.filename)
 ```
 

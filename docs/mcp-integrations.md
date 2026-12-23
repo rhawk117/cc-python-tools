@@ -41,7 +41,7 @@ Claude Code changes major behaviour.
   (`server.py:739`) registers the one `completion/complete` handler, called with
   `(ref, argument, context)`. See `packages/docs/tests/server/e2e/test_resources.py`.
 - **Confirmed:** `ToolAnnotations(read_only_hint=True, idempotent_hint=True, open_world_hint=True)`
-  (`READ_ONLY_REMOTE`, `packages/docs/src/python_docs_mcp/app.py:41`) serializes as
+  (`READ_ONLY_REMOTE`, `packages/docs/src/python_docs_mcp/app.py:42`) serializes as
   `readOnlyHint`, `idempotentHint` and `openWorldHint`. Checked on 2026-11-25 with
   `ToolAnnotations(...).model_dump(by_alias=True, exclude_none=True)`, which printed
   `{'readOnlyHint': True, 'idempotentHint': True, 'openWorldHint': True}`.
