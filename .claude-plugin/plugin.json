@@ -3,7 +3,7 @@
   "name": "python-agent-tools",
   "displayName": "python-agent-tools",
   "version": "0.1.0",
-  "description": "Python tooling for agentic coding in Claude Code: MCP servers for stdlib docs and code facts, the tasteful-python and property-based-testing skills with idiom-check and test-harness, the implementation-loop, design-contract, review-python, automate-task, enforce-conventions and upgrade-tests skills with reader and worker agents, and hooks that ask before suppressions, settings or uv dependency changes and format with ruff.",
+  "description": "Python tooling for agentic coding in Claude Code: MCP servers for stdlib docs and code facts, the tasteful-python and property-based-testing skills with idiom-check and test-harness, the workflow, implementation-loop, design-contract, review-python, automate-task, enforce-conventions and upgrade-tests skills with reader and worker agents, and hooks that ask before suppressions, settings or uv dependency changes and format with ruff.",
   "homepage": "https://github.com/rhawk117/cc-python-tools",
   "repository": "https://github.com/rhawk117/cc-python-tools",
   "author": {

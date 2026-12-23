@@ -223,6 +223,9 @@ __marimo__/
 # Worktrees of isolated agents
 /.claude/worktrees/
 
+# Plugin eval reports
+/evals/results/
+
 # Claude Code sandbox mount points
 /.bash_profile
 /.bashrc

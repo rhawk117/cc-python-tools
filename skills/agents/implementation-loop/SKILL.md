@@ -57,7 +57,9 @@ Exit 2 from any command means it could not run: report its message and stop.
 
 Run `worker-plan project` first. On exit 2, show its one line unchanged and stop. On success, keep the check commands it prints and any `missing: KIND` line for the plan and the report.
 
-Settle what done means before reading code: the behavior wanted, where it lives, and the command that proves it. Then ask once, with one AskUserQuestion call that holds:
+When `python-agent-tools:workflow` started this run, its opening dialog already settled the conventions, the stages and what done means. Take them from it and go to section 2 without asking again.
+
+Otherwise, settle what done means before reading code: the behavior wanted, where it lives, and the command that proves it. Then ask once, with one AskUserQuestion call that holds:
 
 - **Conventions**, recommended first, one line each:
 

@@ -42,6 +42,7 @@ claude --plugin-dir PATH
 
 | Skill | What it does | Use it when |
 | --- | --- | --- |
+| `python-agent-tools:workflow` | Takes any Python task, asks how deep to go (Light, Standard or Heavy) and runs it to a final report, handing scripts, audits, reviews and suite upgrades to the skill that fits | You have a task and do not want to pick a skill. Only you can start it, by name |
 | `python-agent-tools:design-contract` | Agrees public types, signatures and errors with you and writes them to a contract file, editing no code | Rules or expected failures must be settled before coding |
 | `python-agent-tools:review-python` | Reviews maintainability, writes a report with checked citations and plans the fixes you pick | You want a diff, a path or the project reviewed |
 | `python-agent-tools:enforce-conventions` | Finds breaches of the checkers and your instruction files and fixes the ones you pick | You want code or tests brought in line with house rules |
@@ -61,8 +62,9 @@ fits, and the plugin's agents preload all but the first:
 
 ## How a change runs
 
-To start one, describe the change to Claude. `implementation-loop` runs a recipe of stages and
-asks which ones to run:
+To start one, run `/python-agent-tools:workflow` with the task, or describe the change to Claude.
+`implementation-loop` runs a recipe of stages. `workflow` picks them from the depth you choose;
+without it, `implementation-loop` asks which ones to run:
 
 1. **contract**: agree the public interface first.
 2. **build**: workers write the code in their own git worktrees, a few slices each.
