@@ -14,6 +14,7 @@ if TYPE_CHECKING:
 
 check_commands = st.from_regex(r'uv run [a-z]{1,8}', fullmatch=True)
 contract_paths = st.from_regex(r'docs/[a-z]{1,8}\.md', fullmatch=True)
+repository_roots = st.from_regex(r'/repos/[a-z]{1,8}', fullmatch=True).map(Path)
 
 
 @st.composite
@@ -31,9 +32,13 @@ def plans_with_choices(draw: st.DrawFn) -> PlannedWork:
 
 class TestBriefWriter:
     def find_unstated_texts(
-        self, plan: PlannedWork, expected: Iterable[tuple[WorkSlice, str]]
+        self,
+        plan: PlannedWork,
+        expected: Iterable[tuple[WorkSlice, str]],
+        *,
+        root: Path | None = None,
     ) -> set[tuple[str, str]]:
-        brief_writer = BriefWriter(plan=plan)
+        brief_writer = BriefWriter(plan=plan, root=root)
         return {
             (work_slice.name, text)
             for work_slice, text in expected
@@ -60,10 +65,21 @@ class TestBriefWriter:
         commands = product(plan.slices, plan.check_commands)
         assert not self.find_unstated_texts(plan, commands)
 
-    @given(plan=plans_with_choices())
-    def test_a_brief_names_the_contract_file(self, *, plan: PlannedWork) -> None:
-        contracts = product(plan.slices, [f'Contract file: {plan.contract_file}.'])
-        assert not self.find_unstated_texts(plan, contracts)
+    @given(plan=plans_with_choices(), root=repository_roots)
+    def test_a_brief_names_a_contract_file_of_the_plan_from_the_root(
+        self, *, plan: PlannedWork, root: Path
+    ) -> None:
+        contracts = product(plan.slices, [f'Contract file: {root}/{plan.contract_file}.'])
+        assert not self.find_unstated_texts(plan, contracts, root=root)
+
+    @given(plan=plans_with_choices(), root=repository_roots, folder=repository_roots)
+    def test_a_brief_keeps_an_absolute_contract_path(
+        self, *, plan: PlannedWork, root: Path, folder: Path
+    ) -> None:
+        contract = f'{folder}/contract.md'
+        rewritten = msgspec.structs.replace(plan, contract_file=contract)
+        contracts = product(rewritten.slices, [f'Contract file: {contract}.'])
+        assert not self.find_unstated_texts(rewritten, contracts, root=root)
 
     @given(plan=ordered_plans())
     def test_a_plan_without_a_recorded_choice_says_so(self, *, plan: PlannedWork) -> None:

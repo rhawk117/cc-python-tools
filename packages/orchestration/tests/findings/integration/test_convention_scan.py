@@ -1,5 +1,6 @@
 from collections import Counter
 from dataclasses import dataclass
+from string import capwords
 from typing import TYPE_CHECKING
 
 import pytest
@@ -57,11 +58,12 @@ class ParametrizedModule:
     def source(self) -> str:
         header = ['import pytest', *[''] * self.preamble]
         if self.in_class:
-            header.append(f'class Test{self.name.title()}:')
+            header.append(f'class Test{capwords(self.name)}:')
 
+        receiver = 'self, ' if self.in_class else ''
         body = [
             f'{self.indent}{self.decorator}{self.padding}',
-            f'{self.indent}def test_{self.name}({"self, " if self.in_class else ""}{self.name}):',
+            f'{self.indent}def test_{self.name}({receiver}{self.name}):',
             f'{self.indent}    assert {self.name}',
         ]
         return '\n'.join([*header, *body, ''])
@@ -75,8 +77,8 @@ parametrized_modules = st.builds(
     name=identifiers,
     padding=st.sampled_from(('', '  ', '\t')),
 )
-last_item_modules = identifiers.map(
-    lambda name: f'def test_last({name}):\n    assert {name}[len({name}) - 1]\n'
+last_item_modules = st.builds(
+    'def test_last({0}):\n    assert {0}[len({0}) - 1]\n'.format, identifiers
 )
 unparsable_modules = st.builds(
     '{}{}\n'.format,
@@ -158,6 +160,15 @@ class TestFilesUnderTests:
         }
         assert matched == {(self.path, module.decorator), (self.other_path, other.decorator)}
 
+    @given(module=parametrized_modules)
+    def test_a_source_file_gets_no_finding_from_the_test_rules(
+        self, tmp_path_factory: pytest.TempPathFactory, *, module: ParametrizedModule
+    ) -> None:
+        files = {self.path: module.source, 'src/demo/generated.py': module.source}
+        scanned = scan_written_files(tmp_path_factory, files)
+        flagged = {finding.path for finding in scanned.findings if finding.source == 'test-idioms'}
+        assert flagged == {self.path}
+
     @given(source=unparsable_modules)
     def test_a_test_file_that_does_not_parse_is_reported_once(
         self, tmp_path_factory: pytest.TempPathFactory, *, source: str
@@ -181,6 +192,18 @@ class TestFilesUnderTests:
         }
         scanned = scan_written_files(tmp_path_factory, files, 'project')
         assert scanned.findings == ()
+
+
+class TestRecordedChoice:
+    choices = st.sampled_from((None, 'project', 'plugin', 'plugin-where-silent'))
+
+    @given(conventions=choices)
+    def test_the_record_carries_the_conventions_choice_of_the_scanner(
+        self, tmp_path_factory: pytest.TempPathFactory, *, conventions: ConventionChoice | None
+    ) -> None:
+        files = {'src/demo/urls.py': 'URLS = ()\n'}
+        scanned = scan_written_files(tmp_path_factory, files, conventions)
+        assert scanned.conventions == conventions
 
 
 class TestConventionChoice:

@@ -1,7 +1,9 @@
-from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from dataclasses import dataclass, field
+from itertools import chain
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 import pygit2
+import pytest
 from hypothesis import example, given
 from hypothesis import strategies as st
 from test_harness.testing.repositories import SampleRepository
@@ -10,9 +12,7 @@ from worker_orchestration.core.exception import MissingBaselineCommitError
 from worker_orchestration.schemas.snapshot import DELETED, WorktreeSnapshot
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
-
-    import pytest
+    from collections.abc import Iterable, Iterator
 
 
 class TestSnapshots:
@@ -66,48 +66,76 @@ class TestDiscovery:
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
+class Checkout:
+    sample: SampleRepository
+    files: dict[str, str] = field(default_factory=dict)
+    committed: dict[str, str] = field(default_factory=dict)
+
+
+@runtime_checkable
+class Step(Protocol):
+    def apply(self, checkout: Checkout) -> None: ...
+
+
+@dataclass(slots=True, kw_only=True, frozen=True)
 class Write:
     path: str
     content: str
+
+    def apply(self, checkout: Checkout) -> None:
+        checkout.sample.write_files({self.path: self.content})
+        checkout.files[self.path] = self.content
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
 class Delete:
     path: str
 
+    def apply(self, checkout: Checkout) -> None:
+        checkout.sample.root.joinpath(self.path).unlink(missing_ok=True)
+        checkout.files.pop(self.path, None)
+
 
 @dataclass(slots=True, kw_only=True, frozen=True)
 class Commit:
-    pass
+    def apply(self, checkout: Checkout) -> None:
+        index = checkout.sample.repository.index
+        root = checkout.sample.root
+        gone = [entry.path for entry in index if not root.joinpath(entry.path).exists()]
+        for path in gone:
+            index.remove(path)
+        checkout.sample.commit_files('change', {})
+        checkout.committed.clear()
+        checkout.committed.update(checkout.files)
 
-
-Step = Write | Delete | Commit
 
 STATE_PATH = '.python-agent-tools/plan.yaml'
-# The last path shares the state folder's name as a prefix and is an ordinary file.
 PATHS = ('a.py', 'src/b.py', STATE_PATH, '.python-agent-tools.md')
 
+paths = st.sampled_from(PATHS)
+contents = st.sampled_from(('one\n', 'two\n', ''))
+committed_files = st.dictionaries(paths, contents)
+step_lists = st.lists(
+    st.one_of(
+        st.builds(Write, path=paths, content=contents),
+        st.builds(Delete, path=paths),
+        st.just(Commit()),
+    ),
+    max_size=6,
+)
 
-def commit_everything(sample: SampleRepository) -> None:
-    index = sample.repository.index
-    gone = [entry.path for entry in index if not sample.root.joinpath(entry.path).exists()]
-    for path in gone:
-        index.remove(path)
-    sample.commit_files('change', {})
 
-
-def apply_steps(sample: SampleRepository, files: dict[str, str], steps: Sequence[Step]) -> None:
-    """Run the steps in the repository and keep `files` as the model of what is on disk."""
+def apply_steps(checkout: Checkout, steps: Iterable[Step]) -> None:
     for step in steps:
-        match step:
-            case Write(path=path, content=content):
-                sample.write_files({path: content})
-                files[path] = content
-            case Delete(path=path):
-                sample.root.joinpath(path).unlink(missing_ok=True)
-                files.pop(path, None)
-            case Commit():
-                commit_everything(sample)
+        step.apply(checkout)
+
+
+def create_checkout(tmp_path_factory: pytest.TempPathFactory) -> Checkout:
+    return Checkout(sample=SampleRepository.create(tmp_path_factory.mktemp('repo')))
+
+
+def create_writes(files: dict[str, str]) -> Iterator[Step]:
+    return (Write(path=path, content=content) for path, content in files.items())
 
 
 def discover_workspace(sample: SampleRepository) -> GitWorkspace:
@@ -117,19 +145,7 @@ def discover_workspace(sample: SampleRepository) -> GitWorkspace:
 
 
 class TestChangesSinceABaseline:
-    paths = st.sampled_from(PATHS)
-    contents = st.sampled_from(('one\n', 'two\n', ''))
-    committed_files = st.dictionaries(paths, contents)
-    steps = st.lists(
-        st.one_of(
-            st.builds(Write, path=paths, content=contents),
-            st.builds(Delete, path=paths),
-            st.just(Commit()),
-        ),
-        max_size=6,
-    )
-
-    @given(committed=committed_files, before=steps, after=steps)
+    @given(committed=committed_files, before=step_lists, after=step_lists)
     @example(
         committed={'a.py': 'one\n'},
         before=[],
@@ -187,19 +203,58 @@ class TestChangesSinceABaseline:
         before: list[Step],
         after: list[Step],
     ) -> None:
-        sample = SampleRepository.create(tmp_path_factory.mktemp('repo'))
-        files: dict[str, str] = {}
+        checkout = create_checkout(tmp_path_factory)
         first_commit = [Commit()] if committed else []
-        writes = [Write(path=path, content=content) for path, content in committed.items()]
-        apply_steps(sample, files, [*writes, *first_commit, *before])
-        workspace = discover_workspace(sample)
+        apply_steps(checkout, chain(create_writes(committed), first_commit, before))
+        workspace = discover_workspace(checkout.sample)
         baseline = workspace.take_snapshot()
-        at_baseline = dict(files)
+        at_baseline = dict(checkout.files)
 
-        apply_steps(sample, files, after)
+        apply_steps(checkout, after)
 
-        differing = {path for path in PATHS if at_baseline.get(path) != files.get(path)}
+        differing = {path for path in PATHS if at_baseline.get(path) != checkout.files.get(path)}
         assert workspace.find_changes_since(baseline) == differing - {STATE_PATH}
+
+
+class TestChangedPythonFiles:
+    @pytest.mark.regression
+    @given(committed=committed_files, after=step_lists)
+    @example(
+        committed={},
+        after=[Write(path='src/b.py', content='one\n'), Commit()],
+    ).via('regression: a committed new file was left out')
+    @example(
+        committed={'a.py': 'one\n'},
+        after=[Write(path='a.py', content='two\n'), Commit(), Delete(path='a.py')],
+    ).via('changed, then deleted and not committed')
+    @example(
+        committed={'a.py': 'one\n'},
+        after=[Delete(path='a.py'), Commit()],
+    ).via('a committed deletion')
+    def test_lists_the_existing_python_files_changed_since_the_base(
+        self,
+        tmp_path_factory: pytest.TempPathFactory,
+        *,
+        committed: dict[str, str],
+        after: list[Step],
+    ) -> None:
+        checkout = create_checkout(tmp_path_factory)
+        apply_steps(checkout, chain(create_writes(committed), [Commit()]))
+        workspace = discover_workspace(checkout.sample)
+        base = str(checkout.sample.repository.head.target)
+        at_base = dict(checkout.files)
+
+        apply_steps(checkout, after)
+
+        head = checkout.committed
+        expected = {
+            workspace.root.joinpath(path)
+            for path, content in checkout.files.items()
+            if path.endswith('.py') and not at_base.get(path) == head.get(path) == content
+        }
+        listed = workspace.list_changed_python_files(base)
+        assert isinstance(listed, list)
+        assert set(listed) == expected
 
 
 class TestMissingBaselineCommit:
