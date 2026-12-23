@@ -1,18 +1,19 @@
-"""Turns picked findings into a work plan with one slice per file.
+"""Turns picked findings into a work plan of slices that group related files.
 
-Source files go to pip-squeak. Test files go to hypothetically with the module
+Source files go to pip-squeak. Test modules go to hypothetically with the module
 their imports point at, when exactly one tracked non-test module matches; otherwise the
 module is left empty for the orchestrator to fill, and the plan check names the slice;
 a test file that does not parse has no module to infer.
-A root conftest.py and the suite-layout rules have no module under test, so they go to
-pip-squeak. A test slice runs after the slice that fixes its module.
+Test-support files, conftest.py among them, and the suite-layout rules have no module
+under test, so they go to pip-squeak. A test slice runs after the slice that holds its
+module.
 A slice is done when the checkers rerun clean, when a new read confirms the change, or
 both, following the sources of its findings.
 """
 
 import ast
-import re
-from dataclasses import dataclass
+from collections import Counter
+from dataclasses import asdict, dataclass, field
 from itertools import chain, groupby
 from operator import attrgetter
 from pathlib import PurePosixPath
@@ -21,13 +22,14 @@ from typing import TYPE_CHECKING
 from test_harness.services.idioms.source import ImportMap
 
 from worker_orchestration.schemas.plans import PlannedWork, WorkSlice
+from worker_orchestration.services.findings.grouping import RoutedFile, SliceFiller
 from worker_orchestration.services.findings.verification import is_checker_finding
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator, Sequence
 
     from worker_orchestration.schemas.findings import Finding, FindingsRecord
-    from worker_orchestration.schemas.plans import AgentName
+    from worker_orchestration.services.findings.grouping import NamedSlice
 
 SUITE_LAYOUT_RULES = frozenset({
     'required-profiles',
@@ -43,12 +45,19 @@ TEST_BEHAVIOR = (
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
+class DoneWording:
+    files: str
+    them: str
+    checkers: str
+
+
+@dataclass(slots=True, kw_only=True, frozen=True)
 class DoneCriteria:
     checked: str
     reread: str
     mixed: str
 
-    def describe(self, findings: Sequence[Finding]) -> str:
+    def select_template(self, findings: Sequence[Finding]) -> str:
         checker_flags = set(map(is_checker_finding, findings))
         if checker_flags == {True}:
             return self.checked
@@ -58,47 +67,71 @@ class DoneCriteria:
 
         return self.mixed
 
+    def describe(self, findings: Sequence[Finding], *, file_count: int) -> str:
+        sources = set(map(attrgetter('source'), findings))
+        has_idiom_findings = 'python-idioms' in sources
+        wording = DoneWording(
+            files='these files' if file_count > 1 else 'this file',
+            them='them' if file_count > 1 else 'it',
+            checkers=(
+                'test-harness check and idiom-check' if has_idiom_findings else 'test-harness check'
+            ),
+        )
+        return self.select_template(findings).format_map(asdict(wording))
+
 
 SOURCE_DONE_CRITERIA = DoneCriteria(
     checked=(
-        'The findings listed here no longer appear when the checkers rerun on this file, '
-        'and the tests that cover it pass.'
+        'The findings listed here no longer appear when the checkers rerun on {files}, '
+        'and the tests that cover {them} pass.'
     ),
     reread=(
-        'A new read of this file confirms the change for each finding listed here, '
-        'and the tests that cover it pass.'
+        'A new read of {files} confirms the change for each finding listed here, '
+        'and the tests that cover {them} pass.'
     ),
     mixed=(
-        'The checker findings listed here no longer appear when the checkers rerun on this '
-        'file, a new read confirms the change for the instruction and review findings, '
-        'and the tests that cover it pass.'
+        'The checker findings listed here no longer appear when the checkers rerun on '
+        '{files}, a new read confirms the change for the instruction and review findings, '
+        'and the tests that cover {them} pass.'
     ),
 )
 TEST_DONE_CRITERIA = DoneCriteria(
-    checked=(
-        'The findings listed here no longer appear in test-harness check, and the tests pass.'
-    ),
+    checked='The findings listed here no longer appear in {checkers}, and the tests pass.',
     reread=(
-        'A new read of this file confirms the change for each finding listed here, '
+        'A new read of {files} confirms the change for each finding listed here, '
         'and the tests pass.'
     ),
     mixed=(
-        'The checker findings listed here no longer appear in test-harness check, '
+        'The checker findings listed here no longer appear in {checkers}, '
         'a new read confirms the change for the instruction and review findings, '
         'and the tests pass.'
     ),
 )
 
 
-def name_fix_slice(path: str) -> str:
-    return 'fix-' + re.sub(r'[^a-z0-9]+', '-', path.lower()).strip('-')
-
-
 def describe_fix(finding: Finding) -> str:
-    target = finding.matched or finding.message
+    matched = f'; matched: {finding.matched}' if finding.matched else ''
     replacement = f' -> {finding.write}' if finding.write else ''
     reference = f' ({finding.docs})' if finding.docs else ''
-    return f'L{finding.line} {finding.rule}: {target}{replacement}{reference}'
+    location = f'{finding.path}:{finding.line}'
+    return f'{location} {finding.rule}: {finding.message}{matched}{replacement}{reference}'
+
+
+def describe_rule(rule: str, count: int, findings: Sequence[Finding]) -> str:
+    messages = {finding.message for finding in findings if finding.rule == rule}
+    if len(messages) != 1:
+        return f'- {rule} ({count})'
+
+    [message] = messages
+    return f'- {rule} ({count}): {message}'
+
+
+def describe_behavior(lead: str, findings: Sequence[Finding]) -> str:
+    rule_counts = Counter(map(attrgetter('rule'), findings))
+    rule_lines = (
+        describe_rule(rule, count, findings) for rule, count in sorted(rule_counts.items())
+    )
+    return '\n'.join(chain([lead], rule_lines))
 
 
 def iter_module_candidates(qualified_name: str) -> Iterator[str]:
@@ -141,33 +174,17 @@ class ModuleLocator:
         return module
 
 
+def has_no_module_under_test(path: str, findings: Sequence[Finding]) -> bool:
+    file_path = PurePosixPath(path)
+    is_test_module = file_path.match('test_*.py') or file_path.match('*_test.py')
+    layout_rules = SUITE_LAYOUT_RULES.intersection(map(attrgetter('rule'), findings))
+    return not is_test_module or bool(layout_rules)
+
+
 @dataclass(slots=True, kw_only=True, frozen=True)
-class FileFindings:
-    path: str
-    findings: tuple[Finding, ...]
-
-    @property
-    def slice_name(self) -> str:
-        return name_fix_slice(self.path)
-
-    @property
-    def described_fixes(self) -> tuple[str, ...]:
-        return tuple(map(describe_fix, self.findings))
-
-    @property
-    def has_no_module_under_test(self) -> bool:
-        layout_rules = SUITE_LAYOUT_RULES.intersection(map(attrgetter('rule'), self.findings))
-        return PurePosixPath(self.path).name == 'conftest.py' or bool(layout_rules)
-
-    def create_source_slice(self) -> WorkSlice:
-        return WorkSlice(
-            name=self.slice_name,
-            agent='pip-squeak',
-            files=(self.path,),
-            behavior=SOURCE_BEHAVIOR,
-            done_when=SOURCE_DONE_CRITERIA.describe(self.findings),
-            findings=self.described_fixes,
-        )
+class SliceLimits:
+    max_files: int = 5
+    max_findings: int = 20
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -175,51 +192,70 @@ class FixPlanner:
     record: FindingsRecord
     module_locator: ModuleLocator
     test_sources: dict[str, str]
+    limits: SliceLimits = field(default_factory=SliceLimits)
 
-    def route_agent(self, file_findings: FileFindings) -> AgentName:
-        if file_findings.path not in self.record.test_paths:
-            return 'pip-squeak'
+    def route_file(self, path: str, findings: Sequence[Finding]) -> RoutedFile:
+        if path not in self.record.test_paths:
+            return RoutedFile(path=path, findings=findings, agent='pip-squeak', is_test=False)
 
-        if file_findings.has_no_module_under_test:
-            return 'pip-squeak'
+        if has_no_module_under_test(path, findings):
+            return RoutedFile(path=path, findings=findings, agent='pip-squeak', is_test=True)
 
-        return 'hypothetically'
-
-    def create_test_slice(
-        self, file_findings: FileFindings, fixed_paths: frozenset[str]
-    ) -> WorkSlice:
-        path = file_findings.path
-        module = self.module_locator.locate_module(self.test_sources.get(path, ''))
-        is_fixed = module is not None and module in fixed_paths
-        after = (name_fix_slice(module),) if is_fixed else ()
-        return WorkSlice(
-            name=file_findings.slice_name,
+        return RoutedFile(
+            path=path,
+            findings=findings,
             agent='hypothetically',
-            files=(path,),
-            behavior=TEST_BEHAVIOR,
-            done_when=TEST_DONE_CRITERIA.describe(file_findings.findings),
-            module=module,
-            tests=(path,),
-            findings=file_findings.described_fixes,
-            after=after,
+            is_test=True,
+            module=self.module_locator.locate_module(self.test_sources.get(path, '')),
         )
 
-    def create_fix_slice(
-        self, file_findings: FileFindings, fixed_paths: frozenset[str]
+    def create_work_slice(
+        self, named_slice: NamedSlice, slice_names_by_path: dict[str, str]
     ) -> WorkSlice:
-        if self.route_agent(file_findings) == 'pip-squeak':
-            return file_findings.create_source_slice()
+        file_slice = named_slice.file_slice
+        paths = file_slice.paths
+        findings = file_slice.findings
+        described_fixes = tuple(map(describe_fix, findings))
+        if file_slice.agent == 'pip-squeak':
+            return WorkSlice(
+                name=named_slice.name,
+                agent=file_slice.agent,
+                files=paths,
+                behavior=describe_behavior(SOURCE_BEHAVIOR, findings),
+                done_when=SOURCE_DONE_CRITERIA.describe(findings, file_count=len(paths)),
+                findings=described_fixes,
+            )
 
-        return self.create_test_slice(file_findings, fixed_paths)
+        module = file_slice.module
+        module_slice_name = slice_names_by_path.get(module) if module else None
+        return WorkSlice(
+            name=named_slice.name,
+            agent=file_slice.agent,
+            files=paths,
+            behavior=describe_behavior(TEST_BEHAVIOR, findings),
+            done_when=TEST_DONE_CRITERIA.describe(findings, file_count=len(paths)),
+            module=module,
+            tests=paths,
+            findings=described_fixes,
+            after=(module_slice_name,) if module_slice_name else (),
+        )
 
     def create_fix_plan(self, picked: Iterable[Finding]) -> PlannedWork:
         ordered_findings = sorted(picked, key=attrgetter('path', 'line'))
-        files_findings = [
-            FileFindings(path=path, findings=tuple(group))
+        routed_files = [
+            self.route_file(path, tuple(group))
             for path, group in groupby(ordered_findings, key=attrgetter('path'))
         ]
-        fixed_paths = frozenset(map(attrgetter('path'), files_findings))
+        slice_filler = SliceFiller(
+            max_files=self.limits.max_files, max_findings=self.limits.max_findings
+        )
+        named_slices = slice_filler.group_files(routed_files)
+        slice_names_by_path = {
+            path: named_slice.name
+            for named_slice in named_slices
+            for path in named_slice.file_slice.paths
+        }
         slices = tuple(
-            self.create_fix_slice(file_findings, fixed_paths) for file_findings in files_findings
+            self.create_work_slice(named_slice, slice_names_by_path) for named_slice in named_slices
         )
         return PlannedWork(goal='Fix the picked convention findings.', slices=slices)
