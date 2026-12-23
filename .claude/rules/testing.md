@@ -81,7 +81,7 @@ class TestStoreUpload:
 - `@given` tests take no function-scoped fixtures, built-ins included (`tmp_path`, `capsys`, `caplog`, `monkeypatch`): Hypothesis reuses them across examples and fails its `function_scoped_fixture` health check. Build per-example state in a helper method, or take a session-scoped fixture such as `tmp_path_factory`.
 - `@given` is allowed in every tier, suites included. An integration property opens a fresh backend per example, from `tmp_path_factory` or a helper context manager.
 - A regression is pinned with `@example(...).via('regression: what broke')` on the property that covers it, and that test is marked `@pytest.mark.regression`. When no property covers it yet, write the property first.
-- Run budgets live in the `dev`, `ci` and `thorough` profiles the root `conftest.py` registers. A test sets `settings` only to suppress a health check it has a reason for, and never sets `max_examples`.
+- Run budgets live in the `dev`, `ci`, `thorough` and `nightly` profiles the root `conftest.py` registers; `nightly` is for `.github/workflows/nightly.yml`. A test sets `settings` only to suppress a health check it has a reason for, and never sets `max_examples`.
 - An orchestrator (queue, dispatcher, ledger) gets a `RuleBasedStateMachine` that drives the object and a plain model side by side, with an `@invariant()` comparing them.
 
 ```python

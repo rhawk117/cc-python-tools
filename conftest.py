@@ -19,6 +19,13 @@ def resolve_hypothesis_profile() -> str:
 settings.register_profile('dev', max_examples=50, print_blob=True, deadline=None)
 settings.register_profile('ci', parent=settings.get_profile('ci'), max_examples=300)
 settings.register_profile('thorough', parent=settings.get_profile('ci'), max_examples=1000)
+settings.register_profile(
+    'nightly',
+    parent=settings.get_profile('ci'),
+    max_examples=10_000,
+    stateful_step_count=200,
+    derandomize=False,
+)
 settings.load_profile(resolve_hypothesis_profile())
 
 TIER_DEPTH = 2
