@@ -152,5 +152,5 @@ def compare_definitions(before: DefinitionSurvey, after: DefinitionSurvey) -> De
         changed=list(chain(filter(is_changed, in_place.pairs), renewed.pairs)),
         gone=[definition for definition in moved.gone if definition.name not in single_names],
         new=[definition for definition in moved.new if definition.name not in single_names],
-        unparsed=after.unparsed,
+        unparsed=sorted({*before.unparsed, *after.unparsed}),
     )
