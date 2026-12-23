@@ -13,12 +13,28 @@ import pygit2
 from python_agent_tools_core.services.project_root import find_path_inside
 
 from worker_orchestration.core.exception import (
+    MissingBaselineCommitError,
     MissingPathError,
     NotARepositoryError,
     OutsideRepositoryError,
 )
-from worker_orchestration.schemas.snapshot import WorktreeSnapshot, describe_content
+from worker_orchestration.schemas.snapshot import DELETED, WorktreeSnapshot, describe_content
 from worker_orchestration.stores.state import STATE_FOLDER_NAME, StateFolder
+
+
+def is_state_path(path: str) -> bool:
+    return PurePosixPath(path).is_relative_to(STATE_FOLDER_NAME)
+
+
+def describe_committed_content(tree: pygit2.Tree | None, path: str) -> str:
+    if tree is None or path not in tree:
+        return DELETED
+
+    return str(tree[path].id)
+
+
+def list_diff_paths(diff: pygit2.Diff) -> set[str]:
+    return {delta.new_file.path for delta in diff.deltas}
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -60,15 +76,46 @@ class GitWorkspace:
 
     def take_snapshot(self) -> WorktreeSnapshot:
         changed_paths = self.repository.status(untracked_files='all')
-        tool_paths = PurePosixPath(STATE_FOLDER_NAME)
         commit = None if self.repository.head_is_unborn else str(self.repository.head.target)
         return WorktreeSnapshot(
             commit=commit,
             files={
                 path: describe_content(self.root.joinpath(path))
                 for path in changed_paths
-                if not PurePosixPath(path).is_relative_to(tool_paths)
+                if not is_state_path(path)
             },
+        )
+
+    def list_committed_changes(self, base_tree: pygit2.Tree | None) -> set[str]:
+        if self.repository.head_is_unborn:
+            return set() if base_tree is None else list_diff_paths(base_tree.diff_to_tree())
+
+        head_tree = self.repository.revparse_single('HEAD').peel(pygit2.Tree)
+        if base_tree is None:
+            return list_diff_paths(head_tree.diff_to_tree())
+
+        return list_diff_paths(head_tree.diff_to_tree(base_tree))
+
+    def find_changes_since(
+        self, baseline: WorktreeSnapshot
+    ) -> frozenset[str] | MissingBaselineCommitError:
+        base_tree = None
+        if baseline.commit is not None:
+            base_commit = self.repository.get(baseline.commit)
+            if not isinstance(base_commit, pygit2.Commit):
+                return MissingBaselineCommitError(commit=baseline.commit)
+
+            base_tree = base_commit.tree
+
+        current_files = self.take_snapshot().files
+        committed_paths = self.list_committed_changes(base_tree)
+        candidate_paths = committed_paths.union(baseline.files, current_files)
+        return frozenset(
+            path
+            for path in candidate_paths
+            if not is_state_path(path)
+            and (baseline.files.get(path) or describe_committed_content(base_tree, path))
+            != (current_files.get(path) or describe_content(self.root.joinpath(path)))
         )
 
     def list_changed_python_files(self, base: str) -> list[Path] | MissingPathError:
