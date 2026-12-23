@@ -93,6 +93,26 @@ class TestUpgradePlanner:
         agents = {item.name.partition('-')[0] for item in plan.slices}
         assert agents == {'rewrite'}
 
+    @given(names=test_names, rule=st.sampled_from(('weak-test', 'brittle-test', 'slow-test')))
+    def test_a_dead_test_is_deleted_and_not_repaired(self, *, names: list[str], rule: str) -> None:
+        drafts = [draft_candidate('dead-weight', TEST_PATH, (name,)) for name in names]
+        drafts.append(draft_candidate(rule, TEST_PATH, (*names, 'test_alive')))
+        plan = plan_candidates(create_record(drafts))
+        [rewrite] = [item for item in plan.slices if item.name.startswith('rewrite')]
+        mentioned = set(rewrite.behavior.replace(',', '').split())
+        assert mentioned.isdisjoint(names)
+
+    @given(first=test_names, second=test_names)
+    def test_rewrites_that_share_a_test_become_one_slice(
+        self, *, first: list[str], second: list[str]
+    ) -> None:
+        drafts = [
+            draft_candidate('slow-test', TEST_PATH, tuple(first)),
+            draft_candidate('example-cluster', TEST_PATH, tuple(second)),
+        ]
+        plan = plan_candidates(create_record(drafts))
+        assert len(plan.slices) == 1 + set(first).isdisjoint(second)
+
     def test_claims_are_left_for_the_orchestrator(self, round_trip_record: FindingsRecord) -> None:
         issues = PlanPolicy(plan=plan_candidates(round_trip_record)).get_plan_issues()
         assert {type(issue) for issue in issues} == {UnfinishedSliceError}

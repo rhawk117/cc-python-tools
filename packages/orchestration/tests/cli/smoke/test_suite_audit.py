@@ -1,176 +1,185 @@
-import io
-from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-import msgspec
 import pytest
-from python_idioms.adapters.console import StandardIO
-from test_harness.testing.repositories import SampleRepository
-from worker_orchestration.cli.suite_audit import main
 from worker_orchestration.schemas.domain_types import ExitCode
-from worker_orchestration.schemas.findings import FindingsRecord
-from worker_orchestration.schemas.plans import PlannedWork
+from worker_orchestration.testing.suite_runs import (
+    COLON_TEST,
+    SOURCE_FILE,
+    TEST_FILE,
+    copy_harness,
+    create_measured_harness,
+    create_suite_audit_harness,
+)
 
 if TYPE_CHECKING:
     from pathlib import Path
 
-CODEC = (
-    'def encode_order(sku, quantity):\n    return f"{sku}:{quantity}"\n\n\n'
-    'def decode_order(text):\n    sku, _, quantity = text.rpartition(":")\n'
-    '    return sku, int(quantity)\n'
-)
-CODEC_TESTS = (
-    'import pytest\n\nfrom shop.codec import decode_order, encode_order\n\n\n'
-    "@pytest.mark.parametrize('sku', ['a', 'b'])\n"
-    'def test_encode(sku):\n    assert encode_order(sku, 1) == f"{sku}:1"\n\n\n'
-    'def test_decode():\n    assert decode_order("a:1") == ("a", 1)\n'
-)
-ENCODE_CASE = 'tests.unit.shop.test_codec::test_encode[a]'
-DECODE_TEST = 'tests.unit.shop.test_codec::test_decode'
-WORTH_REPORT = msgspec.json.encode({
-    'mutants': 2,
-    'killed': 2,
-    'timed_out': 0,
-    'score': 1.0,
-    'tests': [
-        {'test': ENCODE_CASE, 'kills': 1, 'unique_kills': 0},
-        {'test': DECODE_TEST, 'kills': 2, 'unique_kills': 1},
-    ],
-    'survivors': [],
-    'outcomes': [
-        {'label': 'line 2: return None', 'killed_by': [ENCODE_CASE, DECODE_TEST]},
-        {'label': 'line 6: int -> str', 'killed_by': [DECODE_TEST]},
-    ],
-})
-
-
-@dataclass(slots=True, kw_only=True, frozen=True)
-class AuditRun:
-    root: Path
-
-    def run_command(self, *arguments: str) -> tuple[int, str]:
-        stdout = io.StringIO()
-        std = StandardIO(stdout=stdout, stderr=io.StringIO())
-        exit_code = main([*arguments, '--root', str(self.root)], std=std)
-        return exit_code, stdout.getvalue()
-
-    def read_record(self) -> FindingsRecord:
-        record_path = self.root.joinpath('.python-agent-tools', 'audit.json')
-        return msgspec.json.decode(record_path.read_bytes(), type=FindingsRecord)
-
-    def read_plan(self) -> PlannedWork:
-        plan_path = self.root.joinpath('.python-agent-tools', 'plan.yaml')
-        return msgspec.yaml.decode(plan_path.read_bytes(), type=PlannedWork)
-
-    def write_worth(self) -> Path:
-        worth_path = self.root.joinpath('worth.json')
-        worth_path.write_bytes(WORTH_REPORT)
-        return worth_path
+    from worker_orchestration.testing.suite_runs import SuiteAuditHarness
 
 
 @pytest.fixture
-def audit(tmp_path: Path) -> AuditRun:
-    sample = SampleRepository.create(tmp_path.joinpath('repo'))
-    sample.commit_files(
-        'initial import',
-        {'src/shop/codec.py': CODEC, 'tests/unit/shop/test_codec.py': CODEC_TESTS},
-    )
-    return AuditRun(root=sample.root)
+def audit(tmp_path: Path) -> SuiteAuditHarness:
+    return create_suite_audit_harness(tmp_path.joinpath('repo'))
 
 
 @pytest.fixture
-def scanned(audit: AuditRun) -> AuditRun:
+def scanned(audit: SuiteAuditHarness) -> SuiteAuditHarness:
+    audit.run_command('preflight')
     audit.run_command('scan')
     return audit
 
 
-class TestScan:
-    def test_a_scan_with_candidates_exits_one(self, audit: AuditRun) -> None:
-        exit_code, _ = audit.run_command('scan')
-        assert exit_code == ExitCode.PROBLEMS
+@pytest.fixture
+def triaged(scanned: SuiteAuditHarness) -> SuiteAuditHarness:
+    scanned.answer_readers()
+    return scanned
 
-    def test_a_scan_finds_the_table_and_the_round_trip(self, scanned: AuditRun) -> None:
+
+@pytest.fixture(scope='module')
+def measured_template(tmp_path_factory: pytest.TempPathFactory) -> SuiteAuditHarness:
+    return create_measured_harness(tmp_path_factory.mktemp('measured').joinpath('repo'))
+
+
+@pytest.fixture
+def measured(measured_template: SuiteAuditHarness, tmp_path: Path) -> SuiteAuditHarness:
+    return copy_harness(measured_template, tmp_path.joinpath('repo'))
+
+
+@pytest.fixture
+def approved(measured: SuiteAuditHarness) -> SuiteAuditHarness:
+    measured.run_command('plan', '--pick', 'parametrize-table')
+    measured.finish_plan()
+    measured.run_command('approve')
+    return measured
+
+
+class TestPreflight:
+    def test_a_ready_repository_starts_a_run(self, audit: SuiteAuditHarness) -> None:
+        result = audit.run_command('preflight')
+        assert result.exit_code == ExitCode.CLEAN
+
+    def test_the_tests_that_pin_bugs_are_listed(self, audit: SuiteAuditHarness) -> None:
+        output = audit.run_command('preflight').output
+        missing = {
+            name
+            for name in ('test_quantity_is_a_number', 'test_a_sku_may_hold_a_colon')
+            if name not in output
+        }
+        assert not missing
+
+    def test_every_blocker_is_reported_at_once(self, audit: SuiteAuditHarness) -> None:
+        audit.sample.write_files({'uv.lock': '[[package]]\nname = "pytest"\n', '.gitignore': ''})
+        audit.replace_in_tests('("b", 2)', '("b", 3)')
+        output = audit.run_command('preflight').output
+        blockers = ('uv add --dev hypothesis', 'uncommitted', 'worktrees', '1 test(s) fail')
+        assert not {blocker for blocker in blockers if blocker not in output}
+
+    def test_a_blocked_preflight_starts_no_run(self, audit: SuiteAuditHarness) -> None:
+        audit.replace_in_tests('("b", 2)', '("b", 3)')
+        audit.run_command('preflight')
+        assert audit.run_command('scan').exit_code == ExitCode.CANNOT_RUN
+
+    def test_a_run_in_progress_is_not_overwritten(self, scanned: SuiteAuditHarness) -> None:
+        assert scanned.run_command('preflight').exit_code == ExitCode.CANNOT_RUN
+
+    def test_a_fresh_run_drops_the_old_one(self, scanned: SuiteAuditHarness) -> None:
+        scanned.run_command('preflight', '--fresh')
+        assert 'next: suite-audit scan' in scanned.run_command('status').output
+
+
+class TestTriage:
+    def test_a_scan_finds_the_table_and_the_round_trip(self, scanned: SuiteAuditHarness) -> None:
         rules = {finding.rule for finding in scanned.read_record().findings}
         assert rules == {'parametrize-table', 'round-trip'}
 
+    def test_a_scan_after_the_readers_started_is_refused(self, triaged: SuiteAuditHarness) -> None:
+        assert triaged.run_command('scan').exit_code == ExitCode.CANNOT_RUN
 
-class TestWorthAndPlan:
-    def test_worth_adds_the_test_no_fault_needs(self, scanned: AuditRun) -> None:
-        scanned.run_command('worth', str(scanned.write_worth()))
-        dead = {
-            tuple(finding.subjects)
-            for finding in scanned.read_record().findings
-            if finding.rule == 'dead-weight'
+    def test_each_reader_has_a_question_file(self, scanned: SuiteAuditHarness) -> None:
+        scanned.run_command('triage')
+        questions = scanned.state_folder.joinpath('readers').glob('*.md')
+        listed = {
+            path for question in questions for path in question.read_text('utf-8').splitlines()
         }
-        assert dead == {('test_encode',)}
+        assert {f'- {SOURCE_FILE}', f'- {TEST_FILE}'} <= listed
 
-    def test_worth_twice_adds_nothing_new(self, scanned: AuditRun) -> None:
-        worth_path = str(scanned.write_worth())
-        scanned.run_command('worth', worth_path)
-        scanned.run_command('worth', worth_path)
-        numbers = scanned.read_record().numbers
-        assert numbers == {1, 2, 3}
+    def test_an_answered_reader_is_not_sent_again(self, scanned: SuiteAuditHarness) -> None:
+        scanned.run_command('triage')
+        scanned.run_command('answered', '1')
+        assert '001.md' not in scanned.run_command('triage').output
 
-    def test_a_missing_report_cannot_run(self, scanned: AuditRun) -> None:
-        exit_code, _ = scanned.run_command('worth', 'missing.json')
-        assert exit_code == ExitCode.CANNOT_RUN
-
-    def test_the_plan_leaves_the_table_rewrite_to_finish(self, scanned: AuditRun) -> None:
-        scanned.run_command('plan', '--pick', 'parametrize-table')
-        [work_slice] = scanned.read_plan().slices
-        assert work_slice.behavior.startswith('FILL IN')
+    def test_an_unknown_reader_is_refused(self, triaged: SuiteAuditHarness) -> None:
+        assert triaged.run_command('answered', '9').exit_code == ExitCode.CANNOT_RUN
 
 
 class TestAdd:
     @pytest.mark.regression
-    def test_a_round_trip_with_one_subject_is_refused(self, scanned: AuditRun) -> None:
-        exit_code, _ = scanned.run_command(
-            'add',
-            '--path',
-            'src/shop/codec.py',
-            '--line',
-            '1',
-            '--rule',
-            'round-trip',
-            '--message',
-            'decode undoes encode',
-            '--subject',
-            'encode_order',
-        )
-        assert exit_code == ExitCode.CANNOT_RUN
+    def test_a_round_trip_with_one_subject_is_refused(self, scanned: SuiteAuditHarness) -> None:
+        result = scanned.add_candidate(SOURCE_FILE, 'round-trip', 'encode_order')
+        assert result.exit_code == ExitCode.CANNOT_RUN
 
     @pytest.mark.regression
-    def test_a_test_rewrite_on_source_is_refused(self, scanned: AuditRun) -> None:
-        exit_code, _ = scanned.run_command(
-            'add',
-            '--path',
-            'src/shop/codec.py',
-            '--line',
-            '1',
-            '--rule',
-            'example-cluster',
-            '--message',
-            'cases',
-            '--subject',
-            'test_decode',
-        )
-        assert exit_code == ExitCode.CANNOT_RUN
+    def test_a_test_rewrite_on_source_is_refused(self, scanned: SuiteAuditHarness) -> None:
+        result = scanned.add_candidate(SOURCE_FILE, 'example-cluster', 'decode_order')
+        assert result.exit_code == ExitCode.CANNOT_RUN
 
-    def test_a_property_on_source_plans_a_new_test_file(self, scanned: AuditRun) -> None:
-        scanned.run_command(
-            'add',
-            '--path',
-            'src/shop/codec.py',
-            '--line',
-            '5',
-            '--rule',
-            'property',
-            '--message',
-            'decoded quantity is an int',
-            '--subject',
-            'decode_order',
-        )
-        scanned.run_command('plan', '--pick', 'property')
-        [work_slice] = scanned.read_plan().slices
-        [test_file] = work_slice.files
-        assert test_file == 'tests/unit/shop/test_codec_properties.py'
+    def test_a_test_that_pins_a_bug_is_refused(self, scanned: SuiteAuditHarness) -> None:
+        result = scanned.add_candidate(TEST_FILE, 'weak-test', 'test_a_sku_may_hold_a_colon')
+        assert 'pins a fixed bug' in result.error
+
+    def test_a_name_the_file_lacks_is_refused(self, scanned: SuiteAuditHarness) -> None:
+        result = scanned.add_candidate(TEST_FILE, 'weak-test', 'test_nothing')
+        assert 'does not define test_nothing' in result.error
+
+    def test_a_property_on_source_plans_a_new_test_file(self, triaged: SuiteAuditHarness) -> None:
+        triaged.add_candidate(SOURCE_FILE, 'property', 'decode_order')
+        triaged.run_command('plan', '--pick', 'property')
+        [work_slice] = triaged.read_plan().slices
+        assert set(work_slice.files) == {'tests/unit/shop/test_codec_properties.py'}
+
+
+class TestPlan:
+    def test_a_plan_waits_for_every_reader(self, scanned: SuiteAuditHarness) -> None:
+        scanned.run_command('triage')
+        assert 'have not answered' in scanned.run_command('plan', '--pick', 'all').error
+
+    def test_a_plan_waits_for_the_measurements(self, triaged: SuiteAuditHarness) -> None:
+        assert SOURCE_FILE in triaged.run_command('plan', '--pick', 'all').error
+
+    def test_measuring_finds_the_tests_no_fault_needs(self, measured: SuiteAuditHarness) -> None:
+        dead = measured.list_subjects('dead-weight')
+        assert dead & {'test_encode', 'test_encode_again'}
+
+    def test_a_test_that_pins_a_bug_is_never_dead(self, measured: SuiteAuditHarness) -> None:
+        pinned = {'test_quantity_is_a_number', 'test_a_sku_may_hold_a_colon'}
+        assert pinned.isdisjoint(measured.list_subjects('dead-weight'))
+
+    def test_a_sampled_module_proposes_no_deletion(self, triaged: SuiteAuditHarness) -> None:
+        triaged.run_command('measure', '--max-mutants', '1')
+        assert not triaged.list_subjects('dead-weight')
+
+    def test_an_unfinished_plan_is_not_approved(self, measured: SuiteAuditHarness) -> None:
+        measured.run_command('plan', '--pick', 'parametrize-table')
+        assert 'FILL IN' in measured.run_command('approve').error
+
+
+class TestCompare:
+    def test_an_unapproved_plan_is_not_compared(self, triaged: SuiteAuditHarness) -> None:
+        assert triaged.run_command('compare').exit_code == ExitCode.CANNOT_RUN
+
+    def test_an_unchanged_suite_is_no_worse(self, approved: SuiteAuditHarness) -> None:
+        assert approved.run_command('compare').exit_code == ExitCode.CLEAN
+
+    def test_losing_a_check_and_a_regression_test_is_worse(
+        self, approved: SuiteAuditHarness
+    ) -> None:
+        approved.replace_in_tests(COLON_TEST, '')
+        approved.replace_in_tests('f"{sku}:1"', 'encode_order(sku, 1)')
+        approved.replace_in_tests('== "c:1"', '== encode_order("c", 1)')
+        output = approved.run_command('compare').output
+        reported = ('regression test gone', f'no longer caught: {SOURCE_FILE}')
+        assert not {problem for problem in reported if problem not in output}
+
+    def test_a_clean_comparison_ends_the_run(self, approved: SuiteAuditHarness) -> None:
+        approved.run_command('compare')
+        assert 'next: report to the user' in approved.run_command('status').output

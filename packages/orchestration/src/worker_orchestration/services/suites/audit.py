@@ -1,10 +1,13 @@
 """Surveys a test suite and the code it tests for Hypothesis candidates and dead weight.
 
 A scan numbers parametrize tables, example clusters, round-trip pairs and state-machine
-candidates in the scope. Adding mutation reports numbers the dead weight. A shape is
-already covered when a test module that imports Hypothesis names it, or, for a state
-machine, a module that imports RuleBasedStateMachine. Files that do not parse are left
-to the conventions scan.
+candidates in the scope, and leaves out the locked tests. A shape is already covered when a
+test module that imports Hypothesis names it, or, for a state machine, a module that imports
+RuleBasedStateMachine. Files that do not parse are left to the conventions scan.
+
+Dead weight comes from the measured modules, and is worked out again each time one is added,
+because a test that looks dead beside one module can be the only check of another. So a test
+is judged only when every module its file covers was measured in full.
 """
 
 import ast
@@ -16,26 +19,27 @@ from typing import TYPE_CHECKING
 
 import msgspec
 
+from worker_orchestration.schemas.candidate_rules import CandidateRule
 from worker_orchestration.schemas.findings import FindingsRecord
 from worker_orchestration.schemas.suite_options import SuiteOptions
 from worker_orchestration.services.findings.instructions import InstructionCatalog
 from worker_orchestration.services.suites.examples import (
-    REGRESSION,
     CaseTableFinder,
     ExampleClusterFinder,
     SuiteModuleSurvey,
 )
 from worker_orchestration.services.suites.shapes import CoveredNames, SourceShapes
-from worker_orchestration.services.suites.worth import NamedTest, WorthLedger
+from worker_orchestration.services.suites.subjects import map_test_lines
+from worker_orchestration.services.suites.worth import WorthLedger
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator, Sequence
 
-    from test_harness.services.value.report import CampaignSummary
-
     from worker_orchestration.adapters.repository import GitWorkspace
     from worker_orchestration.schemas.findings import Finding, FindingDraft
+    from worker_orchestration.schemas.upgrade import MeasuredSuite
     from worker_orchestration.services.python_scope import PythonScope
+    from worker_orchestration.services.suites.worth import NamedTest
 
 STATE_MACHINE_BASE = 'hypothesis.stateful.RuleBasedStateMachine'
 
@@ -68,15 +72,18 @@ def identify_draft(draft: FindingDraft | Finding) -> tuple[str, str, tuple[str, 
     return (draft.path, draft.rule, tuple(draft.subjects))
 
 
-def map_test_lines(survey: SuiteModuleSurvey) -> dict[str, int]:
-    return {function.name: function.node.lineno for function in survey.iter_test_functions()}
+@dataclass(slots=True, kw_only=True, frozen=True)
+class SuiteCoverage:
+    measured: MeasuredSuite
+    modules_by_test: dict[str, frozenset[str]]
+    project_folder: str = ''
 
-
-def list_regression_tests(survey: SuiteModuleSurvey) -> Iterator[NamedTest]:
-    yield from (
-        NamedTest(path=survey.relative_path, name=name)
-        for name in survey.find_names_marked(REGRESSION)
-    )
+    @property
+    def judged_paths(self) -> frozenset[str]:
+        complete = self.measured.complete_modules
+        return frozenset(
+            path for path, modules in self.modules_by_test.items() if modules.issubset(complete)
+        )
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -98,6 +105,7 @@ class SuiteLineIndex:
 class SuiteAuditor:
     workspace: GitWorkspace
     python_scope: PythonScope
+    locked: frozenset[NamedTest] = frozenset()
     options: SuiteOptions = field(default_factory=SuiteOptions)
 
     def read_survey(self, path: Path) -> SuiteModuleSurvey | None:
@@ -120,8 +128,14 @@ class SuiteAuditor:
 
     def draft_test_candidates(self, surveys: Sequence[SuiteModuleSurvey]) -> Iterator[FindingDraft]:
         for survey in surveys:
-            yield from CaseTableFinder(survey=survey).find_parametrize_tables()
-            cluster_finder = ExampleClusterFinder(survey=survey, options=self.options)
+            kept_tests = frozenset(
+                test.name for test in self.locked if test.path == survey.relative_path
+            )
+            table_finder = CaseTableFinder(survey=survey, kept_tests=kept_tests)
+            yield from table_finder.find_parametrize_tables()
+            cluster_finder = ExampleClusterFinder(
+                survey=survey, kept_tests=kept_tests, options=self.options
+            )
             yield from cluster_finder.find_example_clusters()
 
     def draft_source_candidates(
@@ -149,20 +163,36 @@ class SuiteAuditor:
         )
         return reduce(FindingsRecord.add_draft, drafts, empty_record)
 
-    def add_worth(
-        self, record: FindingsRecord, reports: Sequence[CampaignSummary]
-    ) -> FindingsRecord:
+    def draft_dead_weight(
+        self, record: FindingsRecord, coverage: SuiteCoverage
+    ) -> list[FindingDraft]:
         test_files = map(self.workspace.root.joinpath, sorted(record.test_paths))
-        surveys = self.survey_tests(filter(Path.is_file, test_files))
+        test_lines = SuiteLineIndex(surveys=self.survey_tests(filter(Path.is_file, test_files)))
         ledger = WorthLedger(
             test_paths=record.test_paths,
-            regression_tests=frozenset(chain.from_iterable(map(list_regression_tests, surveys))),
+            regression_tests=self.locked,
+            project_folder=coverage.project_folder,
         )
-        recorded = {identify_draft(finding) for finding in record.findings}
-        test_lines = SuiteLineIndex(surveys=surveys)
-        drafts = (
+        judged_paths = coverage.judged_paths
+        summaries = [measure.summary for measure in coverage.measured.modules.values()]
+        return [
             test_lines.place_draft(draft)
-            for draft in ledger.draft_dead_weight(reports)
-            if identify_draft(draft) not in recorded
+            for draft in ledger.draft_dead_weight(summaries)
+            if draft.path in judged_paths
+        ]
+
+    def refresh_dead_weight(
+        self, record: FindingsRecord, coverage: SuiteCoverage
+    ) -> FindingsRecord:
+        drafts = {identify_draft(item): item for item in self.draft_dead_weight(record, coverage)}
+        current = tuple(
+            finding
+            for finding in record.findings
+            if finding.rule != CandidateRule.DEAD_WEIGHT
+            or not finding.is_open
+            or identify_draft(finding) in drafts
         )
-        return reduce(FindingsRecord.add_draft, drafts, record)
+        kept = msgspec.structs.replace(record, findings=current)
+        recorded = {identify_draft(finding) for finding in kept.findings}
+        added = (draft for identity, draft in drafts.items() if identity not in recorded)
+        return reduce(FindingsRecord.add_draft, added, kept)

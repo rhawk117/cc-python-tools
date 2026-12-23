@@ -1,94 +1,43 @@
-"""The suite-audit commands and the context each one runs in.
+"""The suite-audit commands that find candidates and settle what holds.
 
-Each command loads the audit record from the state folder, changes or reads it, and
-returns an exit code; none of them parses arguments or touches the real streams.
+Each command loads the run from the state folder, changes or reads it, and returns an exit
+code; none of them parses arguments or touches the real streams.
 """
 
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from test_harness.services.value.report import CampaignSummary
-
-from worker_orchestration.cli.command_line import emit_report, refuse
+from worker_orchestration.cli.suite_audit_context import print_lines
 from worker_orchestration.core.exception import OrchestrationError
+from worker_orchestration.core.upgrade_exception import (
+    LockedTestError,
+    RunInProgressError,
+    TriageNotStartedError,
+    UnknownReaderError,
+    UnknownSubjectError,
+    UnreadableFileError,
+)
 from worker_orchestration.schemas.domain_types import ExitCode
 from worker_orchestration.schemas.findings import FindingDraft
-from worker_orchestration.services.findings.module_location import ModuleLocator
-from worker_orchestration.services.findings.report import FindingsReport
-from worker_orchestration.services.findings.selection import FindingSelection
-from worker_orchestration.services.suites.audit import SuiteAuditor
-from worker_orchestration.services.suites.planning import PropertyPlacement, UpgradePlanner
+from worker_orchestration.services.suites.examples import SuiteModuleSurvey
+from worker_orchestration.services.suites.regressions import name_locked
 from worker_orchestration.services.suites.rules import CandidatePolicy
-from worker_orchestration.stores.state import decode_document
+from worker_orchestration.services.suites.subjects import map_subject_lines, map_test_lines
+from worker_orchestration.services.suites.triage import (
+    TriageOptions,
+    batch_files,
+    describe_unread,
+    render_question,
+)
+from worker_orchestration.services.suites.worth import NamedTest
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Mapping, Sequence
     from pathlib import Path
 
-    from python_idioms.adapters.console import StandardIO
-
-    from worker_orchestration.cli.command_line import ProjectCheckout
-    from worker_orchestration.schemas.domain_types import OutputFormat
-    from worker_orchestration.schemas.findings import Finding, FindingsRecord
-    from worker_orchestration.services.suites.rules import CandidateProblem
-    from worker_orchestration.stores.findings import FindingsStore
-
-TOOL_NAME = 'suite-audit'
-REPORT_TITLE = 'Test suite candidates'
-WORTH_PRODUCER = 'test-harness mutants --format json > FILE'
-
-
-@dataclass(slots=True, kw_only=True, frozen=True)
-class CommandContext:
-    checkout: ProjectCheckout
-    findings_store: FindingsStore
-    output_format: OutputFormat
-    std: StandardIO
-
-    @property
-    def auditor(self) -> SuiteAuditor:
-        return SuiteAuditor(
-            workspace=self.checkout.workspace, python_scope=self.checkout.python_scope
-        )
-
-    def refuse(self, problem: Exception) -> ExitCode:
-        return refuse(TOOL_NAME, self.std, problem)
-
-    def emit_record(self, record: FindingsRecord) -> ExitCode:
-        report = FindingsReport(record=record, title=REPORT_TITLE)
-        return emit_report(self.std, self.output_format, report)
-
-    def save_and_emit(self, record: FindingsRecord) -> ExitCode:
-        self.findings_store.save_record(record)
-        self.emit_record(record)
-        has_open = any(finding.is_open for finding in record.findings)
-        if has_open:
-            return ExitCode.PROBLEMS
-
-        return ExitCode.CLEAN
-
-    def create_placement(self, record: FindingsRecord) -> PropertyPlacement:
-        test_paths = sorted(record.test_paths)
-        test_files = map(self.checkout.workspace.root.joinpath, test_paths)
-        return PropertyPlacement(
-            test_paths=record.test_paths,
-            module_locator=ModuleLocator(
-                tracked_paths=self.checkout.list_tracked_paths(),
-                test_paths=record.test_paths,
-            ),
-            test_sources={
-                relative: test_file.read_text('utf-8')
-                for relative, test_file in zip(test_paths, test_files, strict=True)
-                if test_file.is_file()
-            },
-        )
-
-
-def find_candidate_problems(
-    candidates: Sequence[Finding], test_paths: frozenset[str]
-) -> list[CandidateProblem]:
-    policies = (CandidatePolicy.of(candidate, test_paths) for candidate in candidates)
-    return list(filter(None, (policy.get_candidate_problem() for policy in policies)))
+    from worker_orchestration.cli.suite_audit_context import CommandContext, UpgradeRun
+    from worker_orchestration.schemas.findings import FindingsRecord
+    from worker_orchestration.schemas.upgrade import ReaderBatch, UpgradeState
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -97,61 +46,153 @@ class ScanCommand:
     base: str | None
 
     def run(self, context: CommandContext) -> ExitCode:
-        python_files = context.checkout.python_scope.resolve_scope(self.targets, self.base)
+        state = context.upgrade_store.load_state()
+        if isinstance(state, OrchestrationError):
+            return context.refuse(state)
+
+        if state.readers is not None:
+            return context.refuse(RunInProgressError())
+
+        targets = self.targets or [context.project_folder]
+        python_files = context.checkout.python_scope.resolve_scope(targets, self.base)
         if isinstance(python_files, OrchestrationError):
             return context.refuse(python_files)
 
-        return context.save_and_emit(context.auditor.scan_files(python_files))
+        record = context.create_auditor(state).scan_files(python_files)
+        context.findings_store.save_record(record)
+        return context.emit_record(record)
+
+
+def batch_scope(context: CommandContext, record: FindingsRecord) -> list[ReaderBatch]:
+    surveys = (
+        SuiteModuleSurvey.read(context.root.joinpath(path), path)
+        for path in record.scope
+        if context.root.joinpath(path).is_file()
+    )
+    unread = (
+        describe_unread(survey, 'tests' if survey.relative_path in record.test_paths else 'source')
+        for survey in surveys
+        if survey is not None
+    )
+    return batch_files(filter(None, unread), TriageOptions())
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
-class WorthCommand:
-    reports: Sequence[Path]
+class TriageCommand:
+    def start_triage(self, context: CommandContext, run: UpgradeRun) -> UpgradeState:
+        batches = batch_scope(context, run.record)
+        context.upgrade_store.save_questions({
+            batch.number: render_question(batch, run.record) for batch in batches
+        })
+        state = run.state.record_readers(batches)
+        context.upgrade_store.save_state(state)
+        return state
 
     def run(self, context: CommandContext) -> ExitCode:
-        record = context.findings_store.load_record()
-        if isinstance(record, OrchestrationError):
-            return context.refuse(record)
+        run = context.load_run()
+        if isinstance(run, OrchestrationError):
+            return context.refuse(run)
 
-        worth_reports = [
-            decode_document(path, CampaignSummary, WORTH_PRODUCER) for path in self.reports
-        ]
-        if problem := next(
-            (item for item in worth_reports if isinstance(item, OrchestrationError)), None
-        ):
-            return context.refuse(problem)
+        state = self.start_triage(context, run) if run.state.readers is None else run.state
+        waiting = state.waiting_readers
+        if not waiting:
+            context.std.write_line('Every reader has answered.')
+            return ExitCode.CLEAN
 
-        decoded = [item for item in worth_reports if isinstance(item, CampaignSummary)]
-        return context.save_and_emit(context.auditor.add_worth(record, decoded))
+        lines = [f'{len(waiting)} of {len(state.reader_numbers)} readers left to send.', '']
+        lines.extend(
+            f'{batch.number}. {batch.kind}, {len(batch.paths)} file(s): '
+            f'{context.upgrade_store.locate_question(batch.number)}'
+            for batch in waiting
+        )
+        print_lines(context.std, lines)
+        return ExitCode.CLEAN
+
+
+@dataclass(slots=True, kw_only=True, frozen=True)
+class AnsweredCommand:
+    readers: Sequence[int]
+
+    def run(self, context: CommandContext) -> ExitCode:
+        state = context.upgrade_store.load_state()
+        if isinstance(state, OrchestrationError):
+            return context.refuse(state)
+
+        if state.readers is None:
+            return context.refuse(TriageNotStartedError())
+
+        answered = frozenset(self.readers)
+        if unknown := answered.difference(state.reader_numbers):
+            return context.refuse(UnknownReaderError(numbers=unknown))
+
+        updated_state = state.record_answers(answered)
+        context.upgrade_store.save_state(updated_state)
+        waiting = updated_state.waiting_readers
+        context.std.write_line(f'{len(waiting)} reader(s) left')
+        return ExitCode.CLEAN
+
+
+def resolve_subject(subject: str, lines: Mapping[str, int]) -> str | None:
+    if subject in lines:
+        return subject
+
+    matches = [name for name in lines if name.endswith(f'::{subject}')]
+    if len(matches) != 1:
+        return None
+
+    [match] = matches
+    return match
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
 class AddCommand:
     path: Path
-    line: int
     rule: str
     message: str
     subjects: Sequence[str]
 
-    def run(self, context: CommandContext) -> ExitCode:
-        record = context.findings_store.load_record()
-        if isinstance(record, OrchestrationError):
-            return context.refuse(record)
+    def create_draft(self, context: CommandContext, run: UpgradeRun) -> FindingDraft | Exception:
+        path = self.path.as_posix()
+        source_file = context.root.joinpath(path)
+        survey = SuiteModuleSurvey.read(source_file, path) if source_file.is_file() else None
+        if survey is None:
+            return UnreadableFileError(path=path)
 
-        draft = FindingDraft(
+        is_test = path in run.record.test_paths
+        lines = map_test_lines(survey) if is_test else map_subject_lines(survey)
+        resolved = {subject: resolve_subject(subject, lines) for subject in self.subjects}
+        if unknown := [subject for subject, name in resolved.items() if name is None]:
+            return UnknownSubjectError(path=path, names=unknown, known=lines)
+
+        subjects = tuple(filter(None, resolved.values()))
+        named = frozenset(NamedTest(path=path, name=name) for name in subjects)
+        if locked := named.intersection(name_locked(run.state.locked)):
+            return LockedTestError(path=path, names=(test.name for test in locked))
+
+        return FindingDraft(
             source='suite-audit',
-            path=self.path.as_posix(),
-            line=self.line,
+            path=path,
+            line=min(lines[name] for name in subjects),
             rule=self.rule,
             severity='warning',
             message=self.message,
-            subjects=tuple(self.subjects),
+            subjects=subjects,
         )
-        policy = CandidatePolicy.of(draft, record.test_paths)
+
+    def run(self, context: CommandContext) -> ExitCode:
+        run = context.load_run()
+        if isinstance(run, OrchestrationError):
+            return context.refuse(run)
+
+        draft = self.create_draft(context, run)
+        if isinstance(draft, Exception):
+            return context.refuse(draft)
+
+        policy = CandidatePolicy.of(draft, run.record.test_paths)
         if problem := policy.get_candidate_problem():
             return context.refuse(problem)
 
-        updated_record = record.add_draft(draft)
+        updated_record = run.record.add_draft(draft)
         context.findings_store.save_record(updated_record)
         context.std.write_line(f'added candidate {max(updated_record.numbers)}')
         return ExitCode.CLEAN
@@ -183,30 +224,3 @@ class ReportCommand:
             return context.refuse(record)
 
         return context.emit_record(record)
-
-
-@dataclass(slots=True, kw_only=True, frozen=True)
-class PlanCommand:
-    pick: str
-
-    def run(self, context: CommandContext) -> ExitCode:
-        record = context.findings_store.load_record()
-        if isinstance(record, OrchestrationError):
-            return context.refuse(record)
-
-        picked = FindingSelection.parse(self.pick).select_findings(record)
-        if isinstance(picked, OrchestrationError):
-            return context.refuse(picked)
-
-        if problems := find_candidate_problems(picked, record.test_paths):
-            context.std.write_error('\n'.join(map(str, problems)))
-            return ExitCode.CANNOT_RUN
-
-        planner = UpgradePlanner(test_placement=context.create_placement(record))
-        plan = planner.create_upgrade_plan(picked)
-        context.findings_store.save_record(record.mark_picked(picked))
-        plan_path = context.checkout.state_folder.write_document(plan, 'plan.yaml')
-        slice_count = len(plan.slices)
-        context.std.write_line(f'{len(picked)} candidate(s) in {slice_count} slice(s)')
-        context.std.write_line(f'plan: {plan_path}')
-        return ExitCode.CLEAN

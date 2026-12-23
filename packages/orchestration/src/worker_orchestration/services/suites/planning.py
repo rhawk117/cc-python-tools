@@ -1,55 +1,56 @@
 """Turns picked suite-audit candidates into a plan of tiny slices, one change each.
 
-Every slice goes to hypothetically and is one change to one file: rewrite one
-parametrize table or one example cluster as a property, delete a few dead tests, add one
-round-trip or other property, or add one state machine. Candidates are checked against
-the rule table before planning, so every slice factory can rely on its rule's subjects.
-Deletions come in batches of a few tests per file, and a dead test that a picked rewrite
-replaces is left to the rewrite. New properties go to `test_<module>_properties.py` and
-machines to `test_<module>_machine.py`, beside the tests that already import the
-module, or under `tests/unit/` when none do. Slices that touch the same file run one
-after another, in the rule table's order.
+Every slice goes to hypothetically and is one change to one file: rewrite the tests of one
+candidate, delete the dead tests of one file, add one round-trip or other property, or add
+one state machine. Candidates are checked against the rule table before planning, so every
+slice factory can rely on its rule's subjects. New properties go to
+`test_<module>_properties.py` and machines to `test_<module>_machine.py`, beside the tests
+that already import the module, or under `tests/unit/` when none do. Slices that touch the
+same file run one after another, in the rule table's order.
 
 A slice's claim is the orchestrator's to write after reading the code, so behaviors that
 need one start with the FILL IN marker and the plan check refuses them until written.
 """
 
 from dataclasses import dataclass, field
-from itertools import batched, chain, filterfalse, groupby
+from itertools import batched, chain, groupby
 from operator import attrgetter
 from pathlib import PurePosixPath
-from typing import TYPE_CHECKING, Self
+from typing import TYPE_CHECKING
 
 import msgspec
 
 from worker_orchestration.schemas.candidate_rules import CandidateRule
 from worker_orchestration.schemas.plans import UNFINISHED_MARKER, PlannedWork, WorkSlice
 from worker_orchestration.schemas.suite_options import SuiteOptions
+from worker_orchestration.services.suites.rewrites import (
+    describe_names,
+    group_rewrites,
+    settle_overlaps,
+)
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Iterator, Sequence
+    from collections.abc import Iterator, Sequence
 
     from worker_orchestration.schemas.findings import Finding
+    from worker_orchestration.schemas.plans import ConventionChoice
     from worker_orchestration.services.findings.module_location import ModuleLocator
+    from worker_orchestration.services.suites.rewrites import RewriteGroup
 
 DEFAULT_TEST_FOLDER = PurePosixPath('tests', 'unit')
 UPGRADE_GOAL = 'Move the test suite to properties and state machines, minus dead weight.'
 REWRITE_DONE_WHEN = (
-    'The property and its @example pins pass under uv run pytest, test-harness check '
-    'reports nothing for this file, and the hand-written cases are gone.'
+    'The rewritten tests pass under uv run pytest, the tests they replace are gone, and the '
+    'file has no more lines than before.'
 )
 DELETE_DONE_WHEN = (
     'The listed tests are gone, along with fixtures and imports only they used, and '
     'the rest of the file passes under uv run pytest.'
 )
-PROPERTY_DONE_WHEN = (
-    'The new property passes under uv run pytest and test-harness check reports '
-    'nothing for this file.'
-)
-MACHINE_DONE_WHEN = (
-    'The state machine passes, test-harness check reports nothing for its file, and the '
-    'mutation run against the module reports no open survivors.'
-)
+PROPERTY_DONE_WHEN = 'The new property passes under uv run pytest.'
+MACHINE_DONE_WHEN = 'The state machine passes under uv run pytest.'
+HARNESS_CLAUSE = ' test-harness check reports nothing for this file.'
+SURVIVORS_CLAUSE = ' The mutation run against the module reports no open survivors.'
 
 
 def slug_path(path: str) -> str:
@@ -65,10 +66,6 @@ def describe_candidate(candidate: Finding) -> str:
     return f'L{candidate.line} {candidate.rule}: {candidate.message}'
 
 
-def describe_names(names: Sequence[str]) -> str:
-    return ', '.join(names)
-
-
 def chain_same_file_slices(slices: Sequence[WorkSlice]) -> list[WorkSlice]:
     last_slice_by_file: dict[str, str] = {}
     chained_slices: list[WorkSlice] = []
@@ -79,29 +76,6 @@ def chain_same_file_slices(slices: Sequence[WorkSlice]) -> list[WorkSlice]:
         chained_slices.append(msgspec.structs.replace(work_slice, after=tuple(sorted(earlier))))
         last_slice_by_file.update(dict.fromkeys(work_slice.files, work_slice.name))
     return chained_slices
-
-
-@dataclass(slots=True, kw_only=True, frozen=True)
-class RewriteCoverage:
-    rewritten_tests: frozenset[tuple[str, str]]
-
-    @classmethod
-    def of(cls, picked: Iterable[Finding]) -> Self:
-        return cls(
-            rewritten_tests=frozenset(
-                (item.path, name)
-                for item in picked
-                if CandidateRule(item.rule).is_rewrite
-                for name in item.subjects
-            )
-        )
-
-    def supersedes(self, candidate: Finding) -> bool:
-        if candidate.rule != CandidateRule.DEAD_WEIGHT:
-            return False
-
-        tests = {(candidate.path, name) for name in candidate.subjects}
-        return tests.issubset(self.rewritten_tests)
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -132,23 +106,25 @@ class PropertyPlacement:
 @dataclass(slots=True, kw_only=True, frozen=True)
 class UpgradePlanner:
     test_placement: PropertyPlacement
+    conventions: ConventionChoice = 'plugin-where-silent'
     options: SuiteOptions = field(default_factory=SuiteOptions)
 
-    def create_rewrite_slice(self, candidate: Finding) -> WorkSlice:
-        names = describe_names(candidate.subjects)
+    def finish_when(self, done_when: str, *clauses: str) -> str:
+        if self.conventions == 'project':
+            return done_when
+
+        return ''.join((done_when, *clauses))
+
+    def create_rewrite_slice(self, group: RewriteGroup) -> WorkSlice:
         return WorkSlice(
-            name=f'rewrite-{slug_path(candidate.path)}-{candidate.number}',
+            name=f'rewrite-{slug_path(group.path)}-{group.number}',
             agent='hypothetically',
-            files=(candidate.path,),
-            behavior=(
-                f'{UNFINISHED_MARKER}: the property that replaces {names}: what it '
-                'claims for every input, the strategy for those inputs, and the cases '
-                'to pin with @example.'
-            ),
-            done_when=REWRITE_DONE_WHEN,
-            module=self.test_placement.locate_test_module(candidate.path),
-            tests=(candidate.path,),
-            findings=(describe_candidate(candidate),),
+            files=(group.path,),
+            behavior=f'{UNFINISHED_MARKER}: {group.asks}.',
+            done_when=self.finish_when(REWRITE_DONE_WHEN, HARNESS_CLAUSE),
+            module=self.test_placement.locate_test_module(group.path),
+            tests=(group.path,),
+            findings=tuple(map(describe_candidate, group.candidates)),
         )
 
     def create_deletion_slice(self, path: str, batch: Sequence[Finding]) -> WorkSlice:
@@ -178,7 +154,7 @@ class UpgradePlanner:
                 f'{UNFINISHED_MARKER}: for which inputs {backward} undoes {forward}, '
                 'and the strategy that generates them.'
             ),
-            done_when=PROPERTY_DONE_WHEN,
+            done_when=self.finish_when(PROPERTY_DONE_WHEN, HARNESS_CLAUSE),
             module=candidate.path,
             findings=(describe_candidate(candidate),),
         )
@@ -194,7 +170,7 @@ class UpgradePlanner:
                 f'each of {describe_names(methods)}, and the invariant that compares '
                 'them.'
             ),
-            done_when=MACHINE_DONE_WHEN,
+            done_when=self.finish_when(MACHINE_DONE_WHEN, HARNESS_CLAUSE, SURVIVORS_CLAUSE),
             module=candidate.path,
             findings=(describe_candidate(candidate),),
         )
@@ -209,7 +185,7 @@ class UpgradePlanner:
                 f'{UNFINISHED_MARKER}: the property about {subjects}: what holds for '
                 'every input, and the strategy that generates those inputs.'
             ),
-            done_when=PROPERTY_DONE_WHEN,
+            done_when=self.finish_when(PROPERTY_DONE_WHEN, HARNESS_CLAUSE),
             module=candidate.path,
             findings=(describe_candidate(candidate),),
         )
@@ -222,10 +198,7 @@ class UpgradePlanner:
         if rule is CandidateRule.STATE_MACHINE:
             return self.create_machine_slice(candidate)
 
-        if rule is CandidateRule.PROPERTY:
-            return self.create_property_slice(candidate)
-
-        return self.create_rewrite_slice(candidate)
+        return self.create_property_slice(candidate)
 
     def iter_deletion_slices(self, candidates: Sequence[Finding]) -> Iterator[WorkSlice]:
         dead_weight = sorted(
@@ -239,14 +212,22 @@ class UpgradePlanner:
             )
 
     def create_upgrade_plan(self, picked: Sequence[Finding]) -> PlannedWork:
-        rewrites = RewriteCoverage.of(picked)
-        ordered = sorted(filterfalse(rewrites.supersedes, picked), key=rank_candidate)
+        ordered = sorted(settle_overlaps(picked), key=rank_candidate)
+        rewrite_slices = map(
+            self.create_rewrite_slice,
+            group_rewrites(item for item in ordered if CandidateRule(item.rule).is_rewrite),
+        )
         candidate_slices = (
             self.create_candidate_slice(item)
             for item in ordered
-            if item.rule != CandidateRule.DEAD_WEIGHT
+            if not CandidateRule(item.rule).shape.on_tests
         )
         slices = chain_same_file_slices(
-            list(chain(self.iter_deletion_slices(ordered), candidate_slices))
+            list(chain(self.iter_deletion_slices(ordered), rewrite_slices, candidate_slices))
         )
-        return PlannedWork(goal=UPGRADE_GOAL, slices=tuple(slices))
+        return PlannedWork(
+            goal=UPGRADE_GOAL,
+            slices=tuple(slices),
+            conventions=self.conventions,
+            stages=('tests',),
+        )

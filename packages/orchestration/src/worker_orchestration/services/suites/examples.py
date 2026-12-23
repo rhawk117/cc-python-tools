@@ -6,7 +6,8 @@ that call the same function with literal arguments and compare its result with a
 literal: a case table written as separate asserts. Tests decorated with hypothesis.given
 are already properties and are skipped. Names are `Class::method` inside a test class and
 `Outer::Inner::method` in nested ones. A mark reaches a test from its own decorators,
-its classes' decorators, and `pytestmark` in its module or classes.
+its classes' decorators, and `pytestmark` in its module or classes. The kept tests pin fixed
+bugs, so no table or cluster includes them.
 """
 
 import ast
@@ -130,13 +131,17 @@ class SuiteModuleSurvey:
     tree: ast.Module
 
     @classmethod
-    def read(cls, path: Path, relative_path: str) -> Self | None:
+    def parse(cls, source: str, relative_path: str) -> Self | None:
         try:
-            tree = ast.parse(path.read_text('utf-8'), filename=relative_path)
+            tree = ast.parse(source, filename=relative_path)
         except SyntaxError:
             return None
 
         return cls(relative_path=relative_path, tree=tree)
+
+    @classmethod
+    def read(cls, path: Path, relative_path: str) -> Self | None:
+        return cls.parse(path.read_text('utf-8'), relative_path)
 
     @property
     def import_map(self) -> ImportMap:
@@ -187,6 +192,7 @@ class SuiteModuleSurvey:
 @dataclass(slots=True, kw_only=True, frozen=True)
 class CaseTableFinder:
     survey: SuiteModuleSurvey
+    kept_tests: frozenset[str] = frozenset()
 
     def find_table_decorator(self, function: SuiteFunction) -> ast.expr | None:
         if parametrize := self.survey.find_decorator(function.node, PARAMETRIZE):
@@ -218,13 +224,15 @@ class CaseTableFinder:
         return [
             self.draft_table(function, decorator)
             for function in self.survey.iter_test_functions()
-            if (decorator := self.find_table_decorator(function))
+            if function.name not in self.kept_tests
+            and (decorator := self.find_table_decorator(function))
         ]
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
 class ExampleClusterFinder:
     survey: SuiteModuleSurvey
+    kept_tests: frozenset[str] = frozenset()
     options: SuiteOptions = field(default_factory=SuiteOptions)
 
     def iter_example_tests(self) -> Iterator[SuiteFunction]:
@@ -232,6 +240,7 @@ class ExampleClusterFinder:
             function
             for function in self.survey.iter_test_functions()
             if function.node.name.startswith('test')
+            and function.name not in self.kept_tests
             and not self.survey.find_decorator(function.node, GIVEN)
         )
 

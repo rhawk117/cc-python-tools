@@ -7,4 +7,4 @@ from dataclasses import dataclass
 class SuiteOptions:
     example_cluster_size: int = 3
     state_machine_size: int = 2
-    deletion_batch_size: int = 4
+    deletion_batch_size: int = 12

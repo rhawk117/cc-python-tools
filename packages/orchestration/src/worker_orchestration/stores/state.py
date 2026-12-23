@@ -17,7 +17,8 @@ if TYPE_CHECKING:
 
 STATE_FOLDER_NAME = '.python-agent-tools'
 type RecordName = Literal['findings.json', 'audit.json']
-type DocumentName = RecordName | Literal['plan.yaml', 'baseline.json']
+type MeasureName = Literal['before.json', 'after.json']
+type DocumentName = RecordName | MeasureName | Literal['plan.yaml', 'baseline.json', 'upgrade.json']
 
 
 def decode_by_suffix[T](content: bytes, suffix: str, document_type: type[T]) -> T:
@@ -58,12 +59,16 @@ class StateFolder:
     def locate_document(self, name: DocumentName) -> Path:
         return self.path.joinpath(name)
 
-    def write_document(self, document: msgspec.Struct, name: DocumentName) -> Path:
+    def create(self) -> Path:
         self.path.mkdir(parents=True, exist_ok=True)
         ignore_file = self.path.joinpath('.gitignore')
         if not ignore_file.is_file():
             ignore_file.write_text('*\n', 'utf-8')
 
+        return self.path
+
+    def write_document(self, document: msgspec.Struct, name: DocumentName) -> Path:
+        self.create()
         target = self.locate_document(name)
         target.write_bytes(encode_by_suffix(document, target.suffix))
         return target
