@@ -7,14 +7,15 @@ from typing import get_args
 
 from hypothesis import given
 from hypothesis import strategies as st
-from python_facts_mcp.facts.module_records import TryBlock
-from python_facts_mcp.facts.report import Fact, FactDetail, FactsReport, ModuleFacts
-from python_facts_mcp.facts.shape_records import (
-    ConstantFlag,
-    DataclassDecorator,
-    ExpressionFlag,
+from python_facts_mcp.schemas.facts import (
+    Fact,
+    FactDetail,
+    FactsReport,
+    ModuleFacts,
 )
-from python_facts_mcp.parsing.sources import UnparsableSource
+from python_facts_mcp.schemas.module_records import TryBlock
+from python_facts_mcp.schemas.shape_records import ConstantFlag, DataclassDecorator, ExpressionFlag
+from python_facts_mcp.schemas.sources import UnparsableSource
 
 DETAIL_TYPES = get_args(FactDetail.__value__)
 

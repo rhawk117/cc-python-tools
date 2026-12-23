@@ -8,8 +8,7 @@ from typing import TYPE_CHECKING
 
 from hypothesis import given
 from hypothesis import strategies as st
-from python_facts_mcp.facts.classes import create_class_detectors
-from python_facts_mcp.facts.shape_records import (
+from python_facts_mcp.schemas.shape_records import (
     ClassMethod,
     ClassVarAnnotation,
     ConstantFlag,
@@ -19,10 +18,11 @@ from python_facts_mcp.facts.shape_records import (
     OperatorOverload,
     PostInit,
 )
-from python_facts_mcp.facts.traversal import run_detectors
+from python_facts_mcp.services.facts.classes import create_class_detectors
+from python_facts_mcp.services.facts.traversal import run_detectors
 
 if TYPE_CHECKING:
-    from python_facts_mcp.facts.report import Fact, FactDetail
+    from python_facts_mcp.schemas.facts import Fact, FactDetail
 
 CLASSMETHOD_FACTORY = """
     class Parser:

@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
-from python_facts_mcp.parsing.syntax import (
+from python_facts_mcp.services.parsing.syntax import (
     FUNCTION_TYPES,
     ParameterCounts,
     count_parameters,
@@ -18,9 +18,7 @@ from python_facts_mcp.parsing.syntax import (
 )
 
 if TYPE_CHECKING:
-    from python_facts_mcp.parsing.syntax import (
-        FunctionDefinition,
-    )
+    from python_facts_mcp.services.parsing.syntax import FunctionDefinition
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)

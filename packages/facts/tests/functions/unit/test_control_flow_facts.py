@@ -8,13 +8,13 @@ from typing import TYPE_CHECKING
 
 from hypothesis import given
 from hypothesis import strategies as st
-from python_facts_mcp.facts.control_flow import create_control_flow_detectors
-from python_facts_mcp.facts.shape_records import ElseBranch
-from python_facts_mcp.facts.traversal import run_detectors
+from python_facts_mcp.schemas.shape_records import ElseBranch
+from python_facts_mcp.services.facts.control_flow import create_control_flow_detectors
+from python_facts_mcp.services.facts.traversal import run_detectors
 
 if TYPE_CHECKING:
-    from python_facts_mcp.facts.report import Fact
-    from python_facts_mcp.facts.shape_records import ElseStatement
+    from python_facts_mcp.schemas.facts import Fact
+    from python_facts_mcp.schemas.shape_records import ElseStatement
 
 IF_ELSE = """
 if ready:

@@ -9,9 +9,9 @@ from typing import TYPE_CHECKING
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
-from python_facts_mcp.facts.report import Fact
-from python_facts_mcp.facts.shape_records import FutureAnnotations
-from python_facts_mcp.facts.traversal import (
+from python_facts_mcp.schemas.facts import Fact
+from python_facts_mcp.schemas.shape_records import FutureAnnotations
+from python_facts_mcp.services.facts.traversal import (
     ancestors_within_scope,
     enclosing_class,
     run_detectors,
@@ -22,8 +22,9 @@ from python_facts_mcp.facts.traversal import (
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
-    from python_facts_mcp.facts.report import AncestorChain, NodeDetector
-    from python_facts_mcp.facts.traversal import VisitedNode
+    from python_facts_mcp.core.interfaces import NodeDetector
+    from python_facts_mcp.schemas.facts import AncestorChain
+    from python_facts_mcp.services.facts.traversal import VisitedNode
 
 SOURCE = """
     class Store:

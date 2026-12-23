@@ -8,19 +8,19 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 from python_agent_tools_core.services.project_root import ProjectRoot
-from python_facts_mcp.calls.mapping import CallsRequest, map_calls, map_indexed_calls
-from python_facts_mcp.diagnostics import describe_workspace
-from python_facts_mcp.facts.collecting import FactsRequest, collect_facts
-from python_facts_mcp.imports import load_import_graph, load_project_index
+from python_facts_mcp.services.calls.mapping import CallsRequest, map_calls, map_indexed_calls
+from python_facts_mcp.services.diagnostics import describe_workspace
+from python_facts_mcp.services.facts.collecting import FactsRequest, collect_facts
+from python_facts_mcp.services.imports import load_import_graph, load_project_index
 from python_facts_mcp.testing.server import SHOP, build_project
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from python_facts_mcp.calls.projections import CallsReport, SymbolReferencesReport
-    from python_facts_mcp.diagnostics import WorkspaceSummary
-    from python_facts_mcp.facts.report import FactsReport
-    from python_facts_mcp.imports import ImportGraph, ProjectIndex
+    from python_facts_mcp.schemas.call_views import CallsReport, SymbolReferencesReport
+    from python_facts_mcp.schemas.facts import FactsReport
+    from python_facts_mcp.schemas.imports import ImportGraph, ProjectIndex
+    from python_facts_mcp.schemas.workspace import WorkspaceSummary
 
 PROJECT = MappingProxyType({
     **SHOP,

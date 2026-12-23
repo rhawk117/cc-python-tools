@@ -7,8 +7,8 @@ from dataclasses import dataclass
 
 from hypothesis import given
 from hypothesis import strategies as st
-from python_facts_mcp.facts.annotations import create_annotation_detectors
-from python_facts_mcp.facts.traversal import run_detectors
+from python_facts_mcp.services.facts.annotations import create_annotation_detectors
+from python_facts_mcp.services.facts.traversal import run_detectors
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)

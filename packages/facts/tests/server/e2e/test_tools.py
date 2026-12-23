@@ -9,8 +9,8 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 from python_agent_tools_core.services.project_root import ProjectRoot
-from python_facts_mcp.calls.mapping import CallsRequest, map_calls
-from python_facts_mcp.facts.collecting import FactsRequest, collect_facts
+from python_facts_mcp.services.calls.mapping import CallsRequest, map_calls
+from python_facts_mcp.services.facts.collecting import FactsRequest, collect_facts
 from python_facts_mcp.testing.server import (
     CALLS_TOOL,
     CITATIONS_TOOL,

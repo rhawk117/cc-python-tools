@@ -4,8 +4,8 @@ from dataclasses import dataclass
 
 from hypothesis import given
 from hypothesis import strategies as st
-from python_facts_mcp.citations.domain import Citation
-from python_facts_mcp.citations.markdown import find_uncited_rows, parse_citations
+from python_facts_mcp.schemas.citations import Citation
+from python_facts_mcp.services.citations.markdown import find_uncited_rows, parse_citations
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)

@@ -5,13 +5,25 @@ import json
 from mcp.server import mcpserver
 from mcp.types import ToolAnnotations
 
-from python_facts_mcp import arguments, resolve
-from python_facts_mcp.calls.mapping import CallsRequest, map_indexed_calls, render_calls_report
-from python_facts_mcp.citations.checking import check_document_or_text, get_document_choice_problem
-from python_facts_mcp.diagnostics import describe_workspace
-from python_facts_mcp.facts.collecting import FactsRequest, collect_facts, render_facts_document
-from python_facts_mcp.imports import load_import_graph, load_project_index
-from python_facts_mcp.result_size import OutputOptions
+from python_facts_mcp import resolve
+from python_facts_mcp.schemas import arguments
+from python_facts_mcp.schemas.result_size import OutputOptions
+from python_facts_mcp.services.calls.mapping import (
+    CallsRequest,
+    map_indexed_calls,
+    render_calls_report,
+)
+from python_facts_mcp.services.citations.checking import (
+    check_document_or_text,
+    get_document_choice_problem,
+)
+from python_facts_mcp.services.diagnostics import describe_workspace
+from python_facts_mcp.services.facts.collecting import (
+    FactsRequest,
+    collect_facts,
+    render_facts_document,
+)
+from python_facts_mcp.services.imports import load_import_graph, load_project_index
 
 SERVER_NAME = 'python-facts-mcp'
 SERVER_INSTRUCTIONS = (

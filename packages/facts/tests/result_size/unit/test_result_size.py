@@ -10,19 +10,20 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 from pydantic import BaseModel
-from python_facts_mcp import result_size
-from python_facts_mcp.result_size import (
+from python_facts_mcp.core.exception import (
+    BudgetExceededError,
+    InvalidBudgetError,
+    UnstableTokenEstimateError,
+)
+from python_facts_mcp.schemas.result_size import (
     DEFAULT_BUDGET,
     MINIMUM_BUDGET,
-    BudgetExceededError,
     Detail,
     DetailView,
-    InvalidBudgetError,
     OutputOptions,
-    UnstableTokenEstimateError,
-    estimate_tokens,
-    render_sized_document,
 )
+from python_facts_mcp.services import result_size
+from python_facts_mcp.services.result_size import estimate_tokens, render_sized_document
 
 if TYPE_CHECKING:
     from collections.abc import Iterator

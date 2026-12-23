@@ -10,14 +10,18 @@ from hypothesis import given
 from hypothesis import strategies as st
 from python_agent_tools_core.services.project_root import ProjectRoot
 from python_agent_tools_core.testing.projects import ProjectBuilder
-from python_facts_mcp.facts.collecting import FactsRequest, collect_facts, render_facts_document
-from python_facts_mcp.parsing.sources import load_sources
-from python_facts_mcp.result_size import MINIMUM_BUDGET, Detail, OutputOptions
+from python_facts_mcp.schemas.result_size import MINIMUM_BUDGET, Detail, OutputOptions
+from python_facts_mcp.services.facts.collecting import (
+    FactsRequest,
+    collect_facts,
+    render_facts_document,
+)
+from python_facts_mcp.services.parsing.sources import load_sources
 
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from python_facts_mcp.parsing.sources import LoadedSources
+    from python_facts_mcp.schemas.sources import LoadedSources
 
 EVERY_COLLECTOR = textwrap.dedent("""\
     '''Docstring.'''

@@ -9,10 +9,9 @@ from hypothesis import example, given
 from hypothesis import strategies as st
 from python_agent_tools_core.services.project_root import ProjectRoot
 from python_agent_tools_core.testing.projects import ProjectBuilder
-from python_facts_mcp.imports import (
-    ImportEdge,
+from python_facts_mcp.schemas.imports import ImportEdge, UnindexedPackage
+from python_facts_mcp.services.imports import (
     SourceLayout,
-    UnindexedPackage,
     load_project_index,
     unindexed_packages_for,
 )
@@ -20,7 +19,7 @@ from python_facts_mcp.imports import (
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from python_facts_mcp.imports import ImportGraph, ProjectIndex
+    from python_facts_mcp.schemas.imports import ImportGraph, ProjectIndex
 
 PROJECT = MappingProxyType({
     'pyproject.toml': '',

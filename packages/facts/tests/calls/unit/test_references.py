@@ -13,17 +13,18 @@ from hypothesis import given
 from hypothesis import strategies as st
 from python_agent_tools_core.services.project_root import ProjectRoot
 from python_agent_tools_core.testing.projects import ProjectBuilder
-from python_facts_mcp.calls.domain import ModuleScope, Reference
-from python_facts_mcp.calls.references import find_symbol_usages
-from python_facts_mcp.calls.symbols import select_targets
-from python_facts_mcp.imports import ModuleRef, collect_bindings, load_project_index
-from python_facts_mcp.parsing.sources import ParsedModule, SourceFile
+from python_facts_mcp.schemas.calls import ModuleScope, Reference
+from python_facts_mcp.schemas.imports import ModuleRef
+from python_facts_mcp.schemas.sources import ParsedModule, SourceFile
+from python_facts_mcp.services.calls.references import find_symbol_usages
+from python_facts_mcp.services.calls.symbols import select_targets
+from python_facts_mcp.services.imports import collect_bindings, load_project_index
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
     from pathlib import Path
 
-    from python_facts_mcp.calls.domain import ReferenceContext, TargetedProject
+    from python_facts_mcp.schemas.calls import ReferenceContext, TargetedProject
 
 SHOP = MappingProxyType({
     'pyproject.toml': '',

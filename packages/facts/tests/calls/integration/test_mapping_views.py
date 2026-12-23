@@ -9,14 +9,9 @@ from hypothesis import given
 from hypothesis import strategies as st
 from python_agent_tools_core.services.project_root import ProjectRoot
 from python_agent_tools_core.testing.projects import ProjectBuilder
-from python_facts_mcp.calls.mapping import CallsRequest, render_calls_document
-from python_facts_mcp.result_size import (
-    MINIMUM_BUDGET,
-    BudgetExceededError,
-    Detail,
-    InvalidBudgetError,
-    OutputOptions,
-)
+from python_facts_mcp.core.exception import BudgetExceededError, InvalidBudgetError
+from python_facts_mcp.schemas.result_size import MINIMUM_BUDGET, Detail, OutputOptions
+from python_facts_mcp.services.calls.mapping import CallsRequest, render_calls_document
 
 if TYPE_CHECKING:
     from collections.abc import Mapping

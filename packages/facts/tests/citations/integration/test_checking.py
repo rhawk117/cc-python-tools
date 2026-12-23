@@ -10,19 +10,19 @@ from hypothesis import strategies as st
 from python_agent_tools_core.core.exception import PathOutsideProjectError
 from python_agent_tools_core.services.project_root import ProjectRoot
 from python_agent_tools_core.testing.projects import ProjectBuilder
-from python_facts_mcp.citations.checking import CitationChecker, quote_matches
-from python_facts_mcp.citations.domain import (
+from python_facts_mcp.core.exception import (
     CitationDocumentMissingError,
     CitationDocumentUnreadableError,
-    CitationOptions,
 )
-from python_facts_mcp.parsing.sources import read_source
+from python_facts_mcp.schemas.citations import CitationOptions
+from python_facts_mcp.services.citations.checking import CitationChecker, quote_matches
+from python_facts_mcp.services.parsing.sources import read_source
 
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from python_facts_mcp.citations.domain import CitationProblem, CitationReport
-    from python_facts_mcp.parsing.sources import SourceFile
+    from python_facts_mcp.schemas.citations import CitationProblem, CitationReport
+    from python_facts_mcp.schemas.sources import SourceFile
 
 ORDERS = """\
 class OrderError(Exception):

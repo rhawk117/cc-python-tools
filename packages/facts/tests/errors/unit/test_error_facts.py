@@ -7,13 +7,14 @@ from typing import TYPE_CHECKING
 
 from hypothesis import given
 from hypothesis import strategies as st
-from python_facts_mcp.facts.async_calls import create_async_call_detectors
-from python_facts_mcp.facts.exceptions import create_exception_detectors
-from python_facts_mcp.facts.module_records import ExceptionBaseHandler, TryBlock
-from python_facts_mcp.facts.traversal import run_detectors
+from python_facts_mcp.schemas.module_records import ExceptionBaseHandler, TryBlock
+from python_facts_mcp.services.facts.async_calls import create_async_call_detectors
+from python_facts_mcp.services.facts.exceptions import create_exception_detectors
+from python_facts_mcp.services.facts.traversal import run_detectors
 
 if TYPE_CHECKING:
-    from python_facts_mcp.facts.report import Fact, NodeDetector
+    from python_facts_mcp.core.interfaces import NodeDetector
+    from python_facts_mcp.schemas.facts import Fact
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)

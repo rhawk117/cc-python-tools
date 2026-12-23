@@ -8,12 +8,12 @@ from typing import TYPE_CHECKING
 
 from hypothesis import given
 from hypothesis import strategies as st
-from python_facts_mcp.facts.module_records import ModuleLevelCall, MutableModuleGlobal
-from python_facts_mcp.facts.module_state import create_module_state_detectors
-from python_facts_mcp.facts.traversal import run_detectors
+from python_facts_mcp.schemas.module_records import ModuleLevelCall, MutableModuleGlobal
+from python_facts_mcp.services.facts.module_state import create_module_state_detectors
+from python_facts_mcp.services.facts.traversal import run_detectors
 
 if TYPE_CHECKING:
-    from python_facts_mcp.facts.report import Fact, FactDetail
+    from python_facts_mcp.schemas.facts import Fact, FactDetail
 
 MAIN_GUARDED = """
 if {guard}:

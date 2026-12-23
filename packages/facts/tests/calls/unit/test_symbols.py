@@ -6,17 +6,18 @@ from typing import TYPE_CHECKING
 import pytest
 from python_agent_tools_core.services.project_root import ProjectRoot
 from python_agent_tools_core.testing.projects import ProjectBuilder
-from python_facts_mcp.calls.domain import Reference
-from python_facts_mcp.calls.references import find_symbol_usages
-from python_facts_mcp.calls.symbols import select_targets
-from python_facts_mcp.imports import load_project_index
-from python_facts_mcp.parsing.sources import TOO_DEEP_MESSAGE, UnreadableSource
+from python_facts_mcp.schemas.calls import Reference
+from python_facts_mcp.schemas.sources import UnreadableSource
+from python_facts_mcp.services.calls.references import find_symbol_usages
+from python_facts_mcp.services.calls.symbols import select_targets
+from python_facts_mcp.services.imports import load_project_index
+from python_facts_mcp.services.parsing.sources import TOO_DEEP_MESSAGE
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
     from pathlib import Path
 
-    from python_facts_mcp.calls.domain import TargetedProject
+    from python_facts_mcp.schemas.calls import TargetedProject
 
 DEEP_DEPTH = 3000
 KINDS = MappingProxyType({
