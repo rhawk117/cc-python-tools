@@ -1,17 +1,24 @@
 from collections import Counter
+from dataclasses import replace
 from typing import TYPE_CHECKING
 
 import msgspec
 import pytest
-from hypothesis import given
+from hypothesis import example, given
 from hypothesis import strategies as st
 from worker_orchestration.schemas.findings import FindingDraft
 from worker_orchestration.services.findings.planning import FixPlanner, ModuleLocator
 from worker_orchestration.testing.findings import (
     create_record,
     finding_paths,
-    findings_records,
     open_errors,
+)
+from worker_orchestration.testing.projects import (
+    TEST_MODULE_PATHS,
+    Project,
+    find_holder,
+    projects,
+    two_tests_of_one_module,
 )
 
 if TYPE_CHECKING:
@@ -39,38 +46,63 @@ def plan_every_finding(record: FindingsRecord) -> PlannedWork:
 
 
 class TestFixPlanner:
-    @given(record=findings_records())
-    def test_each_file_gets_exactly_one_slice(self, *, record: FindingsRecord) -> None:
-        plan = plan_every_finding(record)
+    @given(project=projects)
+    def test_each_picked_file_gets_exactly_one_slice(self, *, project: Project) -> None:
+        plan = project.plan()
         planned = Counter(path for item in plan.slices for path in item.files)
-        assert planned == Counter({finding.path for finding in record.findings})
+        assert planned == Counter(project.picked_paths)
 
-    @given(record=findings_records())
-    def test_every_finding_reaches_a_brief(self, *, record: FindingsRecord) -> None:
-        plan = plan_every_finding(record)
-        briefed = sum(len(item.findings) for item in plan.slices)
-        assert briefed == len(record.findings)
+    @given(project=projects)
+    def test_each_finding_is_listed_once_in_the_slice_of_its_file(
+        self, *, project: Project
+    ) -> None:
+        plan = project.plan()
+        listed = Counter(
+            (item.name, line.split(' ', 1)[0]) for item in plan.slices for line in item.findings
+        )
+        assert listed == Counter(
+            (holder.name, f'{finding.path}:{finding.line}')
+            for finding in project.picked
+            if (holder := find_holder(plan, finding.path))
+        )
 
-    @given(record=findings_records())
-    def test_test_files_go_to_the_test_writer(self, *, record: FindingsRecord) -> None:
-        plan = plan_every_finding(record)
-        misrouted = {
-            item.name
-            for item in plan.slices
-            if item.writes_tests != set(item.files).issubset(record.test_paths)
+    @given(project=projects)
+    def test_a_finding_line_holds_its_message_and_matched_code(self, *, project: Project) -> None:
+        plan = project.plan()
+        lines = {line.split(' ', 1)[0]: line for item in plan.slices for line in item.findings}
+        incomplete = {
+            (finding.number, text)
+            for finding in project.picked
+            for text in (finding.message, finding.matched)
+            if text not in lines[f'{finding.path}:{finding.line}']
         }
-        assert not misrouted
+        assert not incomplete
 
-    @given(record=findings_records())
-    def test_a_test_slice_runs_after_its_module_slice(self, *, record: FindingsRecord) -> None:
-        plan = plan_every_finding(record)
-        planned_paths = plan.planned_files
-        unordered = {
-            item.name
-            for item in plan.slices
-            if item.writes_tests and item.module in planned_paths and not item.after
+    @given(project=projects)
+    @example(
+        project=Project(finding_counts={'tests/conftest.py': 1, 'tests/unit/helpers.py': 1})
+    ).via('test-support files')
+    def test_only_test_modules_go_to_the_test_writer(self, *, project: Project) -> None:
+        plan = project.plan()
+        routed = {(path, item.agent) for item in plan.slices for path in item.files}
+        assert routed == {
+            (path, 'hypothetically' if path in TEST_MODULE_PATHS else 'pip-squeak')
+            for path in project.picked_paths
         }
-        assert not unordered
+
+    @given(project=projects)
+    @example(project=two_tests_of_one_module).via('module with picked findings')
+    @example(
+        project=replace(two_tests_of_one_module, unpicked=frozenset({'src/pkg/alpha.py'}))
+    ).via('module whose findings were not picked')
+    def test_a_test_slice_runs_after_the_slice_of_its_module(self, *, project: Project) -> None:
+        plan = project.plan()
+        expected = {}
+        for item in plan.slices:
+            module = project.find_module(item.files[0])
+            holder = find_holder(plan, module) if module else None
+            expected[item.name] = (holder.name,) if holder else ()
+        assert {item.name: tuple(item.after) for item in plan.slices} == expected
 
     @given(rule=st.sampled_from(('required-profiles', 'tier-directory', 'assert-rewrite')))
     def test_suite_layout_findings_go_to_pip_squeak(self, *, rule: str) -> None:
