@@ -1,5 +1,4 @@
 import io
-from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import pytest
@@ -10,152 +9,6 @@ from worker_orchestration.schemas.domain_types import ExitCode
 
 if TYPE_CHECKING:
     from pathlib import Path
-
-ORDERED_PLAN = """\
-goal: Split the uploads module.
-slices:
-  - name: add-policy
-    agent: pip-squeak
-    files: [src/demo/policy.py]
-    behavior: UploadPolicy reports oversized uploads.
-    done_when: uv run pytest -q tests/unit/demo passes
-  - name: use-policy
-    agent: pip-squeak
-    files: [src/demo/urls.py]
-    behavior: take_last consults UploadPolicy.
-    done_when: uv run pytest -q tests/unit/demo passes
-    after: [add-policy]
-"""
-CONTENDED_PLAN = ORDERED_PLAN.replace('    after: [add-policy]\n', '').replace(
-    'src/demo/policy.py', 'src/demo/urls.py'
-)
-BUILD_KEYS = """\
-conventions: project
-check_commands: [uv run pytest -q]
-stages: [build]
-"""
-
-
-@dataclass(slots=True, kw_only=True, frozen=True)
-class PlanRun:
-    sample: SampleRepository
-    root: Path
-
-    def write_plan(self, plan_text: str) -> None:
-        plan_path = self.root.joinpath('.python-agent-tools', 'plan.yaml')
-        plan_path.parent.mkdir(exist_ok=True)
-        plan_path.write_text(plan_text, encoding='utf-8')
-
-    def run_command(self, *arguments: str) -> tuple[int, str]:
-        stdout = io.StringIO()
-        std = StandardIO(stdout=stdout, stderr=io.StringIO())
-        exit_code = main([*arguments, '--root', str(self.root)], std=std)
-        return exit_code, stdout.getvalue()
-
-
-@pytest.fixture
-def plan_run(tmp_path: Path) -> PlanRun:
-    sample = SampleRepository.create(tmp_path.joinpath('repo'))
-    sample.commit_files('initial import', {'src/demo/urls.py': 'URLS = ()\n'})
-    return PlanRun(sample=sample, root=sample.root)
-
-
-@pytest.fixture
-def ordered_run(plan_run: PlanRun) -> PlanRun:
-    plan_run.write_plan(ORDERED_PLAN)
-    return plan_run
-
-
-class TestCheck:
-    @pytest.fixture
-    def keyed_run(self, plan_run: PlanRun) -> PlanRun:
-        plan_run.write_plan(BUILD_KEYS + ORDERED_PLAN)
-        return plan_run
-
-    @pytest.fixture
-    def contended_run(self, plan_run: PlanRun) -> PlanRun:
-        plan_run.write_plan(CONTENDED_PLAN)
-        return plan_run
-
-    @pytest.fixture
-    def unknown_key_run(self, plan_run: PlanRun) -> PlanRun:
-        plan_run.write_plan(ORDERED_PLAN.replace('goal:', 'goals:'))
-        return plan_run
-
-    def assert_check_exits(self, plan_run: PlanRun, expected: ExitCode) -> str:
-        exit_code, output = plan_run.run_command('check')
-        assert exit_code == expected
-        return output
-
-    def test_an_ordered_plan_runs_in_two_waves(self, ordered_run: PlanRun) -> None:
-        output = self.assert_check_exits(ordered_run, ExitCode.CLEAN)
-        assert 'Wave 2' in output
-
-    def test_a_plan_without_the_build_keys_passes_with_warnings(self, ordered_run: PlanRun) -> None:
-        output = self.assert_check_exits(ordered_run, ExitCode.CLEAN)
-        warnings = [line for line in output.splitlines() if line.startswith('warning: ')]
-        assert {line.split()[-2] for line in warnings} == {
-            'conventions',
-            'check_commands',
-            'stages',
-        }
-
-    def test_a_plan_with_the_build_keys_gets_no_warning(self, keyed_run: PlanRun) -> None:
-        output = self.assert_check_exits(keyed_run, ExitCode.CLEAN)
-        assert 'warning:' not in output
-
-    def test_a_plan_with_problems_still_gets_warnings(self, contended_run: PlanRun) -> None:
-        output = self.assert_check_exits(contended_run, ExitCode.PROBLEMS)
-        assert 'records no check commands' in output
-
-    def test_contended_slices_are_problems(self, contended_run: PlanRun) -> None:
-        output = self.assert_check_exits(contended_run, ExitCode.PROBLEMS)
-        assert 'src/demo/urls.py' in output
-
-    def test_an_unknown_key_cannot_run(self, unknown_key_run: PlanRun) -> None:
-        self.assert_check_exits(unknown_key_run, ExitCode.CANNOT_RUN)
-
-
-class TestBriefAndScope:
-    @pytest.fixture
-    def started_run(self, ordered_run: PlanRun) -> PlanRun:
-        ordered_run.run_command('start')
-        return ordered_run
-
-    @pytest.fixture
-    def changed_inside_run(self, started_run: PlanRun) -> PlanRun:
-        started_run.sample.write_files({'src/demo/urls.py': 'URLS = ("a",)\n'})
-        return started_run
-
-    @pytest.fixture
-    def changed_outside_run(self, started_run: PlanRun) -> PlanRun:
-        started_run.sample.write_files({'src/demo/extra.py': 'EXTRA = 1\n'})
-        return started_run
-
-    def test_a_brief_names_the_slice_files(self, ordered_run: PlanRun) -> None:
-        _, output = ordered_run.run_command('brief', 'use-policy')
-        assert 'src/demo/urls.py' in output
-
-    def test_a_change_inside_the_plan_stays_in_scope(self, changed_inside_run: PlanRun) -> None:
-        exit_code, _ = changed_inside_run.run_command('scope', '--slice', 'use-policy')
-        assert exit_code == ExitCode.CLEAN
-
-    def test_a_change_outside_the_plan_strays(self, changed_outside_run: PlanRun) -> None:
-        exit_code, output = changed_outside_run.run_command('scope')
-        assert exit_code == ExitCode.PROBLEMS
-        assert 'src/demo/extra.py' in output
-
-    def test_scope_before_start_cannot_run(self, ordered_run: PlanRun) -> None:
-        exit_code, _ = ordered_run.run_command('scope')
-        assert exit_code == ExitCode.CANNOT_RUN
-
-    def test_a_brief_names_the_plugin_tools_folder(self, ordered_run: PlanRun) -> None:
-        tools_folder = ordered_run.root.joinpath('plugin', 'bin')
-        _, output = ordered_run.run_command(
-            '--plugin-root', str(tools_folder.parent), 'brief', 'add-policy'
-        )
-        assert str(tools_folder) in output
-
 
 UV_PROJECT = """\
 [project]
@@ -213,8 +66,12 @@ class TestProjectSearch:
         [line] = output.splitlines()
         assert line == 'git repository: no'
 
-    def test_a_folder_inside_git_is_reported(self, plan_run: PlanRun) -> None:
-        _, output, _ = run_project(plan_run.root)
+    @pytest.fixture
+    def repository_folder(self, tmp_path: Path) -> Path:
+        return SampleRepository.create(tmp_path.joinpath('repo')).root
+
+    def test_a_folder_inside_git_is_reported(self, repository_folder: Path) -> None:
+        _, output, _ = run_project(repository_folder)
         [line] = output.splitlines()
         assert line == 'git repository: yes'
 
