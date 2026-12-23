@@ -60,6 +60,43 @@ class TestFixVerification:
         accounted = len(verification_report.fixed) + len(verification_report.remaining)
         assert accounted == picked
 
+    @given(counts=repeated_counts())
+    def test_verifying_again_after_marking_the_fixed_gives_the_same_counts(
+        self, *, counts: tuple[int, int, int]
+    ) -> None:
+        verification = verify_counts(*counts)
+        first = verification.verify_fixes()
+        marked = verification.record.mark_fixed(finding.number for finding in first.fixed)
+        again = FixVerification(record=marked, rescanned=verification.rescanned).verify_fixes()
+        assert len(again.fixed) == len(first.fixed)
+        assert len(again.remaining) == len(first.remaining)
+        assert len(again.introduced) == len(first.introduced)
+
+    @given(recorded=st.integers(min_value=1, max_value=6), data=st.data())
+    def test_code_that_returns_after_its_fix_is_introduced_not_remaining(
+        self, *, recorded: int, data: st.DataObject
+    ) -> None:
+        record = create_repeated_record(recorded)
+        numbers = st.sampled_from(sorted(record.numbers))
+        fixed = data.draw(st.sets(numbers, min_size=1))
+        marked = record.mark_picked(record.findings).mark_fixed(fixed)
+        verification = FixVerification(record=marked, rescanned=create_repeated_record(recorded))
+        verification_report = verification.verify_fixes()
+        assert len(verification_report.introduced) == len(fixed)
+        remaining = {finding.number for finding in verification_report.remaining}
+        assert remaining == record.numbers - fixed
+
+    @given(count=st.integers(1, 4), source=st.sampled_from(('instructions', 'review')))
+    def test_a_fixed_finding_without_a_checker_is_not_reread(
+        self, *, count: int, source: str
+    ) -> None:
+        draft = msgspec.structs.replace(REPEATED_DRAFT, source=source)
+        record = create_record([draft] * count)
+        marked = record.mark_picked(record.findings).mark_fixed(record.numbers)
+        verification = FixVerification(record=marked, rescanned=create_record([]))
+        verification_report = verification.verify_fixes()
+        assert not verification_report.reread
+
     @given(recorded=st.integers(min_value=1, max_value=4), extra=st.integers(1, 4))
     def test_occurrences_beyond_the_scan_are_new(self, *, recorded: int, extra: int) -> None:
         verification = verify_counts(recorded, recorded, recorded + extra)

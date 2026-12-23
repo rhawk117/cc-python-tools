@@ -1,26 +1,22 @@
 """Test support for rescans: saved records, the rescans of them and how to read both.
 
-`rescans` pairs a judged record, with gaps in its numbers and some findings picked,
-with a scan of some paths while other paths were deleted. A record whose `last_number`
-is 0 was saved before that field existed. The strategies draw from few paths, rules,
-matched codes and lines, so identical findings and shared lines are common.
+`rescans` pairs a judged record, with gaps in its numbers and some findings picked or
+fixed, with a scan of some paths while other paths were deleted. A record whose
+`last_number` is 0 was saved before that field existed. The strategies draw from few
+paths, rules, matched codes and lines, so identical findings and shared lines are common.
 
 Copies are findings that share source, file, rule and matched code. `identify` returns
 those four, and `describe` returns everything a scan reports about a finding.
 `move_copies` gives each checker finding its line after an edit that only moved code:
 copies keep their line order, and copies that shared a line still do.
 `map_places` holds the line and judgment of each checker finding by number, and
-`place_occurrences` says where each recorded judgment belongs after such an edit.
-`create_draft` is what a rescan reports for a finding that now sits on another line,
-and `create_choice_merge` is an empty rescan of an empty record, each under its own
-conventions choice.
-
-`moved_lines` holds no line of `old_lines`, so nothing pairs by line. In
-`indistinct_rescans` the count does not say which judgment goes where: the group grew,
-or it shrank and its judgments differ. In `agreeing_rescans` all copies moved under one
-judgment in a group that did not grow. In `overlapping_rescans` copies on distinct
-lines, each with its own reason, form a group that changed size. Imported by the
-findings tests.
+`place_occurrences` says where each recorded judgment belongs after such an edit, where
+a fixed finding stays on its recorded line. `create_draft` is what a rescan reports for
+a finding that now sits on another line, and `create_choice_merge` is an empty rescan
+of an empty record, each under its own conventions choice. In `revised_rescans` every
+finding has its own identity and the rescan reports each with new details, in another
+order. `RescanSteps` holds the edits and judgments of a state machine whose subclass
+scans and checks. Imported by the findings tests.
 """
 
 from operator import attrgetter
@@ -28,10 +24,21 @@ from typing import TYPE_CHECKING
 
 import msgspec
 from hypothesis import strategies as st
+from hypothesis.stateful import RuleBasedStateMachine, rule
 
 from worker_orchestration.schemas.findings import FindingDraft, FindingsRecord
 from worker_orchestration.services.findings.merging import RescanMerge
-from worker_orchestration.testing.findings import create_record
+from worker_orchestration.testing.findings import (
+    build_scan_drafts,
+    checker_drafts,
+    checker_sources,
+    create_record,
+    judge_findings,
+    judgments,
+    reader_drafts,
+    reasons,
+    scan_paths,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -40,31 +47,8 @@ if TYPE_CHECKING:
     from worker_orchestration.schemas.findings import Finding
     from worker_orchestration.schemas.plans import ConventionChoice
 
-checker_sources = ('python-idioms', 'test-idioms', 'suite-audit')
-reader_sources = ('instructions', 'review')
-scan_paths = ('src/pkg/a.py', 'src/pkg/b.py', 'tests/unit/test_a.py')
-reasons = ('kept for now', 'not worth it')
-judgments = st.one_of(st.just(('open', '')), st.tuples(st.just('leave'), st.sampled_from(reasons)))
-
-
-def build_scan_drafts(
-    sources: tuple[str, ...], paths: Iterable[str] = scan_paths
-) -> st.SearchStrategy[FindingDraft]:
-    return st.builds(
-        FindingDraft,
-        source=st.sampled_from(sources),
-        path=st.sampled_from(sorted(paths)),
-        line=st.integers(min_value=1, max_value=8),
-        rule=st.sampled_from(('slice-prefix', 'assert-all-any')),
-        severity=st.sampled_from(('error', 'warning')),
-        message=st.sampled_from(('found', 'found again')),
-        matched=st.sampled_from(('', 'x = 1')),
-        subjects=st.sampled_from(((), ('take_last',))),
-    )
-
-
-checker_drafts = build_scan_drafts(checker_sources)
-reader_drafts = build_scan_drafts(reader_sources)
+record_judgments = st.one_of(judgments, st.just(('fixed', '')))
+moved_to = st.integers(min_value=1, max_value=30)
 
 
 @st.composite
@@ -74,7 +58,7 @@ def judged_records(draw: st.DrawFn) -> FindingsRecord:
     findings = []
     for finding in numbered:
         if draw(st.booleans()):
-            verdict, reason = draw(judgments)
+            verdict, reason = draw(record_judgments)
             findings.append(msgspec.structs.replace(finding, verdict=verdict, reason=reason))
 
     numbers = [finding.number for finding in findings]
@@ -137,7 +121,7 @@ def move_copies(findings: Iterable[Finding], data: st.DataObject) -> list[tuple[
     return moved
 
 
-def describe(finding: Finding) -> tuple[object, ...]:
+def describe(finding: Finding | FindingDraft) -> tuple[object, ...]:
     reported = (finding.line, finding.severity, finding.message, finding.write, finding.docs)
     return (*identify(finding), *reported, tuple(finding.subjects))
 
@@ -154,9 +138,10 @@ def place_occurrences(
     findings: Iterable[Finding], code: Iterable[FindingDraft]
 ) -> dict[int, tuple[int, str, str]]:
     checked = [item for item in findings if item.source in checker_sources]
-    recorded = sorted(sorted(checked, key=attrgetter('line', 'number')), key=identify)
+    unfixed = [item for item in checked if not item.is_fixed]
+    recorded = sorted(sorted(unfixed, key=attrgetter('line', 'number')), key=identify)
     written = sorted(sorted(code, key=attrgetter('line')), key=identify)
-    return {
+    return map_places(item for item in checked if item.is_fixed) | {
         before.number: (after.line, before.verdict, before.reason)
         for before, after in zip(recorded, written, strict=True)
     }
@@ -178,63 +163,83 @@ def create_choice_merge(
     )
 
 
-def create_copies(lines: Iterable[int]) -> FindingsRecord:
-    return create_record(
-        FindingDraft(
-            source='test-idioms',
-            path='tests/unit/test_a.py',
-            line=line,
-            rule='assert-all-any',
-            severity='error',
-            message='identical copy',
+@st.composite
+def revised_rescans(draw: st.DrawFn) -> RescanMerge:
+    drafts = draw(st.lists(checker_drafts, min_size=1, max_size=8, unique_by=identify))
+    recorded = create_record(drafts)
+    judged = draw(st.lists(judgments, min_size=len(drafts), max_size=len(drafts)))
+    revised = [
+        msgspec.structs.replace(
+            draft,
+            line=draw(moved_to),
+            severity=draw(st.sampled_from(('error', 'warning'))),
+            message=draw(st.sampled_from(('found', 'reworded'))),
+            write=draw(st.sampled_from(('', 'write this'))),
+            docs=draw(st.sampled_from(('', 'read this'))),
+            subjects=draw(st.sampled_from(((), ('take_first',)))),
         )
-        for line in lines
+        for draft in draw(st.permutations(drafts))
+    ]
+    return RescanMerge(
+        previous=judge_findings(recorded, judged),
+        rescanned=msgspec.structs.replace(create_record(revised), scope=scan_paths),
+        missing_paths=frozenset(),
     )
 
 
-def judge_findings(record: FindingsRecord, judged: Iterable[tuple[str, str]]) -> FindingsRecord:
-    findings = tuple(
-        msgspec.structs.replace(finding, verdict=verdict, reason=reason)
-        for finding, (verdict, reason) in zip(record.findings, judged, strict=True)
-    )
-    return msgspec.structs.replace(record, findings=findings)
+class RescanSteps(RuleBasedStateMachine):
+    def __init__(self) -> None:
+        super().__init__()
+        self.code: list[FindingDraft] = []
+        self.record = create_record([])
+        self.given_numbers: dict[int, tuple[str, str, str, str]] = {}
+        self.judged: dict[int, tuple[str, str]] = {}
+        self.fixed: dict[int, Finding] = {}
+        self.read_numbers: set[int] = set()
+        self.only_moved = True
 
+    @rule(drafts=st.lists(checker_drafts, min_size=1, max_size=4))
+    def write_code(self, *, drafts: list[FindingDraft]) -> None:
+        self.code.extend(drafts)
+        self.only_moved = False
 
-def create_copy_rescan(previous: FindingsRecord, lines: Iterable[int]) -> RescanMerge:
-    return RescanMerge(previous=previous, rescanned=create_copies(lines), missing_paths=frozenset())
+    @rule(data=st.data())
+    def move_lines(self, *, data: st.DataObject) -> None:
+        numbered = create_record(self.code).findings
+        self.code = [create_draft(finding, line) for finding, line in move_copies(numbered, data)]
 
+    @rule()
+    def fix_the_highest_numbered_finding(self) -> None:
+        if not self.record.findings:
+            return
 
-old_lines = st.integers(min_value=1, max_value=12)
-moved_lines = st.integers(min_value=13, max_value=24)
-moved_to = st.integers(min_value=1, max_value=30)
+        highest = max(self.record.findings, key=attrgetter('number'))
+        self.code = [item for item in self.code if identify(item) != identify(highest)]
+        self.only_moved = False
 
+    @rule(data=st.data())
+    def record_as_fixed(self, *, data: st.DataObject) -> None:
+        if not self.record.findings:
+            return
 
-@st.composite
-def indistinct_rescans(draw: st.DrawFn) -> RescanMerge:
-    lines = draw(st.lists(old_lines, min_size=2, max_size=5, unique=True))
-    count = len(lines)
-    judged = draw(st.lists(judgments, min_size=count, max_size=count))
-    grew = draw(st.booleans())
-    if not grew:
-        judged[:2] = [('open', ''), ('leave', draw(st.sampled_from(reasons)))]
+        number = data.draw(st.sampled_from(sorted(self.record.numbers)))
+        self.record = self.record.mark_fixed([number])
+        self.fixed.update({item.number: item for item in self.record.findings if item.is_fixed})
+        self.judged[number] = ('fixed', '')
+        self.only_moved = False
 
-    sizes = (count + 1, count + 3) if grew else (1, count - 1)
-    new_lines = draw(st.lists(moved_lines, min_size=sizes[0], max_size=sizes[1], unique=True))
-    return create_copy_rescan(judge_findings(create_copies(lines), judged), new_lines)
+    @rule(draft=reader_drafts)
+    def record_a_reader_finding(self, *, draft: FindingDraft) -> None:
+        self.record = self.record.add_draft(draft)
+        self.given_numbers[self.record.last_number] = identify(draft)
+        self.read_numbers.add(self.record.last_number)
 
+    @rule(data=st.data(), reason=st.sampled_from(reasons))
+    def set_aside(self, *, data: st.DataObject, reason: str) -> None:
+        unfixed = sorted(self.record.numbers - self.fixed.keys())
+        if not unfixed:
+            return
 
-@st.composite
-def agreeing_rescans(draw: st.DrawFn) -> RescanMerge:
-    lines = draw(st.lists(old_lines, min_size=1, max_size=5, unique=True))
-    judged = [draw(judgments)] * len(lines)
-    new_lines = draw(st.lists(moved_lines, min_size=1, max_size=len(lines), unique=True))
-    return create_copy_rescan(judge_findings(create_copies(lines), judged), new_lines)
-
-
-@st.composite
-def overlapping_rescans(draw: st.DrawFn) -> RescanMerge:
-    lines = draw(st.lists(old_lines, min_size=1, max_size=5, unique=True))
-    judged = [('leave', f'reason for line {line}') for line in lines]
-    size = draw(st.sampled_from([size for size in range(1, 8) if size != len(lines)]))
-    new_lines = draw(st.lists(old_lines, min_size=size, max_size=size, unique=True))
-    return create_copy_rescan(judge_findings(create_copies(lines), judged), new_lines)
+        number = data.draw(st.sampled_from(unfixed))
+        self.record = self.record.set_aside([number], reason)
+        self.judged[number] = ('leave', reason)

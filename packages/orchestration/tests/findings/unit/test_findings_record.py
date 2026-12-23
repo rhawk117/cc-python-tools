@@ -39,6 +39,25 @@ class TestFindingsRecord:
         }
         assert changed.issubset(named)
 
+    @given(record=findings_records(), data=st.data())
+    def test_marking_fixed_changes_only_the_named_findings(
+        self, *, record: FindingsRecord, data: st.DataObject
+    ) -> None:
+        named = data.draw(st.sets(st.sampled_from(sorted(record.numbers))))
+        updated = record.mark_fixed(named)
+        changed = {
+            before.number
+            for before, after in zip(record.findings, updated.findings, strict=True)
+            if before != after
+        }
+        judged = {
+            (item.number, item.verdict, item.reason)
+            for item in updated.findings
+            if item.number in named
+        }
+        assert changed == named
+        assert judged == {(number, 'fixed', '') for number in named}
+
     @given(record=findings_records())
     def test_unknown_numbers_are_reported(self, *, record: FindingsRecord) -> None:
         unknown = max(record.numbers) + 1

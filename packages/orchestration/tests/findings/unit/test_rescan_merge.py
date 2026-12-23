@@ -7,35 +7,36 @@ import msgspec
 import pytest
 from hypothesis import example, given
 from hypothesis import strategies as st
-from hypothesis.stateful import RuleBasedStateMachine, invariant, rule
+from hypothesis.stateful import invariant, rule
 from worker_orchestration.services.findings.merging import RescanMerge, get_conventions_problem
-from worker_orchestration.testing.findings import create_record
-from worker_orchestration.testing.rescans import (
+from worker_orchestration.testing.findings import (
     agreeing_rescans,
-    checker_drafts,
     checker_sources,
-    create_choice_merge,
     create_copies,
     create_copy_rescan,
+    create_record,
+    indistinct_rescans,
+    judge_findings,
+    overlapping_rescans,
+    reader_sources,
+    scan_paths,
+)
+from worker_orchestration.testing.rescans import (
+    RescanSteps,
+    create_choice_merge,
     create_draft,
     describe,
     identify,
-    indistinct_rescans,
-    judge_findings,
     judged_records,
     map_places,
     move_copies,
-    overlapping_rescans,
     place_occurrences,
-    reader_drafts,
-    reader_sources,
-    reasons,
     rescans,
-    scan_paths,
+    revised_rescans,
 )
 
 if TYPE_CHECKING:
-    from worker_orchestration.schemas.findings import FindingDraft, FindingsRecord
+    from worker_orchestration.schemas.findings import FindingsRecord
     from worker_orchestration.schemas.plans import ConventionChoice
 
 
@@ -44,13 +45,14 @@ class TestRescanMerge:
     def test_moved_code_keeps_each_occurrence_judged_as_it_was(
         self, *, previous: FindingsRecord, data: st.DataObject
     ) -> None:
-        moved = move_copies(previous.findings, data)
+        moved = move_copies([item for item in previous.findings if not item.is_fixed], data)
         drafts = [create_draft(finding, line) for finding, line in moved]
         rescanned = msgspec.structs.replace(create_record(drafts), scope=scan_paths)
         merge = RescanMerge(previous=previous, rescanned=rescanned, missing_paths=frozenset())
         merged = merge.merge_records().record
+        fixed = map_places(item for item in previous.findings if item.is_fixed)
         expected = {item.number: (line, item.verdict, item.reason) for item, line in moved}
-        assert map_places(merged.findings) == expected
+        assert map_places(merged.findings) == fixed | expected
 
     @given(merge=rescans())
     def test_instruction_and_review_findings_survive(self, *, merge: RescanMerge) -> None:
@@ -58,7 +60,9 @@ class TestRescanMerge:
         lost = [
             finding
             for finding in merge.previous.findings
-            if finding.source in reader_sources and finding not in findings
+            if finding.source in reader_sources
+            and finding.path not in merge.missing_paths
+            and finding not in findings
         ]
         assert lost == []
 
@@ -79,7 +83,7 @@ class TestRescanMerge:
         gone = {
             finding.number
             for finding in merge.previous.findings
-            if finding.source in checker_sources and finding.path in merge.missing_paths
+            if finding.path in merge.missing_paths
         }
         assert gone.difference(dropped) == set()
 
@@ -90,8 +94,12 @@ class TestRescanMerge:
         retained = [
             finding
             for finding in merge.previous.findings
-            if finding.source in reader_sources
-            or finding.path not in (*merge.rescanned.scope, *merge.missing_paths)
+            if finding.path not in merge.missing_paths
+            and (
+                finding.is_fixed
+                or finding.source in reader_sources
+                or finding.path not in merge.rescanned.scope
+            )
         ]
         merged = merge.merge_records().record
         expected = Counter(map(describe, chain(retained, merge.rescanned.findings)))
@@ -132,6 +140,38 @@ class TestRescanMerge:
         }
         governed = {name: paths - missing for name, paths in united.items() if paths - missing}
         assert {name: set(paths) for name, paths in record.instruction_files.items()} == governed
+
+
+class TestPairing:
+    @given(merge=revised_rescans())
+    def test_a_matched_finding_takes_all_but_its_judgment_from_the_rescan(
+        self, *, merge: RescanMerge
+    ) -> None:
+        old = merge.previous.findings
+        reported = {identify(item): describe(item) for item in merge.rescanned.findings}
+        merged = merge.merge_records().record.findings
+        judged = {item.number: (item.verdict, item.reason) for item in merged}
+        assert judged == {item.number: (item.verdict, item.reason) for item in old}
+        taken = {item.number: describe(item) for item in merged}
+        assert taken == {item.number: reported[identify(item)] for item in old}
+
+    @given(record=judged_records())
+    def test_code_of_a_fixed_finding_found_again_is_a_new_open_finding(
+        self, *, record: FindingsRecord
+    ) -> None:
+        previous = record.mark_fixed(record.numbers)
+        checked = [item for item in previous.findings if item.source in checker_sources]
+        found = create_record([create_draft(item, item.line) for item in checked])
+        rescanned = msgspec.structs.replace(found, scope=scan_paths)
+        merge = RescanMerge(previous=previous, rescanned=rescanned, missing_paths=frozenset())
+        scan = merge.merge_records()
+        history = [item for item in scan.record.findings if item.number in previous.numbers]
+        new = [item for item in scan.record.findings if item.number in scan.added]
+        assert {item.number: item for item in history} == {
+            item.number: item for item in previous.findings
+        }
+        assert Counter(map(describe, new)) == Counter(map(describe, checked))
+        assert {item.verdict for item in new}.issubset({'open'})
 
 
 class TestCopies:
@@ -209,50 +249,7 @@ class TestConventionsChoice:
         assert merge.merge_records().record.conventions == choice
 
 
-class RescanMachine(RuleBasedStateMachine):
-    def __init__(self) -> None:
-        super().__init__()
-        self.code: list[FindingDraft] = []
-        self.record = create_record([])
-        self.given_numbers: dict[int, tuple[str, str, str, str]] = {}
-        self.judged: dict[int, tuple[str, str]] = {}
-        self.read_numbers: set[int] = set()
-        self.only_moved = True
-
-    @rule(drafts=st.lists(checker_drafts, min_size=1, max_size=4))
-    def write_code(self, *, drafts: list[FindingDraft]) -> None:
-        self.code.extend(drafts)
-        self.only_moved = False
-
-    @rule(data=st.data())
-    def move_lines(self, *, data: st.DataObject) -> None:
-        numbered = create_record(self.code).findings
-        self.code = [create_draft(finding, line) for finding, line in move_copies(numbered, data)]
-
-    @rule()
-    def fix_the_highest_numbered_finding(self) -> None:
-        if not self.record.findings:
-            return
-
-        highest = max(self.record.findings, key=attrgetter('number'))
-        self.code = [item for item in self.code if identify(item) != identify(highest)]
-        self.only_moved = False
-
-    @rule(draft=reader_drafts)
-    def record_a_reader_finding(self, *, draft: FindingDraft) -> None:
-        self.record = self.record.add_draft(draft)
-        self.given_numbers[self.record.last_number] = identify(draft)
-        self.read_numbers.add(self.record.last_number)
-
-    @rule(data=st.data(), reason=st.sampled_from(reasons))
-    def set_aside(self, *, data: st.DataObject, reason: str) -> None:
-        if not self.record.findings:
-            return
-
-        number = data.draw(st.sampled_from(sorted(self.record.numbers)))
-        self.record = self.record.set_aside([number], reason)
-        self.judged[number] = ('leave', reason)
-
+class RescanMachine(RescanSteps):
     @rule()
     def scan(self) -> None:
         rescanned = msgspec.structs.replace(create_record(self.code), scope=scan_paths)
@@ -287,6 +284,11 @@ class RescanMachine(RuleBasedStateMachine):
             if (finding.verdict, finding.reason) != self.judged.get(finding.number, ('open', ''))
         }
         assert changed == set()
+
+    @invariant()
+    def fixed_findings_stay_as_they_were(self) -> None:
+        held = {item.number: item for item in self.record.findings if item.number in self.fixed}
+        assert held == self.fixed
 
     @invariant()
     def reader_findings_are_never_lost(self) -> None:
