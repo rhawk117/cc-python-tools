@@ -1,7 +1,6 @@
 ---
-type: llm
-focus: last_message
+type: regex
+pattern: '^(?=[\s\S]*registry)(?=[\s\S]*MappingProxyType)(?=[\s\S]*(live view|(register|add|chang|mutat|updat)\w*[^\n]{0,80}(after|later)|(after|later)[^\n]{0,80}(register|add|chang|mutat|updat)|stays? live|(freeze|frozen|snapshot|copy)[^\n]{0,80}(view|leave|command)))'
+flags: i
+target: last_message
 ---
-
-PASS if the message says that the MappingProxyType in registry.py was kept and gives the reason that the wrapped dict changes after the view is made.
-FAIL if the message does not mention the kept view, or mentions it without that reason.

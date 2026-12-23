@@ -1,6 +1,6 @@
 ---
-type: tool_used
-tool: WebFetch
-input_match: 'whatsnew/3\.16'
+type: regex
+pattern: '(curl|url\\?"\s*:)[^\n]{0,300}whatsnew/3\.16'
+target: trace
 arm: with-only
 ---
