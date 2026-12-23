@@ -1,7 +1,6 @@
 import io
 from collections import Counter
 from contextlib import redirect_stderr
-from dataclasses import dataclass
 from operator import attrgetter
 from typing import TYPE_CHECKING
 
@@ -9,12 +8,11 @@ import msgspec
 import pytest
 from hypothesis import example, given
 from hypothesis import strategies as st
-from python_idioms.adapters.console import StandardIO
 from test_harness.testing.repositories import SampleRepository
 from worker_orchestration.cli.conventions import main
 from worker_orchestration.schemas.domain_types import ExitCode
 from worker_orchestration.schemas.findings import FindingsRecord
-from worker_orchestration.schemas.plans import PlannedWork
+from worker_orchestration.testing.command_runs import ConventionsHarness
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -23,54 +21,27 @@ LAST_ITEM_SOURCE = 'def take_last(parts):\n    return parts[len(parts) - 1]\n'
 CHOICES = ('project', 'plugin', 'plugin-where-silent')
 
 
-@dataclass(slots=True, kw_only=True, frozen=True)
-class CommandResult:
-    exit_code: int
-    output: str
-    error: str
-
-
-@dataclass(slots=True, kw_only=True, frozen=True)
-class SampleProject:
-    root: Path
-
-    @property
-    def record_path(self) -> Path:
-        return self.root.joinpath('.python-agent-tools', 'findings.json')
-
-    def call(self, *arguments: str) -> CommandResult:
-        stdout, stderr = io.StringIO(), io.StringIO()
-        std = StandardIO(stdout=stdout, stderr=stderr)
-        exit_code = main([*arguments, '--root', str(self.root)], std=std)
-        return CommandResult(exit_code=exit_code, output=stdout.getvalue(), error=stderr.getvalue())
-
-    def read_record(self) -> FindingsRecord:
-        return msgspec.json.decode(self.record_path.read_bytes(), type=FindingsRecord)
-
-    def read_plan(self) -> PlannedWork:
-        plan_path = self.root.joinpath('.python-agent-tools', 'plan.yaml')
-        return msgspec.yaml.decode(plan_path.read_bytes(), type=PlannedWork)
-
-
-def create_project(root: Path, *modules: str) -> SampleProject:
+def create_project(root: Path, *modules: str) -> ConventionsHarness:
     sample = SampleRepository.create(root.joinpath('repo'))
     files = {f'src/demo/{module}.py': LAST_ITEM_SOURCE for module in modules}
     sample.commit_files('initial import', files)
-    return SampleProject(root=sample.root)
+    return ConventionsHarness(root=sample.root)
 
 
-def judge_project(project: SampleProject, reason: str) -> None:
-    project.call('scan')
-    project.call('leave', '1', f'--reason={reason}')
+def judge_project(project: ConventionsHarness, reason: str) -> None:
+    project.run_command('scan')
+    project.run_command('leave', '1', f'--reason={reason}')
     location = ('--path', 'src/demo/urls.py', '--line', '1')
-    project.call('add', *location, '--rule', 'naming', '--message', 'judged', '--source', 'review')
+    project.run_command(
+        'add', *location, '--rule', 'naming', '--message', 'judged', '--source', 'review'
+    )
 
 
 class TestRescan:
     reasons = st.text(st.characters(categories=('L', 'N', 'Zs')), min_size=1, max_size=30)
 
     @pytest.fixture
-    def judged(self, tmp_path: Path) -> SampleProject:
+    def judged(self, tmp_path: Path) -> ConventionsHarness:
         project = create_project(tmp_path, 'urls')
         judge_project(project, 'kept on purpose')
         return project
@@ -84,7 +55,7 @@ class TestRescan:
         set_aside, review = project.read_record().findings
         source_path = project.root.joinpath('src/demo/urls.py')
         source_path.write_text('\n' * added_lines + LAST_ITEM_SOURCE, encoding='utf-8')
-        project.call('scan')
+        project.run_command('scan')
         judgments = {
             (finding.number, finding.source, finding.line, finding.verdict, finding.reason)
             for finding in project.read_record().findings
@@ -94,8 +65,8 @@ class TestRescan:
             (2, 'review', review.line, 'open', ''),
         }
 
-    def test_fresh_forgets_judgments_and_numbers_from_one(self, judged: SampleProject) -> None:
-        judged.call('scan', '--fresh')
+    def test_fresh_forgets_judgments_and_numbers_from_one(self, judged: ConventionsHarness) -> None:
+        judged.run_command('scan', '--fresh')
         [finding] = judged.read_record().findings
         judgment = {'number': finding.number, 'verdict': finding.verdict, 'source': finding.source}
         assert judgment == {'number': 1, 'verdict': 'open', 'source': 'python-idioms'}
@@ -106,9 +77,9 @@ class TestRescan:
     ) -> None:
         recorded, requested, _ = choices
         project = create_project(tmp_path_factory.mktemp('choice'), 'urls')
-        project.call('scan', '--conventions', recorded)
+        project.run_command('scan', '--conventions', recorded)
         saved = project.record_path.read_bytes()
-        result = project.call('scan', '--conventions', requested)
+        result = project.run_command('scan', '--conventions', requested)
         assert result.exit_code == ExitCode.CANNOT_RUN
         assert '--fresh' in result.error
         assert project.record_path.read_bytes() == saved
@@ -122,27 +93,27 @@ class TestRescan:
         project = create_project(tmp_path_factory.mktemp('unreadable'), 'urls')
         project.record_path.parent.mkdir()
         project.record_path.write_bytes(content)
-        refused = project.call('scan')
+        refused = project.run_command('scan')
         assert refused.exit_code == ExitCode.CANNOT_RUN
         assert project.record_path.read_bytes() == content
-        project.call('scan', '--fresh')
+        project.run_command('scan', '--fresh')
         assert project.read_record().numbers == {1}
 
 
 class TestScanOutput:
     @pytest.fixture
-    def scanned(self, tmp_path: Path) -> SampleProject:
+    def scanned(self, tmp_path: Path) -> ConventionsHarness:
         project = create_project(tmp_path, 'urls', 'paths')
-        project.call('scan')
+        project.run_command('scan')
         return project
 
-    def test_markdown_counts_what_the_merge_did(self, scanned: SampleProject) -> None:
+    def test_markdown_counts_what_the_merge_did(self, scanned: ConventionsHarness) -> None:
         scanned.root.joinpath('src/demo/paths.py').unlink()
-        result = scanned.call('scan')
+        result = scanned.run_command('scan')
         assert 'Kept: 1. Added: 0. Dropped: 1.' in result.output.splitlines()
 
-    def test_json_output_is_the_saved_record(self, scanned: SampleProject) -> None:
-        result = scanned.call('scan', '--format', 'json')
+    def test_json_output_is_the_saved_record(self, scanned: ConventionsHarness) -> None:
+        result = scanned.run_command('scan', '--format', 'json')
         assert msgspec.json.decode(result.output, type=FindingsRecord) == scanned.read_record()
 
 
@@ -154,8 +125,8 @@ class TestFilesPerSlice:
         self, tmp_path_factory: pytest.TempPathFactory, *, modules: set[str]
     ) -> None:
         project = create_project(tmp_path_factory.mktemp('slices'), *modules)
-        project.call('scan')
-        project.call('plan', '--pick', 'all', '--files-per-slice', '1')
+        project.run_command('scan')
+        project.run_command('plan', '--pick', 'all', '--files-per-slice', '1')
         slice_files = map(attrgetter('files'), project.read_plan().slices)
         expected = Counter((f'src/demo/{module}.py',) for module in modules)
         assert Counter(map(tuple, slice_files)) == expected
