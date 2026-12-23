@@ -1,12 +1,23 @@
 from typing import TYPE_CHECKING
 
 import pytest
+from hypothesis import example, given
+from hypothesis import strategies as st
 from test_harness.testing.repositories import SampleRepository
 from worker_orchestration.schemas.domain_types import ExitCode
 from worker_orchestration.testing.command_runs import ConventionsHarness
 
 if TYPE_CHECKING:
     from pathlib import Path
+
+
+REVIEW = ('--source', 'review', '--rule', 'naming', '--message', 'judged', '--line', '1')
+
+
+def create_empty_project(folder: Path) -> ConventionsHarness:
+    sample = SampleRepository.create(folder.joinpath('repo'))
+    sample.commit_files('initial import', {'src/demo/urls.py': 'URLS = ()\n'})
+    return ConventionsHarness(root=sample.root)
 
 
 @pytest.fixture
@@ -177,3 +188,65 @@ class TestScanConventionChoice:
         sources = {finding.source for finding in conventions.read_record().findings}
         assert exit_code == ExitCode.PROBLEMS
         assert sources == {'python-idioms', 'test-idioms'}
+
+
+class TestClose:
+    closed_numbers = st.sets(st.integers(min_value=1, max_value=4), min_size=1)
+
+    @given(closed=closed_numbers)
+    def test_closed_review_findings_are_fixed_and_leave_the_open_count(
+        self, tmp_path_factory: pytest.TempPathFactory, *, closed: set[int]
+    ) -> None:
+        project = create_empty_project(tmp_path_factory.mktemp('closed'))
+        for _ in range(4):
+            project.run_command('add', *REVIEW, '--path', 'src/demo/urls.py')
+
+        project.run_command('close', *map(str, closed))
+        verdicts = {item.number: item.verdict for item in project.read_record().findings}
+        assert verdicts == dict.fromkeys(range(1, 5), 'open') | dict.fromkeys(closed, 'fixed')
+        output = project.run_command('report').output
+        assert f'Open: {4 - len(closed)} (' in output
+
+    @given(unknown=st.integers(min_value=2))
+    @example(unknown=0).via('below the first number')
+    def test_an_unknown_number_cannot_close_and_leaves_the_record(
+        self, tmp_path_factory: pytest.TempPathFactory, *, unknown: int
+    ) -> None:
+        project = create_empty_project(tmp_path_factory.mktemp('unknown'))
+        project.run_command('add', *REVIEW, '--path', 'src/demo/urls.py')
+        saved = project.record_path.read_bytes()
+        result = project.run_command('close', '1', str(unknown))
+        assert result.exit_code == ExitCode.CANNOT_RUN
+        assert project.record_path.read_bytes() == saved
+
+
+class TestPlanUnscannedFile:
+    names = st.text(st.sampled_from('abc'), min_size=1, max_size=4)
+    outside_names = st.sampled_from(('notes.py', 'test_far.py', 'tests/unit/test_far.py'))
+
+    @given(name=names)
+    def test_a_test_file_no_scan_covered_goes_to_the_test_writer(
+        self, tmp_path_factory: pytest.TempPathFactory, *, name: str
+    ) -> None:
+        project = create_empty_project(tmp_path_factory.mktemp('unscanned'))
+        path = f'tests/unit/demo/test_{name}.py'
+        test_file = project.root.joinpath(path)
+        test_file.parent.mkdir(parents=True)
+        test_file.write_text('def test_nothing():\n    pass\n', encoding='utf-8')
+        project.run_command('add', *REVIEW, '--path', path)
+        project.run_command('plan', '--pick', 'all')
+        routed = {(item.agent, tuple(item.files)) for item in project.read_plan().slices}
+        assert routed == {('hypothetically', (path,))}
+
+    @given(name=outside_names)
+    def test_a_finding_outside_the_repository_is_planned_without_a_crash(
+        self, tmp_path_factory: pytest.TempPathFactory, *, name: str
+    ) -> None:
+        folder = tmp_path_factory.mktemp('outside')
+        project = create_empty_project(folder)
+        outside_path = folder.joinpath('elsewhere', name).as_posix()
+        project.run_command('add', *REVIEW, '--path', outside_path)
+        result = project.run_command('plan', '--pick', 'all')
+        assert result.exit_code == ExitCode.CLEAN
+        planned = {path for item in project.read_plan().slices for path in item.files}
+        assert planned == {outside_path}

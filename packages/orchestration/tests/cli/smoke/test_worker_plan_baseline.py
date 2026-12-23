@@ -1,3 +1,4 @@
+from collections import Counter
 from typing import TYPE_CHECKING
 
 from hypothesis import example, given
@@ -89,6 +90,74 @@ class TestStart:
         exit_code = run.run_command('start').exit_code
         assert exit_code == ExitCode.CANNOT_RUN
         assert baseline_path.read_bytes() == recorded
+
+
+class TestTimeout:
+    timeouts = st.sampled_from((0.1, 0.2, 0.3))
+    slept_command = 'exec sleep "$(cat delay.txt)"'
+    slow_plan = f"{ORDERED_PLAN}behavior_commands: ['{slept_command}']\n"
+
+    @given(seconds=timeouts)
+    def test_a_timed_out_start_leaves_the_earlier_baseline(
+        self, tmp_path_factory: pytest.TempPathFactory, *, seconds: float
+    ) -> None:
+        run = start_run(tmp_path_factory, {'data.txt': '', 'delay.txt': '5\n'})
+        baseline_path = run.root.joinpath('.python-agent-tools', 'baseline.json')
+        recorded = baseline_path.read_bytes()
+        run.write_plan(self.slow_plan)
+        result = run.run_command('start', '--timeout', str(seconds))
+        assert result.exit_code == ExitCode.CANNOT_RUN
+        assert f'ran longer than {seconds} seconds' in result.error
+        assert baseline_path.read_bytes() == recorded
+
+    @given(seconds=timeouts)
+    def test_a_timed_out_comparison_cannot_run(
+        self, tmp_path_factory: pytest.TempPathFactory, *, seconds: float
+    ) -> None:
+        run = create_worker_plan_harness(tmp_path_factory.mktemp('slowed'))
+        run.sample.write_files({'delay.txt': '0\n'})
+        run.write_plan(self.slow_plan)
+        started_code = run.run_command('start').exit_code
+        assert started_code == ExitCode.CLEAN
+        run.sample.write_files({'delay.txt': '5\n'})
+        result = run.run_command('behavior', '--timeout', str(seconds))
+        assert result.exit_code == ExitCode.CANNOT_RUN
+        assert f'ran longer than {seconds} seconds' in result.error
+
+
+class TestRecordedRuns:
+    command_names = st.lists(words, min_size=1, max_size=3, unique=True)
+
+    @given(names=command_names)
+    def test_start_prints_each_command_and_runs_it_twice(
+        self, tmp_path_factory: pytest.TempPathFactory, *, names: list[str]
+    ) -> None:
+        run = create_worker_plan_harness(tmp_path_factory.mktemp('counted'))
+        commands = [f'echo run >> {name}.log' for name in names]
+        quoted = ', '.join(f"'{command}'" for command in commands)
+        run.write_plan(f'{ORDERED_PLAN}behavior_commands: [{quoted}]\n')
+        result = run.run_command('start')
+        assert result.exit_code == ExitCode.CLEAN
+        printed = [line for line in result.output.splitlines() if line.startswith('behavior ')]
+        assert Counter(printed) == Counter(f'behavior command: {command}' for command in commands)
+        runs = {name: run.root.joinpath(f'{name}.log').read_text('utf-8') for name in names}
+        assert runs == dict.fromkeys(names, 'run\nrun\n')
+
+
+class TestNoBehaviorCommands:
+    @given(started=st.booleans())
+    def test_behavior_is_clean_and_says_there_are_none(
+        self, tmp_path_factory: pytest.TempPathFactory, *, started: bool
+    ) -> None:
+        run = create_worker_plan_harness(tmp_path_factory.mktemp('plain'))
+        run.write_plan(ORDERED_PLAN)
+        if started:
+            started_code = run.run_command('start').exit_code
+            assert started_code == ExitCode.CLEAN
+
+        result = run.run_command('behavior')
+        assert result.exit_code == ExitCode.CLEAN
+        assert result.output == 'the plan has no behavior commands\n'
 
 
 class TestBeforeStart:

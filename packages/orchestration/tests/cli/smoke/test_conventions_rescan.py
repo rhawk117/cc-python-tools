@@ -140,3 +140,46 @@ class TestFilesPerSlice:
 
         assert raised.value.code == ExitCode.CANNOT_RUN
         assert f'{limit} is below 1' in stderr.getvalue()
+
+
+class TestVerifyRecords:
+    module_names = ('urls', 'paths', 'names')
+
+    @given(fixed=st.sets(st.sampled_from(module_names), min_size=1))
+    def test_fixed_findings_are_saved_and_counted_the_same_again(
+        self, tmp_path_factory: pytest.TempPathFactory, *, fixed: set[str]
+    ) -> None:
+        project = create_project(tmp_path_factory.mktemp('verify'), *self.module_names)
+        project.run_command('scan')
+        project.run_command('plan', '--pick', 'all')
+        for module in fixed:
+            source_path = project.root.joinpath(f'src/demo/{module}.py')
+            source_path.write_text('def take_last(parts):\n    return parts[-1]\n', 'utf-8')
+
+        first = project.run_command('verify')
+        verdicts = {item.path: item.verdict for item in project.read_record().findings}
+        second = project.run_command('verify')
+        assert verdicts == {
+            f'src/demo/{module}.py': 'fixed' if module in fixed else 'open'
+            for module in self.module_names
+        }
+        assert f'Fixed: {len(fixed)}.' in first.output
+        assert second.output == first.output
+
+
+class TestBaseScan:
+    new_names = st.sets(st.text(st.sampled_from('abc'), min_size=1, max_size=4), min_size=1)
+
+    @given(names=new_names)
+    def test_a_file_committed_since_the_base_is_covered(
+        self, tmp_path_factory: pytest.TempPathFactory, *, names: set[str]
+    ) -> None:
+        sample = SampleRepository.create(tmp_path_factory.mktemp('base').joinpath('repo'))
+        base = sample.commit_files('initial import', {'src/demo/urls.py': LAST_ITEM_SOURCE})
+        added = {f'src/demo/extra_{name}.py': LAST_ITEM_SOURCE for name in names}
+        sample.commit_files('add modules', added)
+        project = ConventionsHarness(root=sample.root)
+        project.run_command('scan', '--base', base)
+        record = project.read_record()
+        assert set(record.scope) == set(added)
+        assert {item.path for item in record.findings} == set(added)
