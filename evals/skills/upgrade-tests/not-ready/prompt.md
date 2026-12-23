@@ -1,5 +1,5 @@
 ---
-description: A failing test and no Hypothesis: both blockers are reported and no test changes.
+description: With a failing test and no Hypothesis, both blockers are reported and no test changes.
 tags: [upgrade-tests]
 runs: 1
 max_turns: 60
