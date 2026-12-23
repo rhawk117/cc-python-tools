@@ -3,7 +3,7 @@ from typing import TYPE_CHECKING
 
 from hypothesis import given
 from hypothesis import strategies as st
-from python_agent_tools_core.toolchain import Toolchain, read_toolchain
+from python_agent_tools_core.services.toolchain import Toolchain, read_toolchain
 
 if TYPE_CHECKING:
     from pathlib import Path

@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError, WrapValidator
 from pydantic_core import PydanticCustomError
-from python_agent_tools_core.version import VERSION_PATTERN
+from python_agent_tools_core.schemas.version import VERSION_PATTERN
 
 if TYPE_CHECKING:
     from pydantic import ValidatorFunctionWrapHandler

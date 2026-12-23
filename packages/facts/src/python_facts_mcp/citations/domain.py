@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from pydantic import BaseModel, computed_field
-from python_agent_tools_core.exception import PythonAgentToolsError
+from python_agent_tools_core.core.exception import PythonAgentToolsError
 
 type CitationProblem = Literal[
     'outside_workspace',

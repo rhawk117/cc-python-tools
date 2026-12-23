@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 import anyio
 import pytest
 from anyio.lowlevel import checkpoint
-from python_agent_tools_core.version import PythonVersion
+from python_agent_tools_core.schemas.version import PythonVersion
 from python_docs_mcp.adapters import progress
 from python_docs_mcp.lifespan import ServiceOptions, get_service_registry
 from python_docs_mcp.schemas.settings import Settings

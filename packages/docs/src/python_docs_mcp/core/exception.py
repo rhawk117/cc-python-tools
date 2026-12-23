@@ -1,6 +1,6 @@
 """Documentation failures whose messages are safe to show the calling model."""
 
-from python_agent_tools_core.exception import PythonAgentToolsError
+from python_agent_tools_core.core.exception import PythonAgentToolsError
 
 
 class DocumentationToolsError(PythonAgentToolsError):

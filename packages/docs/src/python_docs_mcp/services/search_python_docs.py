@@ -3,7 +3,7 @@
 from typing import TYPE_CHECKING, Annotated
 
 from pydantic import Field, NonNegativeInt
-from python_agent_tools_core.version import PythonVersion
+from python_agent_tools_core.schemas.version import PythonVersion
 
 from python_docs_mcp.schemas import arguments
 from python_docs_mcp.schemas import base as schemas

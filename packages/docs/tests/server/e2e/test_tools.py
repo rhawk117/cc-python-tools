@@ -7,7 +7,7 @@ import httpx2
 import pytest
 from mcp import Client
 from mcp.types import TextContent
-from python_agent_tools_core.project import PROJECT_ROOT_VARIABLE
+from python_agent_tools_core.services.project import PROJECT_ROOT_VARIABLE
 from python_docs_mcp.lifespan import ServiceOptions
 from python_docs_mcp.schemas.settings import Settings
 from python_docs_mcp.testing.docs_site import DocsSite

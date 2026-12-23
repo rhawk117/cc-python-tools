@@ -6,8 +6,8 @@ from typing import TYPE_CHECKING
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
-from python_agent_tools_core.exception import PathOutsideProjectError
-from python_agent_tools_core.project_root import ProjectRoot, find_path_inside
+from python_agent_tools_core.core.exception import PathOutsideProjectError
+from python_agent_tools_core.services.project_root import ProjectRoot, find_path_inside
 from python_agent_tools_core.testing.projects import ProjectBuilder
 
 if TYPE_CHECKING:

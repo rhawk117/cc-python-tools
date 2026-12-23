@@ -5,7 +5,7 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from python_agent_tools_core.toolchain import Toolchain
+    from python_agent_tools_core.services.toolchain import Toolchain
 
 CHECK_COMMANDS = MappingProxyType({
     ('formatter', 'ruff'): 'uv run ruff format --check',

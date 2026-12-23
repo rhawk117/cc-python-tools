@@ -10,7 +10,7 @@ from python_docs_mcp.services.matching import catalog_symbols
 from python_docs_mcp.services.search_python_docs import SearchRequest, run
 
 if TYPE_CHECKING:
-    from python_agent_tools_core.version import PythonVersion
+    from python_agent_tools_core.schemas.version import PythonVersion
     from python_docs_mcp.services.matching import SymbolCatalog
     from python_docs_mcp.services.search_python_docs import SearchResult
 

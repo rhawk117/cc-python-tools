@@ -7,13 +7,13 @@ from itertools import chain
 from typing import TYPE_CHECKING
 
 from pydantic import BaseModel
-from python_agent_tools_core.exception import PathOutsideProjectError
+from python_agent_tools_core.core.exception import PathOutsideProjectError
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator, Mapping
     from pathlib import Path
 
-    from python_agent_tools_core.project_root import ProjectRoot
+    from python_agent_tools_core.services.project_root import ProjectRoot
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

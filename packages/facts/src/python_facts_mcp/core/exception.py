@@ -1,7 +1,7 @@
 """Tool call failures whose messages are safe to show the calling model."""
 
-from python_agent_tools_core.exception import PythonAgentToolsError
-from python_agent_tools_core.project import PROJECT_ROOT_VARIABLE
+from python_agent_tools_core.core.exception import PythonAgentToolsError
+from python_agent_tools_core.services.project import PROJECT_ROOT_VARIABLE
 
 
 class ProjectRootUnsetError(PythonAgentToolsError):

@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, override
 import anyio
 import httpx2
 import pytest
-from python_agent_tools_core.version import PythonVersion, create_python_version
+from python_agent_tools_core.schemas.version import PythonVersion, create_python_version
 from python_docs_mcp.core.exception import (
     CallDeadlineExceededError,
     DocumentationToolsError,

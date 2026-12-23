@@ -2,7 +2,7 @@
 
 from typing import TYPE_CHECKING
 
-from python_agent_tools_core.exception import PythonAgentToolsError
+from python_agent_tools_core.core.exception import PythonAgentToolsError
 
 if TYPE_CHECKING:
     from collections.abc import Iterable

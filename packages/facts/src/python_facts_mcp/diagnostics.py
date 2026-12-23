@@ -8,7 +8,7 @@ from python_facts_mcp.imports import SourceLayout, UnindexedPackage, unindexed_p
 from python_facts_mcp.parsing.sources import display_path
 
 if TYPE_CHECKING:
-    from python_agent_tools_core.project_root import ProjectRoot
+    from python_agent_tools_core.services.project_root import ProjectRoot
 
     from python_facts_mcp.imports import ImportGraph
 

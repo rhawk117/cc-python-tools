@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from itertools import chain
 from typing import TYPE_CHECKING, Self
 
-from python_agent_tools_core.gitignore import ProjectWalker
+from python_agent_tools_core.services.gitignore import ProjectWalker
 
 from python_idioms.domain import IdiomRule, get_bundled_rules_file
 from python_idioms.errors import (

@@ -4,13 +4,13 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from mcp.types import Completion, ResourceTemplateReference
-from python_agent_tools_core.exception import (
+from python_agent_tools_core.core.exception import (
     InvalidVersionError,
     PythonAgentToolsError,
     VersionRequiredError,
 )
-from python_agent_tools_core.project import resolve_floor
-from python_agent_tools_core.version import PythonVersion, create_python_version
+from python_agent_tools_core.schemas.version import PythonVersion, create_python_version
+from python_agent_tools_core.services.project import resolve_floor
 
 if TYPE_CHECKING:
     from collections.abc import Mapping

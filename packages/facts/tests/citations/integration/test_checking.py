@@ -7,8 +7,8 @@ from typing import TYPE_CHECKING
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
-from python_agent_tools_core.exception import PathOutsideProjectError
-from python_agent_tools_core.project_root import ProjectRoot
+from python_agent_tools_core.core.exception import PathOutsideProjectError
+from python_agent_tools_core.services.project_root import ProjectRoot
 from python_agent_tools_core.testing.projects import ProjectBuilder
 from python_facts_mcp.citations.checking import CitationChecker, quote_matches
 from python_facts_mcp.citations.domain import (

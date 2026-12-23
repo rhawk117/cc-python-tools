@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from python_agent_tools_core.toolchain import CONFIG_FILES, PYPROJECT_NAME
+from python_agent_tools_core.services.toolchain import CONFIG_FILES, PYPROJECT_NAME
 
 from python_agent_hooks.edits import describe_change, describe_edit, read_existing_text
 from python_agent_hooks.payload import AskAnswer

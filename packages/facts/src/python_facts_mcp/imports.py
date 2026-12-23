@@ -13,7 +13,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator, Mapping
     from pathlib import Path
 
-    from python_agent_tools_core.project_root import ProjectRoot
+    from python_agent_tools_core.services.project_root import ProjectRoot
 
     from python_facts_mcp.parsing.sources import LoadedSources, ParsedModule
 

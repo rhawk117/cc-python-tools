@@ -10,7 +10,7 @@ from pathlib import Path, PurePosixPath
 from typing import Self
 
 import pygit2
-from python_agent_tools_core.project_root import find_path_inside
+from python_agent_tools_core.services.project_root import find_path_inside
 
 from worker_orchestration.errors import (
     MissingPathError,

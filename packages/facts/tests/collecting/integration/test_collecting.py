@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
-from python_agent_tools_core.project_root import ProjectRoot
+from python_agent_tools_core.services.project_root import ProjectRoot
 from python_agent_tools_core.testing.projects import ProjectBuilder
 from python_facts_mcp.facts.collecting import FactsRequest, collect_facts, render_facts_document
 from python_facts_mcp.parsing.sources import load_sources

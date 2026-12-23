@@ -8,8 +8,8 @@ from mcp.server import mcpserver
 from mcp.server.mcpserver.exceptions import ResourceError
 from mcp.types import ToolAnnotations
 from pydantic import ValidationError
-from python_agent_tools_core.exception import InvalidVersionError
-from python_agent_tools_core.version import create_python_version
+from python_agent_tools_core.core.exception import InvalidVersionError
+from python_agent_tools_core.schemas.version import create_python_version
 
 from python_docs_mcp import resolve
 from python_docs_mcp.lifespan import ServerLifespan, ServerState

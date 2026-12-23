@@ -4,14 +4,14 @@ from dataclasses import dataclass
 from fnmatch import fnmatchcase
 from typing import TYPE_CHECKING
 
-from python_agent_tools_core.exception import PathOutsideProjectError
-from python_agent_tools_core.gitignore import ProjectWalker
-from python_agent_tools_core.project import PYPROJECT_NAME
+from python_agent_tools_core.core.exception import PathOutsideProjectError
+from python_agent_tools_core.services.gitignore import ProjectWalker
+from python_agent_tools_core.services.project import PYPROJECT_NAME
 
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from python_agent_tools_core.gitignore import IgnoreRules
+    from python_agent_tools_core.services.gitignore import IgnoreRules
 
 
 def find_path_inside(root: Path, target: Path | str) -> Path | None:

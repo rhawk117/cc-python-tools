@@ -4,13 +4,13 @@ import re
 from itertools import chain, pairwise
 from typing import TYPE_CHECKING
 
-from python_agent_tools_core.fences import advance_fence
+from python_agent_tools_core.services.fences import advance_fence
 from python_facts_mcp.citations.domain import Citation
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
-    from python_agent_tools_core.fences import Fence
+    from python_agent_tools_core.services.fences import Fence
 
 CITATION = re.compile(
     r"""

@@ -3,7 +3,7 @@ from dataclasses import dataclass
 import anyio
 import httpx2
 import pytest
-from python_agent_tools_core.version import PythonVersion, create_python_version
+from python_agent_tools_core.schemas.version import PythonVersion, create_python_version
 from python_docs_mcp.adapters.http_client import documentation_http_client
 from python_docs_mcp.adapters.progress import ProgressBoard
 from python_docs_mcp.core.exception import (

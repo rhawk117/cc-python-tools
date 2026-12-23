@@ -3,7 +3,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 from mcp.types import CompletionArgument, PromptReference, ResourceTemplateReference
-from python_agent_tools_core.project import PROJECT_ROOT_VARIABLE
+from python_agent_tools_core.services.project import PROJECT_ROOT_VARIABLE
 from python_docs_mcp.app import complete_documentation
 from python_docs_mcp.core.exception import ServiceUnavailableError
 from python_docs_mcp.lifespan import ServiceOptions
@@ -17,7 +17,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from mcp import Client
-    from python_agent_tools_core.version import PythonVersion
+    from python_agent_tools_core.schemas.version import PythonVersion
     from python_docs_mcp.lifespan import ServerConfig
     from python_docs_mcp.testing.server import ServerHarness
 

@@ -32,7 +32,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterable
     from pathlib import Path
 
-    from python_agent_tools_core.project_root import ProjectRoot
+    from python_agent_tools_core.services.project_root import ProjectRoot
     from python_facts_mcp.facts.report import FactCollector, NodeDetector
     from python_facts_mcp.parsing.sources import ParseOutcome
     from python_facts_mcp.result_size import OutputOptions

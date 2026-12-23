@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from urllib.parse import urldefrag, urlsplit
 
-from python_agent_tools_core.version import PythonVersion, python_version_violation
+from python_agent_tools_core.schemas.version import PythonVersion, python_version_violation
 
 from python_docs_mcp.core.exception import (
     AmbiguousUrlError,

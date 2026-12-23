@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 
 from hypothesis import given
 from hypothesis import strategies as st
-from python_agent_tools_core.exception import (
+from python_agent_tools_core.core.exception import (
     InvalidVersionError,
     VersionRequiredError,
 )
@@ -39,7 +39,7 @@ from python_docs_mcp.core.exception import (
 )
 
 if TYPE_CHECKING:
-    from python_agent_tools_core.exception import PythonAgentToolsError
+    from python_agent_tools_core.core.exception import PythonAgentToolsError
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)

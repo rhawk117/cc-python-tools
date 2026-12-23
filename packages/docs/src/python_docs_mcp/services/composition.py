@@ -20,7 +20,7 @@ if TYPE_CHECKING:
 
     import httpx2
     from anyio.abc import TaskGroup
-    from python_agent_tools_core.version import PythonVersion
+    from python_agent_tools_core.schemas.version import PythonVersion
 
     from python_docs_mcp.core.interfaces import ClockInterface, InventoryStore, Loader
     from python_docs_mcp.schemas.domain_types import DocumentationUrl

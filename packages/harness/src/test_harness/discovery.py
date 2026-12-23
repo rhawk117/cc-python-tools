@@ -9,8 +9,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from python_agent_tools_core.gitignore import ProjectWalker
-from python_agent_tools_core.project_root import find_path_inside
+from python_agent_tools_core.services.gitignore import ProjectWalker
+from python_agent_tools_core.services.project_root import find_path_inside
 
 from test_harness.exception import MissingTargetError, OutsideRootError
 

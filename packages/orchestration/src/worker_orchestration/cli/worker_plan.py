@@ -19,7 +19,7 @@ from itertools import chain
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from python_agent_tools_core.toolchain import (
+from python_agent_tools_core.services.toolchain import (
     UV_LOCK_NAME,
     UV_SETTINGS_NAME,
     UV_TABLE,
@@ -53,7 +53,7 @@ from worker_orchestration.workspace.state import decode_document
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from python_agent_tools_core.toolchain import Toolchain
+    from python_agent_tools_core.services.toolchain import Toolchain
 
     from worker_orchestration.cli.command_line import Command
     from worker_orchestration.plans.graph import Waves

@@ -3,7 +3,7 @@
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
-from python_agent_tools_core.exception import PathOutsideProjectError
+from python_agent_tools_core.core.exception import PathOutsideProjectError
 from python_facts_mcp.citations.domain import (
     CitationDocumentMissingError,
     CitationDocumentUnreadableError,
@@ -19,7 +19,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterator
     from pathlib import Path
 
-    from python_agent_tools_core.project_root import ProjectRoot
+    from python_agent_tools_core.services.project_root import ProjectRoot
     from python_facts_mcp.citations.domain import Citation, CitationProblem
 
 INLINE_DOCUMENT_NAME = '<text>'

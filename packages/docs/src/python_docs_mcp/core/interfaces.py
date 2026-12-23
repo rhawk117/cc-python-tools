@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Protocol, runtime_checkable
 if TYPE_CHECKING:
     from datetime import datetime
 
-    from python_agent_tools_core.version import PythonVersion
+    from python_agent_tools_core.schemas.version import PythonVersion
 
 
 @runtime_checkable

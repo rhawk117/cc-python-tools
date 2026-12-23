@@ -1,7 +1,7 @@
 from typing import TYPE_CHECKING
 
 import pytest
-from python_agent_tools_core.project import PROJECT_ROOT_VARIABLE, PYPROJECT_NAME
+from python_agent_tools_core.services.project import PROJECT_ROOT_VARIABLE, PYPROJECT_NAME
 
 if TYPE_CHECKING:
     from pathlib import Path

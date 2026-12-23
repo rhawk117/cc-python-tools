@@ -7,7 +7,7 @@ import anyio
 import pytest
 from hypothesis import example, given
 from hypothesis import strategies as st
-from python_agent_tools_core.gitignore import ProjectWalker
+from python_agent_tools_core.services.gitignore import ProjectWalker
 from python_agent_tools_core.testing.projects import ProjectBuilder
 
 if TYPE_CHECKING:

@@ -6,8 +6,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from python_agent_tools_core.project_root import find_path_inside
-from python_agent_tools_core.toolchain import read_toolchain
+from python_agent_tools_core.services.project_root import find_path_inside
+from python_agent_tools_core.services.toolchain import read_toolchain
 
 from python_agent_hooks.payload import ContextAnswer
 

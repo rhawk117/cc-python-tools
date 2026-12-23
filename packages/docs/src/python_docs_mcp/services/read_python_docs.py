@@ -3,8 +3,8 @@
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from python_agent_tools_core.fences import fence_before, scan_fence
-from python_agent_tools_core.version import PythonVersion
+from python_agent_tools_core.schemas.version import PythonVersion
+from python_agent_tools_core.services.fences import fence_before, scan_fence
 
 from python_docs_mcp.core.exception import OffsetOutOfRangeError, UnknownSymbolError
 from python_docs_mcp.schemas import arguments

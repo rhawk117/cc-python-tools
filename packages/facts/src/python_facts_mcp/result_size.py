@@ -9,7 +9,7 @@ from itertools import dropwhile
 from typing import Protocol, runtime_checkable
 
 from pydantic import BaseModel, JsonValue, SerializeAsAny
-from python_agent_tools_core.exception import PythonAgentToolsError
+from python_agent_tools_core.core.exception import PythonAgentToolsError
 
 DEFAULT_BUDGET = 4000
 MINIMUM_BUDGET = 256

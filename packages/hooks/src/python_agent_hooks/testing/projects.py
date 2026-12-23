@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from python_agent_tools_core.exception import PythonAgentToolsError
+from python_agent_tools_core.core.exception import PythonAgentToolsError
 from python_agent_tools_core.testing.projects import ProjectBuilder
 
 if TYPE_CHECKING:

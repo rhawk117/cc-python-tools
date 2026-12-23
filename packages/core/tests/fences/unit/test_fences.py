@@ -1,4 +1,4 @@
-from python_agent_tools_core.fences import Fence, fence_before, read_fence, scan_fence
+from python_agent_tools_core.services.fences import Fence, fence_before, read_fence, scan_fence
 
 
 class TestReadFence:

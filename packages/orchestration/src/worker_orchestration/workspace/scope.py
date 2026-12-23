@@ -11,7 +11,7 @@ from itertools import chain
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from python_agent_tools_core.gitignore import DEFAULT_IGNORE_PATTERNS, ProjectWalker
+from python_agent_tools_core.services.gitignore import DEFAULT_IGNORE_PATTERNS, ProjectWalker
 from test_harness.discovery import SuiteFiles
 
 from worker_orchestration.errors import MissingPathError, OutsideRepositoryError

@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 
 import anyio
 import pytest
-from python_agent_tools_core.version import PythonVersion
+from python_agent_tools_core.schemas.version import PythonVersion
 from python_docs_mcp.adapters import progress
 from python_docs_mcp.adapters.progress import ProgressBoard
 

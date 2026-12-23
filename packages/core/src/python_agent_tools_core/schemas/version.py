@@ -3,7 +3,7 @@
 import re
 from dataclasses import dataclass
 
-from python_agent_tools_core.exception import InvalidVersionError
+from python_agent_tools_core.core.exception import InvalidVersionError
 
 VERSION_PATTERN = r'3\.(0|[1-9][0-9]?)'
 

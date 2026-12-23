@@ -4,9 +4,9 @@ from string import ascii_lowercase
 import pytest
 from hypothesis import example, given
 from hypothesis import strategies as st
-from python_agent_tools_core.exception import VersionRequiredError
-from python_agent_tools_core.project import PROJECT_ROOT_VARIABLE, resolve_floor
-from python_agent_tools_core.version import PythonVersion
+from python_agent_tools_core.core.exception import VersionRequiredError
+from python_agent_tools_core.schemas.version import PythonVersion
+from python_agent_tools_core.services.project import PROJECT_ROOT_VARIABLE, resolve_floor
 
 
 class TestResolveFloor:

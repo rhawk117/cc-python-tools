@@ -9,7 +9,7 @@ import anyio
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
-from python_agent_tools_core.project import PROJECT_ROOT_VARIABLE
+from python_agent_tools_core.services.project import PROJECT_ROOT_VARIABLE
 from python_facts_mcp.testing.server import (
     CALLS_TOOL,
     CITATIONS_TOOL,

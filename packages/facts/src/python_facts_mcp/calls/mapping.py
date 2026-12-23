@@ -5,7 +5,7 @@ from heapq import nsmallest
 from itertools import chain
 from typing import TYPE_CHECKING
 
-from python_agent_tools_core.exception import PythonAgentToolsError
+from python_agent_tools_core.core.exception import PythonAgentToolsError
 from python_facts_mcp.calls.projections import (
     CallMapViews,
     CallsCounts,
@@ -39,7 +39,7 @@ from python_facts_mcp.result_size import SummaryLimits, render_sized_document
 if TYPE_CHECKING:
     from collections.abc import Iterable
 
-    from python_agent_tools_core.project_root import ProjectRoot
+    from python_agent_tools_core.services.project_root import ProjectRoot
     from python_facts_mcp.calls.domain import ModuleScope, SymbolUsage, TargetedProject
     from python_facts_mcp.calls.references import ReferenceIndex
     from python_facts_mcp.imports import ImportGraph, ProjectIndex

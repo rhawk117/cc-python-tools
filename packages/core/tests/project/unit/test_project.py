@@ -3,14 +3,14 @@ from string import ascii_letters
 
 from hypothesis import example, given
 from hypothesis import strategies as st
-from python_agent_tools_core.exception import VersionRequiredError
-from python_agent_tools_core.project import (
+from python_agent_tools_core.core.exception import VersionRequiredError
+from python_agent_tools_core.schemas.version import PythonVersion
+from python_agent_tools_core.services.project import (
     PROJECT_ROOT_VARIABLE,
     floor_from_requires_python,
     read_pyproject,
     read_requires_python,
 )
-from python_agent_tools_core.version import PythonVersion
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)

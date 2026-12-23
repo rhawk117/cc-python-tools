@@ -8,9 +8,9 @@ from typing import TYPE_CHECKING, Annotated
 
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.mcpserver.resolve import Resolve
-from python_agent_tools_core.exception import PythonAgentToolsError
-from python_agent_tools_core.project import PROJECT_ROOT_VARIABLE
-from python_agent_tools_core.project_root import ProjectRoot
+from python_agent_tools_core.core.exception import PythonAgentToolsError
+from python_agent_tools_core.services.project import PROJECT_ROOT_VARIABLE
+from python_agent_tools_core.services.project_root import ProjectRoot
 
 from python_facts_mcp.core.exception import (
     ProjectRootMissingError,

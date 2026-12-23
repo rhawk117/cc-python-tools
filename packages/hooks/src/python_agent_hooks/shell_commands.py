@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
-from python_agent_tools_core.toolchain import read_toolchain
+from python_agent_tools_core.services.toolchain import read_toolchain
 
 from python_agent_hooks.payload import AskAnswer, ContextAnswer
 from python_agent_hooks.shell_parsing import parse_shell_commands
