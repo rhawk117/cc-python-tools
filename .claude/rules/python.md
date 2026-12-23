@@ -38,7 +38,7 @@ copy the shape, never the names.
 - Pick the type by boundary: internal values are `@dataclass(slots=True, kw_only=True, frozen=True)`; values that cross a wire or are allocated per item on a hot path are `msgspec.Struct` with `frozen=True, kw_only=True`, plus `gc=False` when it can never sit in a reference cycle; untrusted input is validated by Pydantic.
 - Three kinds of class:
   - Data: public fields plus a few derived properties.
-  - Policy: everything one concept knows about its own validity. Built from the value it checks plus injected options, it exposes derived values and predicates as properties, helpers over that state, and one or more verdict methods (`get_<noun>_problem()` or `get_<noun>_issues()`), each walking several facets with guard clauses and returning the first error or `None`. The call site raises.
+  - Policy: everything one concept knows about its own validity. Built from the value it checks plus injected options, it exposes derived values and predicates as properties, helpers over that state, and one or more verdict methods (`get_<noun>_problem()` or `get_<noun>_issues()`), each walking several facets with guard clauses: `get_<noun>_problem()` returns the first error or `None`, `get_<noun>_issues()` returns all of them. The call site raises.
   - Orchestration: a frozen dataclass holding injected collaborators (use cases, services, unit of work). It raises directly on what a collaborator reports, such as a record that already exists; conditions computed from the value itself belong to a policy.
 
 ```python
@@ -49,7 +49,7 @@ class UploadTooLargeError(VaultError):
         super().__init__(f'{filename} exceeds {limit} bytes')
 
 
-type UploadStorageIssue = EmptyUploadError | UploadTooLargeError | UnsupportedUploadTypeError
+type UploadStorageProblem = EmptyUploadError | UploadTooLargeError | UnsupportedUploadTypeError
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -85,7 +85,7 @@ class UploadPolicy:
     def has_allowed_type(self) -> bool:
         return self.upload.suffix in self.options.allowed_suffixes
 
-    def get_storage_issues(self) -> UploadStorageIssue | None:
+    def get_storage_problem(self) -> UploadStorageProblem | None:
         if self.is_empty:
             return EmptyUploadError(filename=self.upload.filename)
 
@@ -119,7 +119,7 @@ class UploadService:
             raise UploadAlreadyExistsError(filename=existing.name)
 
         policy = UploadPolicy(upload=upload, options=self.options)
-        if problem := policy.get_storage_issues():
+        if problem := policy.get_storage_problem():
             raise problem
 
         return self.storage.save(upload)
@@ -232,13 +232,12 @@ class UploadPipeline:
 
     def select_oversized(self, uploads: UploadChain) -> UploadChain:
         policies = map(self.create_policy, uploads)
-        pipeline = filter(attrgetter('is_oversized'), policies)
-        return map(attrgetter('upload'), pipeline)
+        oversized_policies = filter(attrgetter('is_oversized'), policies)
+        return map(attrgetter('upload'), oversized_policies)
 
     def describe_oversized(self, uploads: UploadChain) -> list[str]:
-        oversized_pipeline = self.select_oversized(uploads)
-        oversized_pipeline = map(describe_upload, oversized_pipeline)
-        return list(oversized_pipeline)
+        oversized_uploads = self.select_oversized(uploads)
+        return list(map(describe_upload, oversized_uploads))
 
     def are_all_oversized(self, uploads: UploadChain) -> bool:
         policies = map(self.create_policy, uploads)

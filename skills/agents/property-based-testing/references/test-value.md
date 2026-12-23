@@ -17,7 +17,7 @@ The command stops with exit code 2, naming the reason, rather than measuring the
 
 ```bash
 test-harness mutants --source src/app/intervals.py tests/unit/test_intervals.py
-test-harness mutants --source src/app/policy.py --function get_storage_issues \
+test-harness mutants --source src/app/policy.py --function get_storage_problem \
     --max-mutants 40 tests/unit/policy
 ```
 
