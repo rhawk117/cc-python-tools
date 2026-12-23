@@ -50,6 +50,7 @@ class TestFixVerification:
         verification_report = verify_counts(recorded, picked, rescanned).verify_fixes()
         expected_fixed = min(picked, recorded - rescanned)
         assert len(verification_report.fixed) == expected_fixed
+        assert not verification_report.introduced
 
     @given(counts=repeated_counts())
     def test_every_picked_finding_is_fixed_or_remaining(

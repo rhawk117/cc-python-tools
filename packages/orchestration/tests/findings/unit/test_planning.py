@@ -2,6 +2,7 @@ from collections import Counter
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
+import msgspec
 from hypothesis import example, given
 from hypothesis import strategies as st
 from worker_orchestration.schemas.findings import FindingDraft
@@ -128,11 +129,24 @@ class TestFixPlanner:
         agents = {item.agent for item in plan.slices}
         assert agents == {'pip-squeak'}
 
-    @given(path=st.sampled_from(('src/pkg/a.py', 'src/pkg/b.py', 'tests/unit/test_a.py')))
+    @given(
+        path=st.sampled_from((
+            'src/pkg/a.py',
+            'src/pkg/b.py',
+            'tests/unit/test_a.py',
+            'tests/conftest.py',
+        ))
+    )
+    @example(path='tests/conftest.py').via('a test file without a module under test')
     def test_only_a_file_of_the_record_test_paths_is_routed_as_a_test(self, *, path: str) -> None:
-        record = create_record([create_draft(path, 1)])
+        record = msgspec.structs.replace(
+            create_record([create_draft(path, 1)]),
+            test_paths=frozenset({'tests/unit/test_a.py', 'tests/conftest.py'}),
+        )
         routed_file = create_planner(record).route_file(path, tuple(record.findings))
+        agent = 'hypothetically' if path == 'tests/unit/test_a.py' else 'pip-squeak'
         assert routed_file.is_test is (path in record.test_paths)
+        assert routed_file.agent == agent
 
     @given(project=projects)
     @example(project=Project(finding_counts={'tests/unit/test_beta.py': 1})).via(
