@@ -33,6 +33,7 @@ class TestPipSqueakAgent:
         SettingCase(key='name', expected='pip-squeak'),
         SettingCase(key='model', expected='sonnet'),
         SettingCase(key='effort', expected='medium'),
+        SettingCase(key='isolation', expected='worktree'),
     ))
 
     @pytest.fixture

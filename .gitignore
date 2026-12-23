@@ -220,6 +220,9 @@ __marimo__/
 .streamlit/secrets.toml
 .ref
 
+# Worktrees of isolated agents
+/.claude/worktrees/
+
 # Claude Code sandbox mount points
 /.bash_profile
 /.bashrc

@@ -26,6 +26,7 @@ class TestHypotheticallyAgent:
         ('name', 'hypothetically'),
         ('model', 'sonnet'),
         ('effort', 'medium'),
+        ('isolation', 'worktree'),
     )
 
     @pytest.fixture
