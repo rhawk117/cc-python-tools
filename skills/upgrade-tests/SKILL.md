@@ -32,12 +32,12 @@ What the user asked for: $ARGUMENTS
 
 You judge and plan; `suite-audit` finds, measures and compares; readers read; workers edit. These rules hold for the whole run:
 
+- **No tools, no upgrade.** When `suite-audit` or `worker-plan` cannot install, cannot start or exits 2, give the user its message, say that nothing was changed, and stop. The one exception is a message that names a step of this skill to do first: do that step. Never go on by hand, even when the change looks small and the user approved the plan in advance: without the commands nothing checks that the suite kept what it caught, and that check is what the user asked for.
 - **The suite never gets worse or heavier.** Every fault it caught before is still caught, no regression test changes, it has no more lines than the user approved, and it is not slower. `suite-audit compare` decides that, not you.
 - **Every step has a gate.** `suite-audit` refuses a step whose earlier step is missing and says what is missing. Do that step. Never work around the refusal, and never edit its state files, apart from `plan.yaml` in step 6.
 - **When you lose track, run `suite-audit status`.** It prints which steps are done and the next command. Run it first after a compaction, an interruption or a resumed session.
 - **You edit no test and no source file.** Workers do, from a brief. Write is only for `.python-agent-tools/plan.yaml`.
 - **Do not ask what the request already answers.** An answer or approval written in the request counts as given. Otherwise the user hears from you twice: the questions in step 5 and the approval in step 6.
-- Exit code 2 means the command could not run. Give the user its message and stop, unless it names a step of this skill to do first.
 
 The commands are on the Bash tool's PATH. Run them by name from the project's folder.
 
