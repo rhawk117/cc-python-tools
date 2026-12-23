@@ -18,6 +18,7 @@ from test_harness.services.idioms.source import SourceLoader
 
 from worker_orchestration.schemas.findings import FindingDraft, FindingsRecord
 from worker_orchestration.services.findings.instructions import InstructionCatalog
+from worker_orchestration.services.findings.moved_files import find_uncommitted_renames
 from worker_orchestration.services.python_scope import PythonScope
 
 if TYPE_CHECKING:
@@ -118,11 +119,14 @@ class ConventionScanner:
         test_files = list(filter(python_scope.is_test_file, python_files))
         scope = tuple(map(self.workspace.describe_relative, python_files))
         instruction_catalog = InstructionCatalog(root=self.workspace.root)
+        head_commit = self.workspace.head_commit
         empty_record = FindingsRecord(
             scope=scope,
             test_paths=frozenset(map(self.workspace.describe_relative, test_files)),
             instruction_files=instruction_catalog.map_governed_paths(scope),
             conventions=self.conventions,
+            commit=head_commit,
+            uncommitted_renames=find_uncommitted_renames(self.workspace, head_commit),
         )
         drafts = chain(self.check_python_files(python_files), self.check_test_files(test_files))
         return reduce(FindingsRecord.add_draft, drafts, empty_record)

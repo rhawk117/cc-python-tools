@@ -10,6 +10,7 @@ from pathlib import Path, PurePosixPath
 from typing import Self
 
 import pygit2
+from pygit2.enums import DeltaStatus, DiffFind, DiffOption
 from python_agent_tools_core.services.project_root import find_path_inside
 
 from worker_orchestration.core.exception import (
@@ -24,6 +25,27 @@ from worker_orchestration.stores.state import STATE_FOLDER_NAME, StateFolder
 
 def is_state_path(path: str) -> bool:
     return PurePosixPath(path).is_relative_to(STATE_FOLDER_NAME)
+
+
+def list_committed_changes(
+    repository: pygit2.Repository, base_tree: pygit2.Tree | None
+) -> set[str]:
+    if repository.head_is_unborn:
+        return set() if base_tree is None else list_diff_paths(base_tree.diff_to_tree())
+
+    head_tree = repository.revparse_single('HEAD').peel(pygit2.Tree)
+    if base_tree is None:
+        return list_diff_paths(head_tree.diff_to_tree())
+
+    return list_diff_paths(head_tree.diff_to_tree(base_tree))
+
+
+def map_renames(diff: pygit2.Diff) -> dict[str, str]:
+    return {
+        delta.old_file.path: delta.new_file.path
+        for delta in diff.deltas
+        if delta.status == DeltaStatus.RENAMED
+    }
 
 
 def describe_committed_content(tree: pygit2.Tree | None, path: str) -> str:
@@ -92,16 +114,6 @@ class GitWorkspace:
             },
         )
 
-    def list_committed_changes(self, base_tree: pygit2.Tree | None) -> set[str]:
-        if self.repository.head_is_unborn:
-            return set() if base_tree is None else list_diff_paths(base_tree.diff_to_tree())
-
-        head_tree = self.repository.revparse_single('HEAD').peel(pygit2.Tree)
-        if base_tree is None:
-            return list_diff_paths(head_tree.diff_to_tree())
-
-        return list_diff_paths(head_tree.diff_to_tree(base_tree))
-
     def find_changes_since(
         self, baseline: WorktreeSnapshot
     ) -> frozenset[str] | MissingBaselineCommitError:
@@ -114,7 +126,7 @@ class GitWorkspace:
             base_tree = base_commit.tree
 
         current_files = self.take_snapshot().files
-        committed_paths = self.list_committed_changes(base_tree)
+        committed_paths = list_committed_changes(self.repository, base_tree)
         candidate_paths = committed_paths.union(baseline.files, current_files)
         return frozenset(
             path
@@ -124,13 +136,32 @@ class GitWorkspace:
             != (current_files.get(path) or describe_content(self.root.joinpath(path)))
         )
 
+    def find_renames_since(self, commit: str) -> dict[str, str] | None:
+        try:
+            base_commit = self.repository.revparse_single(commit).peel(pygit2.Commit)
+        except KeyError, ValueError, pygit2.GitError:
+            return None
+
+        include_untracked = (
+            DiffOption.INCLUDE_UNTRACKED
+            | DiffOption.RECURSE_UNTRACKED_DIRS
+            | DiffOption.SHOW_UNTRACKED_CONTENT
+        )
+        diff = self.repository.diff(base_commit, None, flags=include_untracked)
+        diff.find_similar(
+            flags=DiffFind.FIND_RENAMES
+            | DiffFind.FIND_FOR_UNTRACKED
+            | DiffFind.FIND_RENAMES_FROM_REWRITES
+        )
+        return map_renames(diff)
+
     def list_changed_python_files(self, base: str) -> list[Path] | MissingPathError:
         try:
             base_commit = self.repository.revparse_single(base).peel(pygit2.Commit)
         except KeyError, ValueError, pygit2.GitError:
             return MissingPathError(path=Path(base))
 
-        committed_paths = self.list_committed_changes(base_commit.tree)
+        committed_paths = list_committed_changes(self.repository, base_commit.tree)
         new_paths = committed_paths.union(self.repository.status(untracked_files='all'))
         return sorted(
             self.root.joinpath(path)

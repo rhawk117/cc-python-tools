@@ -1,12 +1,15 @@
 """What every conventions command runs in: the checkout, the findings store and the streams."""
 
 from dataclasses import dataclass
-from itertools import chain
-from operator import attrgetter
 from typing import TYPE_CHECKING
 
 from worker_orchestration.cli.command_line import emit_report, refuse
+from worker_orchestration.core.exception import OrchestrationError
 from worker_orchestration.schemas.findings import FindingsRecord
+from worker_orchestration.services.findings.moved_files import (
+    follow_moved_files,
+    list_recorded_paths,
+)
 from worker_orchestration.services.findings.report import FindingsReport
 from worker_orchestration.services.findings.scan import ConventionScanner
 
@@ -16,7 +19,6 @@ if TYPE_CHECKING:
     from python_idioms.adapters.console import StandardIO
 
     from worker_orchestration.cli.command_line import ProjectCheckout
-    from worker_orchestration.core.exception import OrchestrationError
     from worker_orchestration.schemas.domain_types import ExitCode, OutputFormat
     from worker_orchestration.schemas.findings import Finding
     from worker_orchestration.schemas.plans import ConventionChoice
@@ -47,7 +49,11 @@ class CommandContext:
         return refuse(TOOL_NAME, self.std, problem)
 
     def load_record(self) -> FindingsRecord | OrchestrationError:
-        return self.findings_store.load_record()
+        record = self.findings_store.load_record()
+        if isinstance(record, OrchestrationError):
+            return record
+
+        return follow_moved_files(record, self.checkout.workspace)
 
     def save_record(self, record: FindingsRecord) -> None:
         self.findings_store.save_record(record)
@@ -56,17 +62,10 @@ class CommandContext:
         return emit_report(self.std, self.output_format, FindingsReport(record=record))
 
     def find_missing_paths(self, record: FindingsRecord) -> frozenset[str]:
-        recorded_paths = frozenset(
-            chain(
-                record.scope,
-                record.test_paths,
-                record.instruction_files,
-                chain.from_iterable(record.instruction_files.values()),
-                map(attrgetter('path'), record.findings),
-            )
-        )
         root = self.checkout.workspace.root
-        return frozenset(path for path in recorded_paths if not root.joinpath(path).is_file())
+        return frozenset(
+            path for path in list_recorded_paths(record) if not root.joinpath(path).is_file()
+        )
 
     def select_test_paths(self, findings: Sequence[Finding]) -> frozenset[str]:
         root = self.checkout.workspace.root

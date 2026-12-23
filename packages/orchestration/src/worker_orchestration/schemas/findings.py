@@ -17,7 +17,7 @@ from worker_orchestration.schemas.base import FrozenStruct
 from worker_orchestration.schemas.plans import ConventionChoice
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
+    from collections.abc import Iterable, Mapping
 
 type FindingSource = Literal[
     'python-idioms', 'test-idioms', 'instructions', 'suite-audit', 'review'
@@ -76,6 +76,17 @@ class Finding(FrozenStruct, frozen=True):
     def mark_fixed(self) -> Finding:
         return msgspec.structs.replace(self, verdict='fixed', reason='')
 
+    def follow_renames(self, renames: Mapping[str, str]) -> Finding:
+        return msgspec.structs.replace(self, path=rename_path(self.path, renames))
+
+
+def rename_path(path: str, renames: Mapping[str, str]) -> str:
+    return renames.get(path, path)
+
+
+def rename_paths(paths: Iterable[str], renames: Mapping[str, str]) -> tuple[str, ...]:
+    return tuple(rename_path(path, renames) for path in paths)
+
 
 def set_aside_selected(finding: Finding, numbers: frozenset[int], reason: str) -> Finding:
     if finding.number not in numbers:
@@ -103,6 +114,8 @@ class FindingsRecord(FrozenStruct, frozen=True):
     picked: Sequence[int] = ()
     conventions: ConventionChoice | None = None
     last_number: int = 0
+    commit: str | None = None
+    uncommitted_renames: dict[str, str] = msgspec.field(default_factory=dict)
 
     @property
     def numbers(self) -> frozenset[int]:
@@ -144,6 +157,26 @@ class FindingsRecord(FrozenStruct, frozen=True):
         fixed_numbers = frozenset(numbers)
         findings = tuple(mark_fixed_selected(finding, fixed_numbers) for finding in self.findings)
         return msgspec.structs.replace(self, findings=findings)
+
+    def follow_renames(
+        self,
+        renames: Mapping[str, str],
+        commit: str | None,
+        uncommitted_renames: Mapping[str, str],
+    ) -> FindingsRecord:
+        instruction_files = {
+            rename_path(path, renames): rename_paths(governed, renames)
+            for path, governed in self.instruction_files.items()
+        }
+        return msgspec.structs.replace(
+            self,
+            scope=rename_paths(self.scope, renames),
+            test_paths=frozenset(rename_paths(self.test_paths, renames)),
+            instruction_files=instruction_files,
+            findings=tuple(finding.follow_renames(renames) for finding in self.findings),
+            commit=commit,
+            uncommitted_renames=dict(uncommitted_renames),
+        )
 
     def mark_picked(self, findings: Iterable[Finding]) -> FindingsRecord:
         picked = tuple(sorted(finding.number for finding in findings))

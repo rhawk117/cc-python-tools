@@ -165,6 +165,8 @@ class RescanMerge:
             picked=tuple(number for number in self.previous.picked if number in kept),
             conventions=self.rescanned.conventions or self.previous.conventions,
             last_number=max(self.previous.last_number, *self.previous.numbers, *added, 0),
+            commit=self.rescanned.commit,
+            uncommitted_renames=self.rescanned.uncommitted_renames,
         )
         return MergedScan(
             record=record,
