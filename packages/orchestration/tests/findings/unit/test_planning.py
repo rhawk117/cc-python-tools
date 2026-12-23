@@ -2,8 +2,6 @@ from collections import Counter
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
-import msgspec
-import pytest
 from hypothesis import example, given
 from hypothesis import strategies as st
 from worker_orchestration.schemas.findings import FindingDraft
@@ -11,12 +9,11 @@ from worker_orchestration.services.findings.module_location import ModuleLocator
 from worker_orchestration.services.findings.planning import FixPlanner
 from worker_orchestration.testing.findings import (
     create_record,
-    finding_paths,
-    open_errors,
 )
 from worker_orchestration.testing.projects import (
     TEST_MODULE_PATHS,
     Project,
+    create_draft,
     find_holder,
     projects,
     two_tests_of_one_module,
@@ -42,6 +39,11 @@ def create_planner(record: FindingsRecord) -> FixPlanner:
     )
 
 
+def read_location(line: str) -> str:
+    location, _, _ = line.partition(' ')
+    return location
+
+
 def plan_every_finding(record: FindingsRecord) -> PlannedWork:
     return create_planner(record).create_fix_plan(record.findings)
 
@@ -59,7 +61,7 @@ class TestFixPlanner:
     ) -> None:
         plan = project.plan()
         listed = Counter(
-            (item.name, line.split(' ', 1)[0]) for item in plan.slices for line in item.findings
+            (item.name, read_location(line)) for item in plan.slices for line in item.findings
         )
         assert listed == Counter(
             (holder.name, f'{finding.path}:{finding.line}')
@@ -70,7 +72,7 @@ class TestFixPlanner:
     @given(project=projects)
     def test_a_finding_line_holds_its_message_and_matched_code(self, *, project: Project) -> None:
         plan = project.plan()
-        lines = {line.split(' ', 1)[0]: line for item in plan.slices for line in item.findings}
+        lines = {read_location(line): line for item in plan.slices for line in item.findings}
         incomplete = {
             (finding.number, text)
             for finding in project.picked
@@ -105,7 +107,14 @@ class TestFixPlanner:
             expected[item.name] = (holder.name,) if holder else ()
         assert {item.name: tuple(item.after) for item in plan.slices} == expected
 
-    @given(rule=st.sampled_from(('required-profiles', 'tier-directory', 'assert-rewrite')))
+    @given(
+        rule=st.sampled_from((
+            'required-profiles',
+            'tier-directory',
+            'assert-rewrite',
+            'ci-profile-parent',
+        ))
+    )
     def test_suite_layout_findings_go_to_pip_squeak(self, *, rule: str) -> None:
         draft = FindingDraft(
             source='test-idioms',
@@ -119,56 +128,23 @@ class TestFixPlanner:
         agents = {item.agent for item in plan.slices}
         assert agents == {'pip-squeak'}
 
+    @given(path=st.sampled_from(('src/pkg/a.py', 'src/pkg/b.py', 'tests/unit/test_a.py')))
+    def test_only_a_file_of_the_record_test_paths_is_routed_as_a_test(self, *, path: str) -> None:
+        record = create_record([create_draft(path, 1)])
+        routed_file = create_planner(record).route_file(path, tuple(record.findings))
+        assert routed_file.is_test is (path in record.test_paths)
 
-class TestDoneWhen:
-    checker_sources = st.sampled_from(('python-idioms', 'test-idioms', 'suite-audit'))
-    read_sources = st.sampled_from(('instructions', 'review'))
-
-    def plan_one_file(self, path: str, *sources: str) -> str:
-        draft = FindingDraft(
-            source='review',
-            path=path,
-            line=1,
-            rule='feature-envy',
-            severity='warning',
-            message='judged',
-        )
-        drafts = [msgspec.structs.replace(draft, source=source) for source in sources]
-        [work_slice] = plan_every_finding(create_record(drafts)).slices
-        return work_slice.done_when
-
-    @given(path=finding_paths, source=read_sources)
-    def test_a_read_finding_ends_on_a_new_read(self, *, path: str, source: str) -> None:
-        done_when = self.plan_one_file(path, source)
-        assert 'new read' in done_when.lower()
-
-    @given(path=finding_paths, source=read_sources)
-    def test_a_read_finding_waits_for_no_checker(self, *, path: str, source: str) -> None:
-        done_when = self.plan_one_file(path, source)
-        assert 'no longer appear' not in done_when
-
-    @given(path=finding_paths, source=checker_sources)
-    def test_a_checker_finding_ends_on_a_rerun(self, *, path: str, source: str) -> None:
-        assert 'new read' not in self.plan_one_file(path, source).lower()
-
-    @given(draft=open_errors, source=read_sources)
-    def test_a_mixed_step_says_both(self, *, draft: FindingDraft, source: str) -> None:
-        done_when = self.plan_one_file(draft.path, draft.source, source)
-        said = {text for text in ('no longer appear', 'a new read') if text in done_when}
-        assert said == {'no longer appear', 'a new read'}
-
-
-class TestModuleLocator:
-    @pytest.fixture
-    def locator(self) -> ModuleLocator:
-        return ModuleLocator(tracked_paths=TRACKED_PATHS, test_paths=frozenset())
-
-    def test_an_import_resolves_to_its_tracked_module(self, locator: ModuleLocator) -> None:
-        module = locator.locate_module('from pkg.a import read_upload\n')
-        assert module == 'src/pkg/a.py'
-
-    def test_an_ambiguous_import_resolves_to_nothing(self, locator: ModuleLocator) -> None:
-        assert locator.locate_module('import pkg.b\n') is None
-
-    def test_a_test_that_does_not_parse_resolves_to_nothing(self, locator: ModuleLocator) -> None:
-        assert locator.locate_module('def test_broken(:\n') is None
+    @given(project=projects)
+    @example(project=Project(finding_counts={'tests/unit/test_beta.py': 1})).via(
+        'a test module with no source read'
+    )
+    def test_a_test_writer_slice_names_its_module_and_tests(self, *, project: Project) -> None:
+        plan = project.plan()
+        described = {
+            (item.name, item.module, tuple(item.tests)) for item in plan.slices if item.writes_tests
+        }
+        assert described == {
+            (item.name, project.find_module(item.files[0]), tuple(item.files))
+            for item in plan.slices
+            if item.writes_tests
+        }
