@@ -2,8 +2,8 @@
 
 A worker sees only its brief, so the brief carries everything the slice needs: the goal
 it serves, the files it may change, the behavior, what to reuse, the findings to fix,
-the check that proves it is done, and where the plugin's tools live, so the worker never
-searches for them. Empty sections are left out.
+what is already fixed in its files, the check that proves it is done, and where the plugin's
+tools live, so the worker never searches for them. Empty sections are left out.
 
 Several briefs share one opening, the base commit and the setup commands, and each then
 follows under its slice's name. The contract file is named from the repository root,
@@ -18,6 +18,7 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
     from pathlib import Path
 
+    from worker_orchestration.schemas.findings import Finding
     from worker_orchestration.schemas.plans import PlannedWork, WorkSlice
 
 
@@ -29,11 +30,23 @@ def describe_list(heading: str, items: Sequence[str]) -> str:
     return f'{heading}:{listed}'
 
 
+def describe_fixed_findings(findings: Sequence[Finding], files: Sequence[str]) -> str:
+    slice_files = frozenset(files)
+    distinct_fixes = {
+        (finding.path, finding.rule, finding.message)
+        for finding in findings
+        if finding.path in slice_files
+    }
+    items = [f'{path} {rule}: {message}' for path, rule, message in sorted(distinct_fixes)]
+    return describe_list('Already fixed in these files, keep them fixed', items)
+
+
 @dataclass(slots=True, kw_only=True, frozen=True)
 class BriefWriter:
     plan: PlannedWork
     tools_folder: Path | None = None
     root: Path | None = None
+    fixed_findings: Sequence[Finding] = ()
 
     def describe_tools(self) -> str:
         if self.tools_folder is None:
@@ -81,6 +94,7 @@ class BriefWriter:
             f'Behavior: {work_slice.behavior}',
             describe_list('Reuse', work_slice.reuse),
             describe_list('Findings to fix', work_slice.findings),
+            describe_fixed_findings(self.fixed_findings, work_slice.files),
             f'Done when: {work_slice.done_when}',
             self.describe_tools(),
         ]

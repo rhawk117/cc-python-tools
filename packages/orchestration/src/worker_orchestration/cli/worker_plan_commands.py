@@ -6,17 +6,20 @@ repository through the context.
 
 from dataclasses import dataclass
 from itertools import chain
+from operator import attrgetter
 from typing import TYPE_CHECKING
 
 from worker_orchestration.cli.command_line import open_checkout, refuse
 from worker_orchestration.core.exception import (
     DependencyCycleError,
+    MissingDocumentError,
     OrchestrationError,
     UnknownSliceError,
 )
 from worker_orchestration.schemas.baseline import PlanBaseline
 from worker_orchestration.schemas.domain_types import ExitCode
 from worker_orchestration.schemas.plans import PlannedWork, WorkSlice
+from worker_orchestration.services.findings.moved_files import follow_moved_files
 from worker_orchestration.services.plans.behavior import BehaviorCheck
 from worker_orchestration.services.plans.briefs import BriefWriter
 from worker_orchestration.services.plans.definitions import compare_definitions, survey_definitions
@@ -30,6 +33,7 @@ from worker_orchestration.services.plans.report import (
     describe_waves,
 )
 from worker_orchestration.services.plans.scope import measure_scope
+from worker_orchestration.stores.findings import FindingsStore
 from worker_orchestration.stores.state import decode_document
 
 if TYPE_CHECKING:
@@ -41,6 +45,7 @@ if TYPE_CHECKING:
     from worker_orchestration.adapters.repository import GitWorkspace
     from worker_orchestration.core.interfaces import CommandRunner
     from worker_orchestration.schemas.baseline import DefinitionSurvey
+    from worker_orchestration.schemas.findings import Finding
     from worker_orchestration.services.plans.graph import Waves
     from worker_orchestration.services.python_scope import PythonScope
     from worker_orchestration.stores.state import StateFolder
@@ -81,6 +86,17 @@ class CommandContext:
     def load_baseline(self) -> PlanBaseline | OrchestrationError:
         baseline_path = self.state_folder.locate_document('baseline.json')
         return decode_document(baseline_path, PlanBaseline, 'worker-plan start')
+
+    def load_fixed_findings(self) -> Sequence[Finding] | OrchestrationError:
+        record = FindingsStore.for_conventions(self.state_folder).load_record()
+        if isinstance(record, MissingDocumentError):
+            return ()
+
+        if isinstance(record, OrchestrationError):
+            return record
+
+        current_record = follow_moved_files(record, self.workspace)
+        return tuple(filter(attrgetter('is_fixed'), current_record.findings))
 
     def open_python_scope(self) -> PythonScope | ExitCode:
         checkout = open_checkout(TOOL_NAME, self.workspace.root, self.std)
@@ -178,8 +194,15 @@ class BriefCommand:
         if isinstance(ordered_slices, DependencyCycleError):
             return context.refuse(ordered_slices)
 
+        fixed_findings = context.load_fixed_findings()
+        if isinstance(fixed_findings, OrchestrationError):
+            return context.refuse(fixed_findings)
+
         brief_writer = BriefWriter(
-            plan=plan, tools_folder=context.tools_folder, root=context.workspace.root
+            plan=plan,
+            tools_folder=context.tools_folder,
+            root=context.workspace.root,
+            fixed_findings=fixed_findings,
         )
         briefs = brief_writer.render_briefs(ordered_slices, context.workspace.head_commit)
         context.std.write_line(briefs)

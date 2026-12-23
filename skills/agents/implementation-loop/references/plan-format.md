@@ -24,6 +24,8 @@
 | `stages` | no | top level: the stages the run agreed to, from `contract`, `build`, `tests` and `review` |
 | `contract_file` | no | top level: the contract file the contract stage wrote, such as `.python-agent-tools/contracts/NAME.md`; the slices' `behavior` follows its declarations |
 
+A brief also lists the findings `conventions` recorded as fixed in the slice's `files`, read from its findings record in the state folder, so nothing has to be written in the plan for that list.
+
 The implementation-loop recipe sets `conventions`, `check_commands` and `stages` and sets `contract_file` when the contract stage runs. It adds `setup_commands`, `repository_tests` and `behavior_commands` when the change calls for them. `references/recipe.md` says which stage reads and writes which file.
 
 ```yaml
