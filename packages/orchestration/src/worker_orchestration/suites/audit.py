@@ -31,7 +31,7 @@ from worker_orchestration.suites.worth import NamedTest, WorthLedger
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator, Sequence
 
-    from test_harness.value.report import CampaignSummary
+    from test_harness.services.value.report import CampaignSummary
 
     from worker_orchestration.findings.domain import Finding, FindingDraft
     from worker_orchestration.workspace.repository import GitWorkspace

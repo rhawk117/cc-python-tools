@@ -13,8 +13,8 @@ import msgspec
 if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence
 
-    from test_harness.value.campaign import MutantResult
-    from test_harness.value.replay import ReplayResult
+    from test_harness.services.value.campaign import MutantResult
+    from test_harness.services.value.replay import ReplayResult
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)

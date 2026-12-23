@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from itertools import chain, islice
 from typing import TYPE_CHECKING, Self, TypeIs
 
-from test_harness.idioms.source import ImportMap
+from test_harness.services.idioms.source import ImportMap
 
 from worker_orchestration.findings.domain import FindingDraft
 from worker_orchestration.suites.options import SuiteOptions
@@ -26,7 +26,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator, Sequence
     from pathlib import Path
 
-    from test_harness.idioms.source import FunctionNode
+    from test_harness.services.idioms.source import FunctionNode
 
 PARAMETRIZE = 'pytest.mark.parametrize'
 FIXTURE = 'pytest.fixture'

@@ -1,7 +1,7 @@
 import sys
 
 import pytest
-from test_harness.config import MutationSettings
+from test_harness.schemas.config import MutationSettings
 
 
 @pytest.fixture(scope='session')

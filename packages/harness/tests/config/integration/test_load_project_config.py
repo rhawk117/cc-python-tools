@@ -3,8 +3,8 @@ from typing import TYPE_CHECKING
 import pytest
 from hypothesis import example, given
 from hypothesis import strategies as st
-from test_harness.config import ProjectConfig, load_project_config
-from test_harness.exception import InvalidConfigError
+from test_harness.core.exception import InvalidConfigError
+from test_harness.schemas.config import ProjectConfig, load_project_config
 
 if TYPE_CHECKING:
     from pathlib import Path

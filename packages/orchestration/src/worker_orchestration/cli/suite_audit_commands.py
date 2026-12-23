@@ -7,7 +7,7 @@ returns an exit code; none of them parses arguments or touches the real streams.
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from test_harness.value.report import CampaignSummary
+from test_harness.services.value.report import CampaignSummary
 
 from worker_orchestration.cli.command_line import ExitCode, emit_report, refuse
 from worker_orchestration.errors import OrchestrationError

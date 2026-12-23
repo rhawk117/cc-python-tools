@@ -12,9 +12,9 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from python_idioms.services.checker import IdiomChecker as SourceIdiomChecker
-from test_harness.idioms.catalog import RuleCatalog
-from test_harness.idioms.checker import IdiomChecker as TestIdiomChecker
-from test_harness.idioms.source import SourceLoader
+from test_harness.services.idioms.catalog import RuleCatalog
+from test_harness.services.idioms.checker import IdiomChecker as TestIdiomChecker
+from test_harness.services.idioms.source import SourceLoader
 
 from worker_orchestration.findings.domain import FindingDraft, FindingsRecord
 from worker_orchestration.findings.instructions import InstructionCatalog
@@ -24,8 +24,8 @@ if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator, Sequence
 
     from python_idioms.schemas.reports import FindingReport
-    from test_harness.config import ProjectConfig
-    from test_harness.idioms.checker import CheckReport
+    from test_harness.schemas.config import ProjectConfig
+    from test_harness.services.idioms.checker import CheckReport
 
     from worker_orchestration.plans.domain import ConventionChoice
     from worker_orchestration.workspace.repository import GitWorkspace

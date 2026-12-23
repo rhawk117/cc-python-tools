@@ -3,9 +3,9 @@ from pathlib import Path, PurePosixPath
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
-from test_harness.config import SuitePaths
-from test_harness.discovery import SuiteFiles
-from test_harness.exception import MissingTargetError, OutsideRootError
+from test_harness.core.exception import MissingTargetError, OutsideRootError
+from test_harness.schemas.config import SuitePaths
+from test_harness.services.discovery import SuiteFiles
 
 
 class TestSuiteWalk:

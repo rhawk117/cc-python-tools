@@ -2,12 +2,12 @@ from typing import TYPE_CHECKING
 
 from hypothesis import example, given
 from hypothesis import strategies as st
-from test_harness.config import ProjectConfig
+from test_harness.schemas.config import ProjectConfig
 from test_harness.testing.sources import find_rule, find_rule_matches
 
 if TYPE_CHECKING:
-    from test_harness.idioms.catalog import RuleCatalog
-    from test_harness.idioms.matchers.base import Match
+    from test_harness.services.idioms.catalog import RuleCatalog
+    from test_harness.services.idioms.matchers.base import Match
 
 
 class TestTierMatch:

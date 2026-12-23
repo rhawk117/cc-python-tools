@@ -1,14 +1,14 @@
 from typing import TYPE_CHECKING
 
 import pytest
-from test_harness.config import SuitePaths
-from test_harness.exception import CarryChangesError, UnknownRevisionError
+from test_harness.core.exception import CarryChangesError, UnknownRevisionError
+from test_harness.schemas.config import SuitePaths
 from test_harness.testing.repositories import SampleRepository
 
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from test_harness.value.repository import FixCommit
+    from test_harness.adapters.repository import FixCommit
 
 
 @pytest.fixture

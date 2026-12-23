@@ -11,23 +11,23 @@ import msgspec
 from python_idioms.schemas.rules import Catalog, Rule, load_catalog
 from python_idioms.services.markdown import TABLE_CELL_RENDERER
 
-from test_harness.idioms.matchers.asserts import AssertMatch
-from test_harness.idioms.matchers.calls import CallMatch
-from test_harness.idioms.matchers.fixtures import (
+from test_harness.services.idioms.matchers.asserts import AssertMatch
+from test_harness.services.idioms.matchers.calls import CallMatch
+from test_harness.services.idioms.matchers.fixtures import (
     AssignedNameMatch,
     GivenFixtureMatch,
     GivenUsefixturesMatch,
     ParameterMatch,
     ScopedFixtureMethodMatch,
 )
-from test_harness.idioms.matchers.project import (
+from test_harness.services.idioms.matchers.project import (
     AssertRewriteMatch,
     RequiredProfilesMatch,
     TierMatch,
 )
 
 if TYPE_CHECKING:
-    from test_harness.config import ProjectConfig
+    from test_harness.schemas.config import ProjectConfig
 
 type SuiteCategory = Literal['strategies', 'fixtures', 'assertions', 'settings', 'layout']
 type MatchSpec = (

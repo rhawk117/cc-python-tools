@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from hypothesis import given
 from hypothesis import strategies as st
-from test_harness.value.mutation import MutantGenerator
+from test_harness.services.value.mutation import MutantGenerator
 
 
 @st.composite

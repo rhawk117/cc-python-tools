@@ -1,5 +1,5 @@
-# Rules for `test-harness check`, in the rule shape python_idioms/rules.py defines. `match`
-# names a matcher; the matchers and their fields are the MatchSpec union in idioms/catalog.py.
+# Rules for `test-harness check`, in the rule shape python_idioms/schemas/rules.py defines. `match`
+# names a matcher; the matchers and their fields are the MatchSpec union in services/idioms/catalog.py.
 # Names are qualified after import aliases resolve (st.floats -> hypothesis.strategies.floats),
 # so examples can write them in full. A rule without `docs` is a house convention. A rule whose
 # matcher reads .property-tests.yaml has no examples, because it finds nothing without one.

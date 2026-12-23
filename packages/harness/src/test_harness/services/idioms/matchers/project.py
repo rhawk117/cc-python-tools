@@ -9,15 +9,15 @@ from typing import TYPE_CHECKING, Self
 
 import msgspec
 
-from test_harness.idioms.matchers.base import Match
-from test_harness.idioms.matchers.calls import iter_call_sites
-from test_harness.structs import FrozenStruct
+from test_harness.schemas.base import FrozenStruct
+from test_harness.services.idioms.matchers.base import Match
+from test_harness.services.idioms.matchers.calls import iter_call_sites
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
-    from test_harness.config import ProjectConfig
-    from test_harness.idioms.source import ParsedModule
+    from test_harness.schemas.config import ProjectConfig
+    from test_harness.services.idioms.source import ParsedModule
 
 
 def registered_names(module: ParsedModule, callee: str) -> frozenset[str]:

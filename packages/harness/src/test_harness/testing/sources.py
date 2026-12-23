@@ -8,13 +8,13 @@ from typing import TYPE_CHECKING
 
 from hypothesis import strategies as st
 
-from test_harness.config import ProjectConfig
-from test_harness.exception import HarnessError
-from test_harness.idioms.source import ParsedModule
+from test_harness.core.exception import HarnessError
+from test_harness.schemas.config import ProjectConfig
+from test_harness.services.idioms.source import ParsedModule
 
 if TYPE_CHECKING:
-    from test_harness.idioms.catalog import RuleCatalog, SuiteRule
-    from test_harness.idioms.matchers.base import Match
+    from test_harness.services.idioms.catalog import RuleCatalog, SuiteRule
+    from test_harness.services.idioms.matchers.base import Match
 
 identifiers = st.from_regex(r'x[a-z0-9_]{0,10}', fullmatch=True)
 

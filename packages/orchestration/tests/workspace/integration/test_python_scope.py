@@ -1,7 +1,7 @@
 from typing import TYPE_CHECKING
 
 import pytest
-from test_harness.config import ProjectConfig, SuitePaths
+from test_harness.schemas.config import ProjectConfig, SuitePaths
 from worker_orchestration.workspace.scope import PythonScope
 
 if TYPE_CHECKING:

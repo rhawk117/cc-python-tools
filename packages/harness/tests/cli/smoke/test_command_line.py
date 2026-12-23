@@ -6,8 +6,9 @@ from typing import TYPE_CHECKING
 
 import pytest
 from python_idioms.adapters.console import StandardIO
-from test_harness.cli import ExitCode, main
-from test_harness.idioms.catalog import RuleCatalog
+from test_harness.cli import main
+from test_harness.schemas.domain_types import ExitCode
+from test_harness.services.idioms.catalog import RuleCatalog
 from test_harness.testing.repositories import SampleRepository
 
 if TYPE_CHECKING:

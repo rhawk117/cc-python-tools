@@ -12,14 +12,14 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from python_agent_tools_core.services.gitignore import DEFAULT_IGNORE_PATTERNS, ProjectWalker
-from test_harness.discovery import SuiteFiles
+from test_harness.services.discovery import SuiteFiles
 
 from worker_orchestration.errors import MissingPathError, OutsideRepositoryError
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence
 
-    from test_harness.config import ProjectConfig
+    from test_harness.schemas.config import ProjectConfig
 
     from worker_orchestration.workspace.repository import GitWorkspace
 

@@ -3,13 +3,13 @@
 import ast
 from typing import TYPE_CHECKING
 
-from test_harness.idioms.matchers.base import Match
-from test_harness.structs import FrozenStruct
+from test_harness.schemas.base import FrozenStruct
+from test_harness.services.idioms.matchers.base import Match
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
-    from test_harness.idioms.source import ImportMap, ParsedModule
+    from test_harness.services.idioms.source import ImportMap, ParsedModule
 
 
 def iter_calls(test: ast.expr) -> Iterator[ast.Call]:

@@ -95,4 +95,4 @@ test-harness <command> ...
 | `test-harness mutants --source FILE [--function NAME] [--max-mutants N] TESTS...` | plants single faults in one source file and credits each kill to the tests that failed |
 | `test-harness replay [--commit SHA]... [--grep PATTERN] [--limit N] TESTS...` | reverses past fix commits and checks the tests fail |
 
-A new rule is an entry in `packages/harness/src/test_harness/assets/rules.yaml`, with one of the matchers in the `MatchSpec` union of `idioms/catalog.py` and with `match` and `ignore` examples, which the test suite checks. `references/rules.md` is the output of `test-harness rules`: regenerate it with `make harness.rules`, never edit it by hand.
+A new rule is an entry in `packages/harness/src/test_harness/assets/rules.yaml`, with one of the matchers in the `MatchSpec` union of `services/idioms/catalog.py` and with `match` and `ignore` examples, which the test suite checks. `references/rules.md` is the output of `test-harness rules`: regenerate it with `make harness.rules`, never edit it by hand.

@@ -1,7 +1,7 @@
 from typing import TYPE_CHECKING
 
 import pytest
-from test_harness.config import ProjectConfig
+from test_harness.schemas.config import ProjectConfig
 from worker_orchestration.suites.audit import SuiteAuditor
 from worker_orchestration.workspace.scope import PythonScope
 

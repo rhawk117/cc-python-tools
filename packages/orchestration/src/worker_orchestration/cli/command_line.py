@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Literal, Protocol, cast, runtime_checkable
 
 import msgspec
-from test_harness.config import load_project_config
+from test_harness.schemas.config import load_project_config
 
 from worker_orchestration.errors import OrchestrationError
 from worker_orchestration.workspace.repository import GitWorkspace
@@ -15,7 +15,7 @@ from worker_orchestration.workspace.scope import PythonScope
 
 if TYPE_CHECKING:
     from python_idioms.adapters.console import StandardIO
-    from test_harness.config import ProjectConfig
+    from test_harness.schemas.config import ProjectConfig
 
     from worker_orchestration.findings.report import FindingsReport
     from worker_orchestration.workspace.state import StateFolder

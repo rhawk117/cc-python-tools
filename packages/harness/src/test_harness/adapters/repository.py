@@ -18,12 +18,12 @@ from typing import TYPE_CHECKING, Self
 import pygit2
 from pygit2.enums import ApplyLocation, FileStatus, SortMode
 
-from test_harness.exception import CarryChangesError, NotARepositoryError, UnknownRevisionError
+from test_harness.core.exception import CarryChangesError, NotARepositoryError, UnknownRevisionError
 
 if TYPE_CHECKING:
     from collections.abc import Generator
 
-    from test_harness.config import SuitePaths
+    from test_harness.schemas.config import SuitePaths
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)

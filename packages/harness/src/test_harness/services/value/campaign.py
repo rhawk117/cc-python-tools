@@ -6,14 +6,14 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from test_harness.value.mutation import MutantGenerator
+from test_harness.services.value.mutation import MutantGenerator
 
 if TYPE_CHECKING:
     from collections.abc import Generator, Iterable, Iterator
     from pathlib import Path
 
-    from test_harness.value.mutation import Mutant
-    from test_harness.value.runner import PytestRunner, RunOutcome
+    from test_harness.adapters.runner import PytestRunner, RunOutcome
+    from test_harness.services.value.mutation import Mutant
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)

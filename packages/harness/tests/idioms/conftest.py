@@ -1,5 +1,5 @@
 import pytest
-from test_harness.idioms.catalog import RuleCatalog
+from test_harness.services.idioms.catalog import RuleCatalog
 
 
 @pytest.fixture(scope='session')

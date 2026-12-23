@@ -5,7 +5,7 @@ from hypothesis import strategies as st
 from test_harness.testing.sources import count_rule_matches, identifiers
 
 if TYPE_CHECKING:
-    from test_harness.idioms.catalog import RuleCatalog
+    from test_harness.services.idioms.catalog import RuleCatalog
 
 
 class TestGivenFixtureMatch:

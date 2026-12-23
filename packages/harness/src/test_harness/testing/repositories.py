@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Self
 
 import pygit2
 
-from test_harness.value.repository import GitRepository
+from test_harness.adapters.repository import GitRepository
 
 if TYPE_CHECKING:
     from pathlib import Path

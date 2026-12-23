@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 import pytest
 from hypothesis import example, given
 from hypothesis import strategies as st
-from test_harness.value.report import CampaignSummary, MutantOutcome, WorthOfTest
+from test_harness.services.value.report import CampaignSummary, MutantOutcome, WorthOfTest
 from worker_orchestration.suites.worth import NamedTest, WorthLedger
 
 if TYPE_CHECKING:

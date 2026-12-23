@@ -2,7 +2,7 @@ from pathlib import PurePosixPath, PureWindowsPath
 
 from hypothesis import example, given
 from hypothesis import strategies as st
-from test_harness.config import SuitePaths
+from test_harness.schemas.config import SuitePaths
 
 
 class TestSuitePaths:

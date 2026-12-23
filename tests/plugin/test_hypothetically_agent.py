@@ -3,7 +3,7 @@
 from typing import TYPE_CHECKING
 
 import pytest
-from test_harness.idioms.catalog import RuleCatalog
+from test_harness.services.idioms.catalog import RuleCatalog
 
 from plugin.frontmatter import find_variable_paths, read_frontmatter
 

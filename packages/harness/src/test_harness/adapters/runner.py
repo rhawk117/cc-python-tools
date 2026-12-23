@@ -15,13 +15,13 @@ from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING, Self
 from xml.etree import ElementTree as ET
 
-from test_harness.exception import BaselineFailedError, BaselineTimedOutError, NoTestsRanError
+from test_harness.core.exception import BaselineFailedError, BaselineTimedOutError, NoTestsRanError
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
     from xml.etree.ElementTree import Element
 
-    from test_harness.config import MutationSettings
+    from test_harness.schemas.config import MutationSettings
 
 
 def case_id(case: Element) -> str:

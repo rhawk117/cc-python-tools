@@ -18,7 +18,7 @@ from operator import attrgetter
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
-from test_harness.idioms.source import ImportMap
+from test_harness.services.idioms.source import ImportMap
 
 from worker_orchestration.findings.verification import is_checker_finding
 from worker_orchestration.plans.domain import WorkPlan, WorkSlice

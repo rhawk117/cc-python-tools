@@ -1,19 +1,19 @@
 from typing import TYPE_CHECKING
 
 import pytest
-from test_harness.config import SuitePaths
+from test_harness.adapters.runner import PytestRunner
+from test_harness.schemas.config import SuitePaths
+from test_harness.services.value.campaign import MutationCampaign
+from test_harness.services.value.replay import HistoryReplay
+from test_harness.services.value.report import CampaignReport
 from test_harness.testing.repositories import SampleRepository
-from test_harness.value.campaign import MutationCampaign
-from test_harness.value.replay import HistoryReplay
-from test_harness.value.report import CampaignReport
-from test_harness.value.runner import PytestRunner
 
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from test_harness.config import MutationSettings
-    from test_harness.value.replay import ReplayResult
-    from test_harness.value.report import CampaignSummary
+    from test_harness.schemas.config import MutationSettings
+    from test_harness.services.value.replay import ReplayResult
+    from test_harness.services.value.report import CampaignSummary
 
 
 @pytest.fixture

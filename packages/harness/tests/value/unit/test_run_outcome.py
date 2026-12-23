@@ -3,9 +3,9 @@ from xml.etree import ElementTree as ET
 
 from hypothesis import given
 from hypothesis import strategies as st
-from test_harness.config import MutationSettings
-from test_harness.exception import BaselineFailedError, BaselineTimedOutError, NoTestsRanError
-from test_harness.value.runner import PytestRunner, RunOutcome
+from test_harness.adapters.runner import PytestRunner, RunOutcome
+from test_harness.core.exception import BaselineFailedError, BaselineTimedOutError, NoTestsRanError
+from test_harness.schemas.config import MutationSettings
 
 
 @st.composite

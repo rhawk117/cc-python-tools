@@ -26,7 +26,7 @@ from worker_orchestration.suites.rules import CandidateRule
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator, Sequence
 
-    from test_harness.value.report import CampaignSummary
+    from test_harness.services.value.report import CampaignSummary
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)

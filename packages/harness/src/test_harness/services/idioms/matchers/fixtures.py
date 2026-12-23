@@ -8,14 +8,14 @@ import ast
 from itertools import islice
 from typing import TYPE_CHECKING
 
-from test_harness.idioms.matchers.base import Match
-from test_harness.idioms.source import FixtureDefinition
-from test_harness.structs import FrozenStruct
+from test_harness.schemas.base import FrozenStruct
+from test_harness.services.idioms.matchers.base import Match
+from test_harness.services.idioms.source import FixtureDefinition
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
-    from test_harness.idioms.source import ModuleFunction, ParsedModule
+    from test_harness.services.idioms.source import ModuleFunction, ParsedModule
 
 
 def find_given(function: ModuleFunction, module: ParsedModule) -> ast.Call | None:

@@ -21,7 +21,7 @@ from worker_orchestration.suites.rules import CandidateRule
 if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence
 
-    from test_harness.idioms.source import FunctionNode
+    from test_harness.services.idioms.source import FunctionNode
 
 INVERSE_WORDS = (
     ('encode', 'decode'),

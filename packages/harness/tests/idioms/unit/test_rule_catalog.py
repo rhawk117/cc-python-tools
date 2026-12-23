@@ -4,13 +4,13 @@ from typing import TYPE_CHECKING
 from hypothesis import given
 from hypothesis import strategies as st
 from python_idioms.services.examples import RuleExamplePolicy
-from test_harness.config import ProjectConfig, RuleOverrides
-from test_harness.idioms.matchers.calls import CallMatch
+from test_harness.schemas.config import ProjectConfig, RuleOverrides
+from test_harness.services.idioms.matchers.calls import CallMatch
 from test_harness.testing.sources import SampleMatcher
 
 if TYPE_CHECKING:
     from python_idioms.schemas.rules import Severity
-    from test_harness.idioms.catalog import RuleCatalog
+    from test_harness.services.idioms.catalog import RuleCatalog
 
 
 class TestRuleCatalog:

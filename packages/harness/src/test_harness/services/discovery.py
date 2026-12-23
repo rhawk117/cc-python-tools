@@ -12,12 +12,12 @@ from typing import TYPE_CHECKING
 from python_agent_tools_core.services.gitignore import ProjectWalker
 from python_agent_tools_core.services.project_root import find_path_inside
 
-from test_harness.exception import MissingTargetError, OutsideRootError
+from test_harness.core.exception import MissingTargetError, OutsideRootError
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence
 
-    from test_harness.config import SuitePaths
+    from test_harness.schemas.config import SuitePaths
 
 
 def resolve_inside(root: Path, target: Path) -> Path | OutsideRootError:

@@ -7,50 +7,37 @@ findings, 2 a command could not run.
 
 import argparse
 from dataclasses import dataclass
-from enum import IntEnum
 from itertools import chain, islice
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal, Protocol, runtime_checkable
+from typing import TYPE_CHECKING
 
 from python_idioms.adapters.console import StandardIO
 
-from test_harness.config import load_project_config
-from test_harness.discovery import SuiteFiles, resolve_inside
-from test_harness.exception import CarryChangesError, InvalidConfigError, NotARepositoryError
-from test_harness.idioms.catalog import RuleCatalog
-from test_harness.idioms.checker import IdiomChecker
-from test_harness.idioms.source import SourceLoader
-from test_harness.value.campaign import MutationCampaign
-from test_harness.value.replay import HistoryReplay
-from test_harness.value.report import CampaignReport, ReplayReport
-from test_harness.value.repository import FixCommit, GitRepository
-from test_harness.value.runner import PytestRunner
+from test_harness.adapters.repository import FixCommit, GitRepository
+from test_harness.adapters.runner import PytestRunner
+from test_harness.core.exception import CarryChangesError, InvalidConfigError, NotARepositoryError
+from test_harness.schemas.config import load_project_config
+from test_harness.schemas.domain_types import ExitCode
+from test_harness.services.discovery import SuiteFiles, resolve_inside
+from test_harness.services.idioms.catalog import RuleCatalog
+from test_harness.services.idioms.checker import IdiomChecker
+from test_harness.services.idioms.source import SourceLoader
+from test_harness.services.value.campaign import MutationCampaign
+from test_harness.services.value.replay import HistoryReplay
+from test_harness.services.value.report import CampaignReport, ReplayReport
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from test_harness.config import ProjectConfig
-    from test_harness.value.campaign import MutantResult
-
-type OutputFormat = Literal['text', 'json']
-
-
-class ExitCode(IntEnum):
-    CLEAN = 0
-    FINDINGS = 1
-    CANNOT_RUN = 2
+    from test_harness.core.interfaces import Command, RenderedReport
+    from test_harness.schemas.config import ProjectConfig
+    from test_harness.schemas.domain_types import OutputFormat
+    from test_harness.services.value.campaign import MutantResult
 
 
 def refuse(std: StandardIO, problem: Exception) -> ExitCode:
     std.write_error(f'test-harness: {problem}')
     return ExitCode.CANNOT_RUN
-
-
-@runtime_checkable
-class RenderedReport(Protocol):
-    def render_json(self) -> str: ...
-
-    def render_text(self) -> str: ...
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -78,11 +65,6 @@ class CommandContext:
 
     def runner_at(self, root: Path) -> PytestRunner:
         return PytestRunner(root=root, settings=self.project.mutation)
-
-
-@runtime_checkable
-class Command(Protocol):
-    def run(self, context: CommandContext) -> ExitCode: ...
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -231,7 +213,7 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def build_command(namespace: argparse.Namespace) -> Command:
+def build_command(namespace: argparse.Namespace) -> Command[CommandContext]:
     name = namespace.command_name
     if name == 'check':
         return CheckCommand(targets=namespace.targets)

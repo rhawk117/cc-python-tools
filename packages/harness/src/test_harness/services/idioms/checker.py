@@ -13,9 +13,9 @@ if TYPE_CHECKING:
 
     from python_idioms.schemas.rules import Severity
 
-    from test_harness.idioms.catalog import SuiteRule
-    from test_harness.idioms.matchers.base import Match
-    from test_harness.idioms.source import ParsedModule, SourceLoader
+    from test_harness.services.idioms.catalog import SuiteRule
+    from test_harness.services.idioms.matchers.base import Match
+    from test_harness.services.idioms.source import ParsedModule, SourceLoader
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)

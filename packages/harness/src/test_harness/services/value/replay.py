@@ -8,11 +8,11 @@ on disk now.
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 
-from test_harness.value.runner import PytestRunner
+from test_harness.adapters.runner import PytestRunner
 
 if TYPE_CHECKING:
-    from test_harness.config import MutationSettings, SuitePaths
-    from test_harness.value.repository import FixCommit, GitRepository
+    from test_harness.adapters.repository import FixCommit, GitRepository
+    from test_harness.schemas.config import MutationSettings, SuitePaths
 
 type ReplayStatus = Literal['caught', 'missed', 'tests-only', 'does-not-apply', 'no-tests-ran']
 

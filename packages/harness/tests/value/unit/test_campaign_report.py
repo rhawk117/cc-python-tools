@@ -4,9 +4,9 @@ from typing import TYPE_CHECKING
 
 from hypothesis import given
 from hypothesis import strategies as st
-from test_harness.value.campaign import MutantResult
-from test_harness.value.mutation import Mutant, Replacement
-from test_harness.value.report import CampaignReport
+from test_harness.services.value.campaign import MutantResult
+from test_harness.services.value.mutation import Mutant, Replacement
+from test_harness.services.value.report import CampaignReport
 
 if TYPE_CHECKING:
     from hypothesis.strategies import SearchStrategy

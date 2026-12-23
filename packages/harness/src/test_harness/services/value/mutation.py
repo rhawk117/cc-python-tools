@@ -9,10 +9,12 @@ since changing them rarely changes behaviour a test can observe.
 import ast
 from dataclasses import dataclass, field
 from itertools import islice
-from typing import TYPE_CHECKING, Literal, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Literal
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
+
+    from test_harness.core.interfaces import MutationOperator
 
 type MutantKind = Literal['comparison', 'arithmetic', 'boolean', 'constant', 'return']
 
@@ -22,14 +24,6 @@ class Replacement:
     field_name: str
     value: object
     description: str
-
-
-@runtime_checkable
-class MutationOperator(Protocol):
-    @property
-    def kind(self) -> MutantKind: ...
-
-    def propose(self, node: ast.AST) -> Iterator[Replacement]: ...
 
 
 def type_name(node: object) -> str:
