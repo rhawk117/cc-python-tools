@@ -11,7 +11,7 @@ from itertools import chain, filterfalse
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from python_idioms.checker import IdiomChecker as SourceIdiomChecker
+from python_idioms.services.checker import IdiomChecker as SourceIdiomChecker
 from test_harness.idioms.catalog import RuleCatalog
 from test_harness.idioms.checker import IdiomChecker as TestIdiomChecker
 from test_harness.idioms.source import SourceLoader
@@ -23,7 +23,7 @@ from worker_orchestration.workspace.scope import PythonScope
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator, Sequence
 
-    from python_idioms.reports import FindingReport
+    from python_idioms.schemas.reports import FindingReport
     from test_harness.config import ProjectConfig
     from test_harness.idioms.checker import CheckReport
 

@@ -12,7 +12,7 @@ from itertools import chain, islice
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal, Protocol, runtime_checkable
 
-from python_idioms.console import StandardIO
+from python_idioms.adapters.console import StandardIO
 
 from test_harness.config import load_project_config
 from test_harness.discovery import SuiteFiles, resolve_inside

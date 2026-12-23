@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Literal
 import msgspec
 import msgspec.yaml
 
-from python_idioms.errors import InvalidCatalogError
+from python_idioms.core.exception import InvalidCatalogError
 
 if TYPE_CHECKING:
     from importlib.resources.abc import Traversable

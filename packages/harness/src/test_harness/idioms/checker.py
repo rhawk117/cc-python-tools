@@ -11,7 +11,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator
     from pathlib import Path
 
-    from python_idioms.rules import Severity
+    from python_idioms.schemas.rules import Severity
 
     from test_harness.idioms.catalog import SuiteRule
     from test_harness.idioms.matchers.base import Match

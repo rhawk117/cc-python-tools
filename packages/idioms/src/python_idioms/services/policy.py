@@ -4,16 +4,16 @@ from dataclasses import dataclass
 from itertools import chain
 from typing import TYPE_CHECKING
 
-from python_idioms.errors import UnboundWriteVariableError
-from python_idioms.examples import RuleExamplePolicy
-from python_idioms.matching import IdiomIndex
-from python_idioms.patterns import find_metavariables, parse_example
+from python_idioms.core.exception import UnboundWriteVariableError
+from python_idioms.services.examples import RuleExamplePolicy
+from python_idioms.services.matching import IdiomIndex
+from python_idioms.services.patterns import find_metavariables, parse_example
 
 if TYPE_CHECKING:
-    from python_idioms.domain import IdiomRule
-    from python_idioms.errors import (
+    from python_idioms.core.exception import (
         IdiomCheckError,
     )
+    from python_idioms.schemas.domain import IdiomRule
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)

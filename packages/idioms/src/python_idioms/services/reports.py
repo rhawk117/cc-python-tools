@@ -1,46 +1,24 @@
-"""Finding reports and the writers that print them as text, JSON or Markdown.
+"""Writers that print finding reports as text, JSON or Markdown.
 
-Lines and columns are 1-based; end_column points one past the last character. The
-JSON writer prints one array, empty when nothing was found, so an agent can always
+The JSON writer prints one array, empty when nothing was found, so an agent can always
 decode the output whole.
 """
 
 from itertools import groupby
 from operator import attrgetter
-from typing import TYPE_CHECKING, Literal, Protocol, runtime_checkable
+from typing import TYPE_CHECKING
 
-import msgspec
 import msgspec.json
 
-from python_idioms.domain import Category
-from python_idioms.markdown import DOCUMENT_RENDERER
-from python_idioms.rules import Severity
+from python_idioms.schemas.reports import FindingReport
+from python_idioms.services.markdown import DOCUMENT_RENDERER
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
     from pathlib import Path
 
-
-type ReportFormat = Literal['text', 'json', 'markdown']
-
-
-class FindingReport(msgspec.Struct, frozen=True, kw_only=True):
-    path: str
-    line: int
-    column: int
-    end_line: int
-    end_column: int
-    rule: str
-    category: Category | Literal['syntax']
-    severity: Severity
-    intent: str
-    matched: str
-    write: str
-    docs: str
-
-    @property
-    def location(self) -> str:
-        return f'{self.path}:{self.line}:{self.column}'
+    from python_idioms.core.interfaces import ReportWriter
+    from python_idioms.schemas.reports import ReportFormat
 
 
 def create_syntax_error_report(source_path: Path, error: SyntaxError) -> FindingReport:
@@ -60,13 +38,6 @@ def create_syntax_error_report(source_path: Path, error: SyntaxError) -> Finding
         write='',
         docs='https://docs.python.org/3/reference/grammar.html',
     )
-
-
-@runtime_checkable
-class ReportWriter(Protocol):
-    def render_report(self, report: FindingReport) -> str: ...
-
-    def render_reports(self, reports: Sequence[FindingReport]) -> str: ...
 
 
 class TextReportWriter:

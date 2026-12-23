@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Annotated
 
 import msgspec
 from python_agent_tools_core.services.gitignore import DEFAULT_IGNORE_PATTERNS
-from python_idioms.rules import Severity
+from python_idioms.schemas.rules import Severity
 
 from test_harness.exception import InvalidConfigError
 from test_harness.structs import FrozenStruct

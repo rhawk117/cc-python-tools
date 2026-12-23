@@ -17,7 +17,7 @@ findings remain open (scan, verify), 2 the command could not run.
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from python_idioms.console import StandardIO
+from python_idioms.adapters.console import StandardIO
 
 from worker_orchestration.cli.command_line import (
     ExitCode,

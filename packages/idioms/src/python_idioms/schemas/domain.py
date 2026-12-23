@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 import msgspec
 
-from python_idioms.rules import Catalog, Rule
+from python_idioms.schemas.rules import Catalog, Rule
 
 if TYPE_CHECKING:
     from importlib.resources.abc import Traversable

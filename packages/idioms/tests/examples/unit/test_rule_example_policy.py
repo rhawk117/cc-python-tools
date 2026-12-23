@@ -2,9 +2,9 @@ from dataclasses import dataclass
 
 from hypothesis import given
 from hypothesis import strategies as st
-from python_idioms.errors import MissedExampleError, UnexpectedMatchError
-from python_idioms.examples import RuleExamplePolicy
-from python_idioms.rules import RuleExamples
+from python_idioms.core.exception import MissedExampleError, UnexpectedMatchError
+from python_idioms.schemas.rules import RuleExamples
+from python_idioms.services.examples import RuleExamplePolicy
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)

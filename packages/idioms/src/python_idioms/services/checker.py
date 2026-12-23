@@ -12,27 +12,27 @@ from typing import TYPE_CHECKING, Self
 
 from python_agent_tools_core.services.gitignore import ProjectWalker
 
-from python_idioms.domain import IdiomRule, get_bundled_rules_file
-from python_idioms.errors import (
+from python_idioms.core.exception import (
     SelfCheckFindingError,
     StaleReferenceError,
 )
-from python_idioms.matching import IdiomIndex
-from python_idioms.policy import IdiomRulePolicy, create_rule_policy
-from python_idioms.reference import render_reference_table
-from python_idioms.reports import create_syntax_error_report
-from python_idioms.rules import Catalog, load_catalog
+from python_idioms.schemas.domain import IdiomRule, get_bundled_rules_file
+from python_idioms.schemas.rules import Catalog, load_catalog
+from python_idioms.services.matching import IdiomIndex
+from python_idioms.services.policy import IdiomRulePolicy, create_rule_policy
+from python_idioms.services.reference import render_reference_table
+from python_idioms.services.reports import create_syntax_error_report
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
     from importlib.resources.abc import Traversable
     from pathlib import Path
 
-    from python_idioms.domain import IdiomCatalog
-    from python_idioms.errors import (
+    from python_idioms.core.exception import (
         IdiomCheckError,
     )
-    from python_idioms.reports import FindingReport
+    from python_idioms.schemas.domain import IdiomCatalog
+    from python_idioms.schemas.reports import FindingReport
 
 SKIPPED_PATTERNS = ('.*', '__pycache__/')
 

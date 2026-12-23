@@ -14,7 +14,7 @@ from worker_orchestration.workspace.repository import GitWorkspace
 from worker_orchestration.workspace.scope import PythonScope
 
 if TYPE_CHECKING:
-    from python_idioms.console import StandardIO
+    from python_idioms.adapters.console import StandardIO
     from test_harness.config import ProjectConfig
 
     from worker_orchestration.findings.report import FindingsReport

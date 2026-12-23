@@ -3,8 +3,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
+from python_idioms.adapters.console import StandardIO
 from python_idioms.cli import main
-from python_idioms.console import StandardIO
 
 PLUGIN_ROOT = Path(__file__).resolve().parents[5]
 

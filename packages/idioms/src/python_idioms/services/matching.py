@@ -12,7 +12,8 @@ from itertools import chain
 from operator import attrgetter
 from typing import TYPE_CHECKING, Self
 
-from python_idioms.patterns import (
+from python_idioms.schemas.reports import FindingReport
+from python_idioms.services.patterns import (
     METAVARIABLE,
     SEQUENCE_METAVARIABLE,
     compile_pattern,
@@ -22,15 +23,14 @@ from python_idioms.patterns import (
     get_sequence_metavariable,
     is_pattern_node,
 )
-from python_idioms.reports import FindingReport
 
 if TYPE_CHECKING:
     import re
     from collections.abc import Iterable, Iterator, Sequence
     from pathlib import Path
 
-    from python_idioms.domain import IdiomRule
-    from python_idioms.patterns import (
+    from python_idioms.schemas.domain import IdiomRule
+    from python_idioms.services.patterns import (
         PatternNode,
     )
 

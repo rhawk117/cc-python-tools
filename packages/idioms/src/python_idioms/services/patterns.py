@@ -14,7 +14,7 @@ from contextlib import contextmanager
 from itertools import chain
 from typing import TYPE_CHECKING, TypeIs
 
-from python_idioms.errors import InvalidSnippetError
+from python_idioms.core.exception import InvalidSnippetError
 
 if TYPE_CHECKING:
     from collections.abc import Generator

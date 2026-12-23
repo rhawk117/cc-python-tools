@@ -24,7 +24,7 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
     from pathlib import Path
 
-    from python_idioms.console import StandardIO
+    from python_idioms.adapters.console import StandardIO
 
     from worker_orchestration.cli.command_line import OutputFormat, ProjectCheckout
     from worker_orchestration.findings.domain import Finding, FindingsRecord

@@ -10,7 +10,7 @@ from itertools import chain, groupby
 from operator import attrgetter
 from typing import TYPE_CHECKING
 
-from python_idioms.markdown import DOCUMENT_RENDERER
+from python_idioms.services.markdown import DOCUMENT_RENDERER
 
 if TYPE_CHECKING:
     from collections.abc import Sequence

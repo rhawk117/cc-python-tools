@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 
 import msgspec
 import pytest
-from python_idioms.console import StandardIO
+from python_idioms.adapters.console import StandardIO
 from test_harness.testing.repositories import SampleRepository
 from worker_orchestration.cli.command_line import ExitCode
 from worker_orchestration.cli.conventions import main

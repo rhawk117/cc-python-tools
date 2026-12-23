@@ -8,8 +8,8 @@ from itertools import chain
 from typing import TYPE_CHECKING, Literal, Self
 
 import msgspec
-from python_idioms.markdown import TABLE_CELL_RENDERER
-from python_idioms.rules import Catalog, Rule, load_catalog
+from python_idioms.schemas.rules import Catalog, Rule, load_catalog
+from python_idioms.services.markdown import TABLE_CELL_RENDERER
 
 from test_harness.idioms.matchers.asserts import AssertMatch
 from test_harness.idioms.matchers.calls import CallMatch

@@ -20,16 +20,17 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, get_args
 
-from python_idioms.checker import CatalogVerification, IdiomChecker
-from python_idioms.console import StandardIO
-from python_idioms.errors import IdiomCheckError
-from python_idioms.reference import render_reference_table
-from python_idioms.reports import ReportFormat, create_report_writers
+from python_idioms.adapters.console import StandardIO
+from python_idioms.core.exception import IdiomCheckError
+from python_idioms.schemas.reports import ReportFormat
+from python_idioms.services.checker import CatalogVerification, IdiomChecker
+from python_idioms.services.reference import render_reference_table
+from python_idioms.services.reports import create_report_writers
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from python_idioms.reports import ReportWriter
+    from python_idioms.core.interfaces import ReportWriter
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)

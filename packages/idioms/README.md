@@ -6,4 +6,4 @@ The `idiom-check` command behind the plugin's `tasteful-python` skill and `pip-s
 - `verify` tests every rule against its examples, the generated reference table and the checker's own code.
 - `table` prints the reference that `skills/agents/tasteful-python/references/idioms.md` holds.
 
-`rules.py` defines the rule shape, the catalog loader and, with `examples.py`, the example check that `test-harness` shares for its own `rules.yaml`.
+`schemas/rules.py` defines the rule shape, the catalog loader and, with `services/examples.py`, the example check that `test-harness` shares for its own `rules.yaml`.

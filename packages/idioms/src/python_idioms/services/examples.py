@@ -2,18 +2,14 @@
 
 from dataclasses import dataclass
 from itertools import chain, filterfalse
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING
 
-from python_idioms.errors import MissedExampleError, UnexpectedMatchError
+from python_idioms.core.exception import MissedExampleError, UnexpectedMatchError
 
 if TYPE_CHECKING:
-    from python_idioms.errors import IdiomCheckError
-    from python_idioms.rules import RuleExamples
-
-
-@runtime_checkable
-class ExampleMatcher(Protocol):
-    def matches_example(self, example: str) -> bool: ...
+    from python_idioms.core.exception import IdiomCheckError
+    from python_idioms.core.interfaces import ExampleMatcher
+    from python_idioms.schemas.rules import RuleExamples
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)

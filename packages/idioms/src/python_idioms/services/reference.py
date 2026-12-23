@@ -4,13 +4,13 @@ from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
-from python_idioms.domain import Category
-from python_idioms.markdown import TABLE_CELL_RENDERER
+from python_idioms.schemas.domain import Category
+from python_idioms.services.markdown import TABLE_CELL_RENDERER
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from python_idioms.domain import IdiomCatalog, IdiomRule
+    from python_idioms.schemas.domain import IdiomCatalog, IdiomRule
 
 TABLE_HEADER = '| When you need to | Instead of | Write | Docs |\n| --- | --- | --- | --- |'
 

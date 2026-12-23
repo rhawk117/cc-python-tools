@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 from python_agent_tools_core.testing.projects import ProjectBuilder
-from python_idioms.checker import find_python_files
+from python_idioms.services.checker import find_python_files
 
 
 class TestFindPythonFiles:

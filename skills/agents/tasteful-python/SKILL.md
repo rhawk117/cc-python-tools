@@ -401,7 +401,7 @@ async def drain_jobs(inbox: asyncio.Queue[Job | None], job_handler: JobHandler) 
 
 A slice takes a range of a sequence you own. A slice or index that encodes an intent the stdlib already names (a prefix, a suffix, the last item, the next pair) is an unnamed function with an off-by-one waiting in it. The same holds for counting, grouping, averaging and formatting by hand: `str` methods, `string`, `collections`, `itertools`, `operator`, `math`, `statistics` and `textwrap` already own them, tested.
 
-Text whose interpolated values need processing (escaping for Markdown or HTML, parameters for SQL, quoting for a shell) is a t-string handed to a renderer, not an f-string: the renderer iterates the `Template` and sees each value before it joins the text, so escaping cannot be forgotten. `${CLAUDE_SKILL_DIR}/../../../packages/idioms/src/python_idioms/markdown.py` is a working example.
+Text whose interpolated values need processing (escaping for Markdown or HTML, parameters for SQL, quoting for a shell) is a t-string handed to a renderer, not an f-string: the renderer iterates the `Template` and sees each value before it joins the text, so escaping cannot be forgotten. `${CLAUDE_SKILL_DIR}/../../../packages/idioms/src/python_idioms/services/markdown.py` is a working example.
 
 `${CLAUDE_SKILL_DIR}/references/idioms.md` lists every idiom by intent, with the hand-rolled form it replaces and its docs link. Read it before writing a slice, an index into a sorted copy, a counting dict or a hand-rolled helper.
 
