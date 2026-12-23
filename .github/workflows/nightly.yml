@@ -124,6 +124,7 @@ jobs:
           - { package: orchestration, shard: 3, shards: 5 }
           - { package: orchestration, shard: 4, shards: 5 }
           - { package: orchestration, shard: 5, shards: 5 }
+          - { package: upgrade, shard: 1, shards: 1 }
     steps:
       - name: Checkout Repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
