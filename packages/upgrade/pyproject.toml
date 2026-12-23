@@ -1,0 +1,27 @@
+[project]
+name = "python-upgrade"
+version = "0.1.0"
+description = "The python-upgrade command: what stands between a project and a newer Python version"
+readme = "README.md"
+authors = [
+    { name = "rhawk117", email = "noplaceLike127dot0dot0dot1@proton.me" },
+]
+requires-python = ">=3.14"
+dependencies = [
+    "msgspec>=0.23.0",
+    "packaging>=26.0",
+    "python-agent-tools-core",
+    "python-idioms",
+    "pyyaml>=6.0.5",
+]
+
+[project.scripts]
+python-upgrade = "python_upgrade.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.13.1,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv.sources]
+python-agent-tools-core = { workspace = true }
+python-idioms = { workspace = true }

@@ -15,7 +15,7 @@ SERVER_COMMAND = 'python-docs-mcp'
 STAND_IN_UV = """\
 #!/bin/sh
 mkdir -p "$UV_PROJECT_ENVIRONMENT/bin"
-for name in conventions idiom-check suite-audit test-harness worker-plan; do
+for name in conventions idiom-check python-upgrade suite-audit test-harness worker-plan; do
   cp "$RECORDING_TOOL" "$UV_PROJECT_ENVIRONMENT/bin/$name"
 done
 """

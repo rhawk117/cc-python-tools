@@ -1,0 +1,345 @@
+# What each Python version changed that existing code can meet. The key is the version. To cover
+# a new version, add its section at the end; python-upgrade treats the last one as the newest it knows.
+#
+# removed   gone in this version: the code fails when it is imported or called
+# behavior  still there, but works differently
+# idioms    a newer way to write something, usable once this version is the project's minimum
+#
+# look_for   what to search for in the code
+# ask        the question a reader answers for each place found; change the place only if yes
+# ruff       the ruff rule that rewrites it, so leave the edit to ruff
+versions:
+  "3.11":
+    removed:
+      - look_for: "asyncio.coroutine, @asyncio.coroutine"
+        instead: async def
+      - look_for: "inspect.getargspec, inspect.formatargspec"
+        instead: inspect.signature or inspect.getfullargspec
+      - look_for: "random.shuffle(x, random)"
+        instead: random.shuffle(x)
+    behavior:
+      - look_for: "random.sample on a set, random.seed with an unusual type"
+        change: random.sample needs a sequence, and seed accepts only None, int, float, str, bytes or bytearray
+        fix: pass sorted(values), or convert the seed
+      - look_for: "(?i) or another global flag inside a pattern, not at its start"
+        change: re raises an error
+        fix: move the flag to the start or pass flags=
+      - look_for: "a class mixing Enum with str or int, printed or formatted"
+        change: format() and f-strings now give Class.MEMBER, as str() does
+        fix: use StrEnum or IntEnum, or format member.value
+    idioms:
+      - name: timezone-utc
+        old: datetime.timezone.utc
+        new: datetime.UTC
+        ruff: UP017
+      - name: str-enum
+        old: "class Color(str, Enum)"
+        new: "class Color(StrEnum)"
+        ruff: UP042
+        ask: Does nothing depend on str(member) giving Class.MEMBER?
+      - name: tomllib
+        old: the tomli package
+        new: tomllib
+        ask: Is the file opened in binary mode, or read with loads()?
+      - name: exception-groups
+        old: the exceptiongroup package
+        new: the built-in ExceptionGroup and except*
+      - name: task-group
+        old: asyncio.gather(*tasks)
+        new: async with asyncio.TaskGroup()
+        ask: Is it called without return_exceptions=True, and may one failure cancel the other tasks?
+      - name: asyncio-timeout
+        old: the async_timeout package, or asyncio.wait_for around several awaits
+        new: async with asyncio.timeout(seconds)
+      - name: self-type
+        old: "a TypeVar bound to the class, used only for the self type"
+        new: typing.Self
+        ruff: PYI019
+      - name: file-digest
+        old: a loop that reads chunks into hashlib
+        new: hashlib.file_digest(file, 'sha256')
+        ask: Is the whole file hashed, with nothing else done to each chunk?
+      - name: chdir
+        old: "os.chdir in try and finally"
+        new: with contextlib.chdir(path)
+        ask: Does no other thread or task run while the directory is changed?
+
+  "3.12":
+    removed:
+      - look_for: "distutils"
+        instead: setuptools, shutil, subprocess or packaging, by what is used
+      - look_for: "imp"
+        instead: importlib
+      - look_for: "asyncore, asynchat, smtpd"
+        instead: asyncio, or the aiosmtpd package for smtpd
+      - look_for: "pkg_resources, setuptools used without being declared"
+        instead: importlib.metadata and importlib.resources, or declare setuptools (new environments no longer include it)
+      - look_for: "failUnless, assertEquals, assertNotEquals, assert_, assertRegexpMatches, assertRaisesRegexp, assertDictContainsSubset"
+        instead: the current unittest names, such as assertEqual and assertRegex
+      - look_for: "configparser.SafeConfigParser, readfp"
+        instead: ConfigParser and read_file
+      - look_for: "ssl.wrap_socket, ssl.match_hostname, ssl.RAND_pseudo_bytes"
+        instead: SSLContext.wrap_socket, which checks hostnames itself
+      - look_for: "keyfile= or certfile= in ftplib, imaplib, poplib, smtplib or http.client"
+        instead: context= with an SSLContext
+      - look_for: "locale.format"
+        instead: locale.format_string
+      - look_for: "find_module, load_module on importers from pkgutil or zipimport"
+        instead: find_spec and exec_module
+      - look_for: "sqlite3.enable_shared_cache, sqlite3.OptimizedUnicode"
+        instead: "cache=shared in a URI, and str"
+      - look_for: "xml.etree.ElementTree.Element.copy"
+        instead: copy.copy(element)
+    behavior:
+      - look_for: "a backslash in a normal string that is no valid escape, such as '\\d'"
+        change: gives a SyntaxWarning, which fails a run with -W error
+        fix: use a raw string
+      - look_for: "random.randrange with a float"
+        change: raises TypeError
+        fix: pass an int
+      - look_for: "shlex.split(None)"
+        change: raises an exception, it no longer reads stdin
+        fix: pass sys.stdin.read()
+      - look_for: "functools.cached_property read from several threads"
+        change: it no longer takes a lock, so the function can run more than once
+        fix: add a lock where running twice does harm
+    idioms:
+      - name: utcnow
+        old: datetime.utcnow(), datetime.utcfromtimestamp(x)
+        new: "datetime.now(UTC), datetime.fromtimestamp(x, UTC)"
+        ask: Can every value it meets carry a timezone (comparisons, stored values, serialized text)?
+      - name: batched
+        old: a loop or comprehension that slices a sequence into chunks of n
+        new: itertools.batched(values, n)
+        ask: Does the caller accept tuples, whatever type the slices had?
+      - name: type-parameters
+        old: "TypeVar, Generic[T], TypeAlias"
+        new: "class Box[T], def first[T](...), type Pair = ..."
+        ruff: UP040, UP046, UP047
+        ask: Does nothing at run time (isinstance, Pydantic, msgspec, a DI container) read the alias as a plain type?
+      - name: override
+        old: a method that replaces one of a base class, unmarked
+        new: "@typing.override"
+        ask: Does the project already use override, or did the user ask for it?
+      - name: path-walk
+        old: os.walk(path) with os.path.join
+        new: Path.walk()
+        ask: Does the code already work with Path objects?
+      - name: sumprod
+        old: sum(a * b for a, b in zip(x, y))
+        new: math.sumprod(x, y)
+        ask: Are both inputs numbers, of equal length?
+
+  "3.13":
+    removed:
+      - look_for: "cgi, cgitb"
+        instead: "email.message.EmailMessage for parse_header, urllib.parse.parse_qsl for FieldStorage on GET, the multipart package for uploads"
+      - look_for: "pipes"
+        instead: subprocess, and shlex.quote for pipes.quote
+      - look_for: "crypt"
+        instead: hashlib, or the bcrypt or argon2-cffi package
+      - look_for: "telnetlib, nntplib"
+        instead: a package from the index, such as telnetlib3
+      - look_for: "imghdr, sndhdr"
+        instead: the filetype or puremagic package
+      - look_for: "audioop, aifc, chunk, sunau"
+        instead: the audioop-lts or standard-aifc, standard-chunk and standard-sunau packages
+      - look_for: "uu, xdrlib, mailcap, msilib, nis, ossaudiodev, spwd"
+        instead: base64 for uu; the page linked above names what is left for the rest
+      - look_for: "lib2to3, 2to3"
+        instead: the libcst or parso package
+      - look_for: "typing.io, typing.re"
+        instead: "typing.IO, re.Pattern and re.Match"
+      - look_for: "re.template, re.TEMPLATE"
+        instead: nothing, it had no effect worth keeping
+      - look_for: "locale.resetlocale"
+        instead: locale.setlocale(locale.LC_ALL, '')
+      - look_for: "tkinter.tix"
+        instead: tkinter.ttk
+      - look_for: "unittest.findTestCases, unittest.makeSuite, unittest.getTestCaseNames"
+        instead: methods of unittest.TestLoader
+      - look_for: "webbrowser.MacOSX"
+        instead: webbrowser.MacOSXOSAScript, or webbrowser.get()
+      - look_for: "a classmethod wrapping a property"
+        instead: a plain class method, or a small descriptor
+    behavior:
+      - look_for: "locals() that is changed, or passed to exec or eval"
+        change: each call in a function returns a new snapshot
+        fix: pass one explicit dict and read the results from it
+      - look_for: "Path.glob or rglob with a pattern that ends in **"
+        change: returns files as well as directories
+        fix: end the pattern with **/ for directories only
+      - look_for: "getpass.getuser with except KeyError or ImportError"
+        change: raises OSError
+        fix: catch OSError
+      - look_for: "code that reads __doc__ and depends on its indentation"
+        change: the compiler strips the common indentation
+        fix: use inspect.cleandoc, or drop the dedent step
+    idioms:
+      - name: warnings-deprecated
+        old: warnings.warn(..., DeprecationWarning) as the first line of a function
+        new: "@warnings.deprecated('message')"
+        ask: Is the warning given on every call, not under a condition?
+      - name: copy-replace
+        old: "dataclasses.replace, or _replace on a named tuple"
+        new: copy.replace(value, field=...)
+        ask: Does the project handle several kinds of value with one call? Otherwise leave it.
+      - name: queue-shutdown
+        old: a sentinel put on a queue to stop its workers
+        new: queue.shutdown() and except ShutDown
+        ask: Do all workers stop together, and does nothing else read the sentinel?
+      - name: type-is
+        old: a TypeGuard on a check that also proves the negative
+        new: typing.TypeIs
+        ask: Is every value that fails the check really not of that type?
+      - name: type-parameter-default
+        old: "Generator[int, None, None]"
+        new: "Generator[int]"
+        ruff: UP043
+
+  "3.14":
+    removed:
+      - look_for: "ast.Num, ast.Str, ast.Bytes, ast.NameConstant, ast.Ellipsis, .n or .s on a Constant"
+        instead: ast.Constant and .value
+      - look_for: "asyncio child watchers (get_child_watcher, ThreadedChildWatcher and others)"
+        instead: nothing, asyncio handles child processes itself
+      - look_for: "pkgutil.get_loader, pkgutil.find_loader"
+        instead: importlib.util.find_spec
+      - look_for: "importlib.abc.ResourceReader, Traversable, TraversableResources"
+        instead: the same names in importlib.resources.abc
+      - look_for: "type=, choices= or metavar= with argparse.BooleanOptionalAction"
+        instead: leave the argument out
+      - look_for: "copy, deepcopy or pickle of an itertools object"
+        instead: build it again, or itertools.tee
+      - look_for: "sqlite3.version, sqlite3.version_info"
+        instead: sqlite3.sqlite_version
+      - look_for: "urllib.request.URLopener, FancyURLopener"
+        instead: urllib.request.urlopen
+      - look_for: "pty.master_open, pty.slave_open"
+        instead: pty.openpty
+    behavior:
+      - look_for: "asyncio.get_event_loop() outside a running loop"
+        change: raises RuntimeError instead of making a loop
+        fix: asyncio.run(main()), or asyncio.Runner to keep one loop
+      - look_for: "multiprocessing or ProcessPoolExecutor with no start method, on Linux"
+        change: the default is forkserver, so arguments must pickle and module state is not inherited
+        fix: make the work picklable, or ask for get_context('fork')
+      - look_for: "__annotations__ read from a class namespace or while a class is built"
+        change: annotations are evaluated only when read
+        fix: use annotationlib.get_annotations
+      - look_for: "functools.partial as a class attribute"
+        change: it binds self as a method does
+        fix: wrap it in staticmethod
+      - look_for: "return, break or continue inside finally"
+        change: gives a SyntaxWarning
+        fix: move it out of the finally block
+      - look_for: "NotImplemented used as true or false"
+        change: raises TypeError
+        fix: compare with is NotImplemented
+    idioms:
+      - name: deferred-annotations
+        old: "from __future__ import annotations, or quoted annotations"
+        new: plain annotations
+        ruff: UP037
+        ask: Does nothing read annotations as strings (__annotations__, a typing library that expects them)?
+      - name: except-without-parentheses
+        old: "except (OSError, ValueError):"
+        new: "except OSError, ValueError:"
+        ask: Is this left to the formatter? ruff format writes it when the target version allows it.
+      - name: uuid7
+        old: uuid.uuid4() for a database key or another value sorted by time
+        new: uuid.uuid7()
+        ask: May the value reveal when it was made, and does no reader check for version 4?
+      - name: path-copy
+        old: "shutil.copy, shutil.copytree, shutil.move on Path objects"
+        new: "Path.copy, Path.copy_into, Path.move, Path.move_into"
+        ask: Are both sides Path objects, and is the target a file name and not a folder?
+      - name: zstd
+        old: the zstandard or pyzstd package
+        new: compression.zstd
+        ask: Does the code use only one-shot compress and decompress or file objects?
+      - name: heapq-max
+        old: a heap of negated values
+        new: "heapq.heappush_max, heapq.heappop_max"
+        ask: Is every use of this heap in reach of the change?
+
+  "3.15":
+    removed:
+      - look_for: "glob.glob0, glob.glob1"
+        instead: glob.glob with root_dir=
+      - look_for: "http.server.CGIHTTPRequestHandler, --cgi"
+        instead: a real web server
+      - look_for: "load_module on a loader"
+        instead: importlib.util.module_from_spec and exec_module
+      - look_for: "importlib.resources.files(package=...)"
+        instead: files(anchor)
+      - look_for: "PurePath.is_reserved"
+        instead: os.path.isreserved, which exists only on Windows; on other systems the old method always gave False
+      - look_for: "platform.java_ver"
+        instead: nothing
+      - look_for: "sre_compile, sre_constants, sre_parse"
+        instead: the public re module
+      - look_for: "check_home= in sysconfig.is_python_build"
+        instead: leave the argument out
+      - look_for: "co_lnotab"
+        instead: code.co_lines()
+      - look_for: "NamedTuple('Point', x=int), TypedDict('Empty') with no fields"
+        instead: "class syntax, and TypedDict('Empty', {})"
+      - look_for: "typing.no_type_check_decorator"
+        instead: nothing, no type checker supported it
+      - look_for: "getmark, setmark or getmarkers in wave"
+        instead: nothing, they never did anything
+    behavior:
+      - look_for: "open, read_text, write_text or subprocess text mode with no encoding="
+        change: the default is UTF-8 on every system, not the locale's encoding
+        fix: "pass encoding='locale' where the file really is in the system's encoding"
+      - look_for: "strptime with %d and no year"
+        change: raises ValueError
+        fix: add a year to the text and to the format
+      - look_for: "sqlite3.connect with more than the database as a positional argument"
+        change: the other parameters are keyword-only
+        fix: name them
+      - look_for: "importlib.metadata.metadata with a package whose metadata can be missing"
+        change: raises MetadataNotFound
+        fix: catch it
+      - look_for: "a contextmanager used as a decorator on a generator or a coroutine function"
+        change: the context now stays open while the generator or coroutine runs
+        fix: check that code written around the old behavior is still right
+      - look_for: "resource.RLIM_INFINITY compared with a negative number"
+        change: it is always positive
+        fix: compare with resource.RLIM_INFINITY itself
+    idioms:
+      - name: frozendict
+        old: "types.MappingProxyType({...})"
+        new: "frozendict({...})"
+        ask: >-
+          Is the wrapped dict written as a literal or never changed through another name, does no
+          caller need to see later changes to it, and does nothing check for MappingProxyType? A
+          proxy is a live view of its dict, a frozendict is a copy that never changes.
+      - name: sentinel
+        old: "MISSING = object(), or a one-member Enum used as a default"
+        new: "MISSING = sentinel('MISSING')"
+        ask: Is it only compared with is, and never pickled under its old name?
+      - name: lazy-import
+        old: an import inside a function, there only to make start-up faster
+        new: "lazy import name, at the top of the module"
+        ask: >-
+          Is it there for start-up time, not for an optional package, and does the module need no
+          side effect at import? A lazy import is allowed only at module level, outside try, and
+          not with a star. An error appears at the first use.
+      - name: unpack-in-comprehension
+        old: "[x for row in rows for x in row], list(itertools.chain.from_iterable(rows))"
+        new: "[*row for row in rows]"
+        ask: Is the inner loop a plain copy, with no condition or change to x?
+      - name: iterate-from-threads
+        old: a class with a lock around next()
+        new: threading.serialize_iterator(iterator)
+        ask: Does the lock guard only the iterator?
+      - name: take-bytes
+        old: "data = bytes(buffer); buffer.clear()"
+        new: data = buffer.take_bytes()
+        ask: Is buffer a bytearray, with nothing between the two steps?
+      - name: prefix-match
+        old: re.match, pattern.match
+        new: re.prefixmatch, pattern.prefixmatch
+        ask: Did the user ask for it? re.match still works, so leave it otherwise.
