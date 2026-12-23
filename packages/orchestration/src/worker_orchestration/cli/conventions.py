@@ -1,47 +1,54 @@
 """Command line for conventions: scan a scope, triage the findings, plan fixes, verify.
 
 scan      check the scope with both idiom checkers, number the findings, and map the
-          instruction files that govern each scanned file; --conventions project skips
-          the plugin's own rules
+          instruction files that govern each scanned file; a rescan keeps the numbers
+          and verdicts of the record unless --fresh starts over; --conventions project
+          skips the plugin's own rules, and no --conventions keeps the recorded choice
 add       record a finding judged against an instruction file, or with --source
           review a reviewer's finding, which needs no scan
 leave     set findings aside with the reason
+close     mark findings as fixed, whatever their source
 report    print the findings record
-plan      write the work plan for the picked findings
-verify    rescan the picked findings' files: what is fixed, what remains, what is new
+plan      write the work plan for the picked findings; --files-per-slice caps the files
+          one slice holds
+verify    rescan the picked findings' files: what is fixed, what remains, what is new,
+          and record the fixed ones
 
-State lives in .python-agent-tools/ at the repository root. Exit codes: 0 done, 1
-findings remain open (scan, verify), 2 the command could not run.
+State lives in .python-agent-tools/ at the repository root. Every command follows the files
+git sees as renamed since the record was saved, so a moved file keeps its findings. Exit
+codes: 0 done, 1 findings remain open (scan, verify), 2 the command could not run.
 """
 
 import argparse
-from dataclasses import fields
 from pathlib import Path
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
 
-from test_harness.config import load_project_config
-from test_harness.console import StandardIO
+from python_idioms.adapters.console import StandardIO
 
+from worker_orchestration.cli.command_line import (
+    build_command,
+    build_report_options,
+    create_tool_parser,
+    open_checkout,
+)
 from worker_orchestration.cli.conventions_commands import (
     AddCommand,
-    CommandContext,
-    ExitCode,
+    CloseCommand,
     LeaveCommand,
     PlanCommand,
     ReportCommand,
     ScanCommand,
     VerifyCommand,
 )
-from worker_orchestration.errors import OrchestrationError
-from worker_orchestration.findings.store import FindingsStore
-from worker_orchestration.workspace.repository import GitWorkspace
+from worker_orchestration.cli.conventions_context import TOOL_NAME, CommandContext
+from worker_orchestration.schemas.domain_types import ExitCode
+from worker_orchestration.services.findings.grouping import SliceLimits
+from worker_orchestration.stores.findings import FindingsStore
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from worker_orchestration.cli.conventions_commands import (
-        Command,
-    )
+    from worker_orchestration.core.interfaces import Command
 
 
 def configure_scan(scan: argparse.ArgumentParser) -> None:
@@ -51,7 +58,13 @@ def configure_scan(scan: argparse.ArgumentParser) -> None:
         '--conventions',
         choices=('project', 'plugin', 'plugin-where-silent'),
         default=None,
-        help="the choice a plan records; 'project' skips the plugin's own rules",
+        help="the choice a plan records; 'project' skips the plugin's own rules; "
+        'default: the recorded choice',
+    )
+    scan.add_argument(
+        '--fresh',
+        action='store_true',
+        help='ignore the recorded findings and number from 1',
     )
     scan.set_defaults(command=ScanCommand)
 
@@ -75,38 +88,40 @@ def configure_leave(leave: argparse.ArgumentParser) -> None:
     leave.set_defaults(command=LeaveCommand)
 
 
+def configure_close(close: argparse.ArgumentParser) -> None:
+    close.add_argument('numbers', nargs='+', type=int, metavar='NUMBER')
+    close.set_defaults(command=CloseCommand)
+
+
+def parse_file_limit(text: str) -> int:
+    limit = int(text)
+    if limit < 1:
+        message = f'{limit} is below 1'
+        raise argparse.ArgumentTypeError(message)
+
+    return limit
+
+
 def configure_plan(plan: argparse.ArgumentParser) -> None:
     plan.add_argument('--pick', required=True, help="'all', 'errors', numbers or rules")
+    plan.add_argument(
+        '--files-per-slice',
+        type=parse_file_limit,
+        default=SliceLimits().max_files,
+        metavar='N',
+        help='the most files one slice holds, at least 1; default: %(default)s',
+    )
     plan.set_defaults(command=PlanCommand)
 
 
-def build_shared_options() -> argparse.ArgumentParser:
-    shared = argparse.ArgumentParser(add_help=False)
-    shared.add_argument(
-        '--root', type=Path, default=Path.cwd(), help='any folder in the repository'
-    )
-    shared.add_argument(
-        '--format',
-        dest='output_format',
-        choices=('markdown', 'json'),
-        default='markdown',
-    )
-    return shared
-
-
 def build_parser() -> argparse.ArgumentParser:
-    shared = build_shared_options()
-    parser = argparse.ArgumentParser(
-        prog='conventions',
-        description=__doc__,
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        allow_abbrev=False,
-        suggest_on_error=True,
-    )
+    shared = build_report_options()
+    parser = create_tool_parser(TOOL_NAME, __doc__)
     commands = parser.add_subparsers(title='commands', required=True, metavar='COMMAND')
     configure_scan(commands.add_parser('scan', parents=[shared], help='find violations'))
     configure_add(commands.add_parser('add', parents=[shared], help='record a finding'))
     configure_leave(commands.add_parser('leave', parents=[shared], help='set aside'))
+    configure_close(commands.add_parser('close', parents=[shared], help='mark as fixed'))
     report = commands.add_parser('report', parents=[shared], help='print the findings')
     report.set_defaults(command=ReportCommand)
     configure_plan(commands.add_parser('plan', parents=[shared], help='plan the fixes'))
@@ -115,31 +130,18 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def build_command(namespace: argparse.Namespace) -> Command:
-    command_type = namespace.command
-    arguments = {field.name: getattr(namespace, field.name) for field in fields(command_type)}
-    return cast('Command', command_type(**arguments))
-
-
 def main(argv: Sequence[str] | None = None, *, std: StandardIO | None = None) -> int:
     std = std or StandardIO.auto()
     namespace = build_parser().parse_args(argv)
-    workspace = GitWorkspace.discover(namespace.root.resolve())
-    if isinstance(workspace, OrchestrationError):
-        std.write_error(f'conventions: {workspace}')
-        return ExitCode.CANNOT_RUN
-
-    project = load_project_config(workspace.root)
-    if isinstance(project, Exception):
-        std.write_error(f'conventions: {project}')
-        return ExitCode.CANNOT_RUN
+    checkout = open_checkout(TOOL_NAME, namespace.root, std)
+    if isinstance(checkout, ExitCode):
+        return checkout
 
     context = CommandContext(
-        workspace=workspace,
-        state_folder=workspace.state_folder,
-        findings_store=FindingsStore.for_conventions(workspace.state_folder),
-        project=project,
+        checkout=checkout,
+        findings_store=FindingsStore.for_conventions(checkout.state_folder),
         output_format=namespace.output_format,
         std=std,
     )
-    return build_command(namespace).run(context)
+    command: Command[CommandContext] = build_command(namespace)
+    return command.run(context)

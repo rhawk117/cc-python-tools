@@ -1,9 +1,16 @@
 ---
 name: design-contract
 description: >-
-  Designs the caller-facing Python contract for a change before anyone implements it: the public types, signatures and errors, shown to the user as declarations and approved before anything is written. Keeps partial success, duplicates, expected rejection and dependency failure apart. Writes one contract file under .python-agent-tools/contracts/ and prints its path. Edits no project code.
+  Designs the caller-facing Python contract for a change before anyone implements it: the public
+  types, signatures and errors, shown to the user as declarations and approved before anything is
+  written. Keeps partial success, duplicates, expected rejection and dependency failure apart.
+  Writes one contract file under .python-agent-tools/contracts/ and prints its path. Edits no
+  project code.
 when_to_use: >-
-  Use when a Python change has business rules, partial outcomes, ownership boundaries or expected failures that must be made concrete as types, signatures and errors before it is implemented. Typical requests are "design the interface for X", "what should this return when some items fail" and "pin down the contract before we code it". Not for writing the code, the tests or the storage.
+  Use when a Python change has business rules, partial outcomes, ownership boundaries or expected
+  failures that must be made concrete as types, signatures and errors before it is implemented.
+  Typical requests are "design the interface for X", "what should this return when some items fail"
+  and "pin down the contract before we code it". Not for writing the code, the tests or the storage.
 argument-hint: "[what to design]"
 allowed-tools:
   - Read

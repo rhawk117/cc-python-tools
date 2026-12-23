@@ -7,8 +7,8 @@ from typing import TYPE_CHECKING, Annotated
 from mcp.server import mcpserver
 from mcp.server.mcpserver.exceptions import ResourceError, ToolError
 from mcp.server.mcpserver.resolve import Resolve
-from python_agent_tools_core.exception import PythonAgentToolsError, VersionRequiredError
-from python_agent_tools_core.project import resolve_floor
+from python_agent_tools_core.core.exception import PythonAgentToolsError, VersionRequiredError
+from python_agent_tools_core.services.project import resolve_floor
 
 from python_docs_mcp.core.exception import ServiceUnavailableError
 from python_docs_mcp.lifespan import ServerState, get_service_registry

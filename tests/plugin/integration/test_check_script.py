@@ -220,7 +220,6 @@ class TestUnreadableScript:
     contents = (b'def (:\n', b'\xff\xfe')
 
     async def assert_unreadable(self, checker: Checker, path: Path) -> None:
-        __tracebackhide__ = True
         run = await checker.check(path)
 
         assert run.exit_code == 2

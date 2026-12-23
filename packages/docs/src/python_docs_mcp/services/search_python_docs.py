@@ -3,14 +3,14 @@
 from typing import TYPE_CHECKING, Annotated
 
 from pydantic import Field, NonNegativeInt
-from python_agent_tools_core.version import PythonVersion
+from python_agent_tools_core.schemas.version import PythonVersion
 
 from python_docs_mcp.schemas import arguments
 from python_docs_mcp.schemas import base as schemas
 from python_docs_mcp.services import matching
 
 if TYPE_CHECKING:
-    from python_docs_mcp.services.catalogs import DocumentationCatalogs
+    from python_docs_mcp.core.interfaces import DocumentationCatalogs
     from python_docs_mcp.services.matching import SymbolMatch
 
 TotalMatches = Annotated[
@@ -52,7 +52,8 @@ def search_match(match: SymbolMatch) -> SearchMatch:
 async def run(service: DocumentationCatalogs, request: SearchRequest) -> SearchResult:
     catalog = await service.catalog(PythonVersion(text=request.version))
     options = matching.create_match_options(service.settings)
-    result = matching.match_symbols(catalog, request.query, options)
+    matcher = matching.SymbolMatcher(catalog=catalog, options=options)
+    result = matcher.match_symbols(request.query)
     matches = result.matches
     return SearchResult(
         python_version=request.version,

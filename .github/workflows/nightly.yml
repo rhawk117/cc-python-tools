@@ -1,0 +1,221 @@
+name: Nightly Deep Checks
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 6 * * *"
+
+permissions: {}
+
+concurrency:
+  group: nightly-${{ github.repository }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  full-test-suite:
+    if: ${{ github.event.repository.fork != true }}
+    name: 🧪 Full Test Suite
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install UV
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ vars.UV_VERSION }}
+          cache-dependency-glob: uv.lock
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ vars.NODE_VERSION }}
+
+      - name: Synchronize Dependencies
+        run: uv sync --locked --all-packages --group check --group test
+
+      - name: Run Every Test
+        uses: ./.github/actions/test-suite
+        with:
+          random-seed: ${{ github.run_number }}
+
+      - name: Upload Test Report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-tests
+          path: ${{ runner.temp }}/pytest-results/junit.xml
+          overwrite: true
+
+  deep-properties:
+    if: ${{ github.event.repository.fork != true }}
+    name: 🔬 Deep Hypothesis Run
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install UV
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ vars.UV_VERSION }}
+          cache-dependency-glob: uv.lock
+
+      - name: Synchronize Dependencies
+        run: uv sync --locked --all-packages --group check --group test
+
+      - name: Search For Counterexamples
+        timeout-minutes: 330
+        uses: ./.github/actions/test-suite
+        with:
+          markers: not integration
+          hypothesis-profile: nightly
+          random-seed: ${{ github.run_number }}
+          pytest-args: |
+            --hypothesis-seed=${{ github.run_number }}
+            --override-ini=faulthandler_timeout=7200
+            --no-cov
+
+      - name: Upload Test Report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-properties
+          path: ${{ runner.temp }}/pytest-results/junit.xml
+          overwrite: true
+
+  mutation-tests:
+    if: ${{ github.event.repository.fork != true }}
+    name: 🧬 Mutation Tests (${{ matrix.package }} ${{ matrix.shard }}/${{ matrix.shards }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { package: core, shard: 1, shards: 1 }
+          - { package: docs, shard: 1, shards: 2 }
+          - { package: docs, shard: 2, shards: 2 }
+          - { package: facts, shard: 1, shards: 3 }
+          - { package: facts, shard: 2, shards: 3 }
+          - { package: facts, shard: 3, shards: 3 }
+          - { package: harness, shard: 1, shards: 3 }
+          - { package: harness, shard: 2, shards: 3 }
+          - { package: harness, shard: 3, shards: 3 }
+          - { package: hooks, shard: 1, shards: 1 }
+          - { package: idioms, shard: 1, shards: 1 }
+          - { package: orchestration, shard: 1, shards: 5 }
+          - { package: orchestration, shard: 2, shards: 5 }
+          - { package: orchestration, shard: 3, shards: 5 }
+          - { package: orchestration, shard: 4, shards: 5 }
+          - { package: orchestration, shard: 5, shards: 5 }
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install UV
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ vars.UV_VERSION }}
+          cache-dependency-glob: uv.lock
+
+      - name: Synchronize Dependencies
+        run: uv sync --locked --all-packages --group check --group test
+
+      - name: Measure Mutants
+        timeout-minutes: 330
+        run: |
+          uv run --no-sync python .github/scripts/nightly/mutate.py \
+            --package "$PACKAGE" \
+            --shard "$SHARD" \
+            --shards "$SHARDS" \
+            --output "$RUNNER_TEMP/mutation/$PACKAGE-$SHARD.jsonl"
+        env:
+          PACKAGE: ${{ matrix.package }}
+          SHARD: ${{ matrix.shard }}
+          SHARDS: ${{ matrix.shards }}
+          PYTEST_ADDOPTS: --exitfirst --numprocesses=4 --max-worker-restart=0
+
+      - name: Upload Measurements
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-mutation-${{ matrix.package }}-${{ matrix.shard }}
+          path: ${{ runner.temp }}/mutation
+          overwrite: true
+
+  report-results:
+    if: ${{ always() && !cancelled() && github.event.repository.fork != true }}
+    name: 📣 Report Nightly Results
+    needs: [full-test-suite, deep-properties, mutation-tests]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    env:
+      REPORT_FILE: ${{ github.workspace }}/nightly-report.md
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install UV
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ vars.UV_VERSION }}
+          cache-dependency-glob: uv.lock
+
+      - name: Synchronize Dependencies
+        run: uv sync --locked --all-packages --group check --group test
+
+      - name: Download Results
+        run: gh run download "$GITHUB_RUN_ID" --pattern 'nightly-*' --dir "$RUNNER_TEMP/nightly" || mkdir -p "$RUNNER_TEMP/nightly"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+
+      - id: report
+        name: Write Report
+        run: |
+          uv run --no-sync python .github/scripts/nightly/report.py \
+            --artifacts "$RUNNER_TEMP/nightly" \
+            --output "$REPORT_FILE" \
+            --score-floor 80 \
+            --run-url "$RUN_URL" \
+            --sha "$GITHUB_SHA" \
+            --seed "$GITHUB_RUN_NUMBER"
+          cat "$REPORT_FILE" >> "$GITHUB_STEP_SUMMARY"
+        env:
+          PYTHONPATH: .github/actions/test-suite
+          TESTS_RESULT: ${{ needs.full-test-suite.result }}
+          PROPERTIES_RESULT: ${{ needs.deep-properties.result }}
+          MUTATION_RESULT: ${{ needs.mutation-tests.result }}
+
+      - name: Open, Update Or Close The Issue
+        run: bash ./.github/scripts/report-nightly.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NEEDS_ATTENTION: ${{ steps.report.outputs.needs-attention }}
+          FINGERPRINT: ${{ steps.report.outputs.fingerprint }}

@@ -16,7 +16,7 @@ from python_docs_mcp.stores.store import FillSucceeded
 if TYPE_CHECKING:
     from collections.abc import Generator
 
-    from python_agent_tools_core.version import PythonVersion
+    from python_agent_tools_core.schemas.version import PythonVersion
 
     from python_docs_mcp.adapters.progress import ProgressBoard
     from python_docs_mcp.core.interfaces import InventoryStore, ProgressReporter
@@ -33,7 +33,7 @@ def call_deadline(seconds: float) -> Generator[None]:
         with anyio.fail_after(seconds):
             yield
     except TimeoutError as error:
-        raise CallDeadlineExceededError(seconds) from error
+        raise CallDeadlineExceededError(seconds=seconds) from error
 
 
 def build_catalog(content: bytes, version: PythonVersion, settings: Settings) -> SymbolCatalog:
@@ -106,7 +106,7 @@ class DocumentationService:
         if (catalog := await self.loader.stored(version)) is None:
             return None
 
-        self.catalogs.remember(version, FillSucceeded(catalog))
+        self.catalogs.remember(version, FillSucceeded(value=catalog))
         return catalog
 
     async def section(self, symbol: Symbol) -> str:

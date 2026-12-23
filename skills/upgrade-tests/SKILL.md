@@ -1,7 +1,17 @@
 ---
 name: upgrade-tests
-description: Upgrades a Python test suite from start to finish. It asks what is wrong with the suite and how deep to go, reads the repository's CLAUDE.md files and rules for its testing conventions, finds where Hypothesis properties and state machines fit (parametrize tables, example clusters, round-trip pairs, stateful classes) and which tests are dead weight, by mutation testing and by fanning parallel python-reader agents out over every test file and source module, plans the change as tiny slices, and has this plugin's worker agents carry it out one slice at a time, checking the plan, the scope and the mutation score along the way.
-when_to_use: When asked to upgrade, modernize, slim down or clean up a test suite, move tests to property-based testing or Hypothesis, find redundant, brittle or useless tests, add state-machine tests, or raise a mutation score, for a folder or a whole suite.
+description: >-
+  Upgrades a Python test suite from start to finish. It asks what is wrong with the suite and how
+  deep to go, reads the repository's CLAUDE.md files and rules for its testing conventions, finds
+  where Hypothesis properties and state machines fit (parametrize tables, example clusters,
+  round-trip pairs, stateful classes) and which tests are dead weight, by mutation testing and by
+  fanning parallel snake-eyes agents out over every test file and source module, plans the change as
+  tiny slices, and has this plugin's worker agents carry it out a few slices at a time, checking
+  the plan, the scope and the mutation score along the way.
+when_to_use: >-
+  When asked to upgrade, modernize, slim down or clean up a test suite, move tests to property-based
+  testing or Hypothesis, find redundant, brittle or useless tests, add state-machine tests, or raise
+  a mutation score, for a folder or a whole suite.
 argument-hint: "[source and test paths]"
 user-invocable: true
 disable-model-invocation: false
@@ -11,12 +21,14 @@ allowed-tools:
   - Bash(worker-plan *)
   - Bash(uv run pytest *)
   - Write
-compatibility: Needs uv and git. Runs this plugin's suite-audit, test-harness and worker-plan, and dispatches its python-reader, test-rewriter, property-test-writer and python-worker agents.
+compatibility: >-
+  Needs uv and git. Runs this plugin's suite-audit, test-harness and worker-plan, and dispatches its
+  snake-eyes, hypothetically and pip-squeak agents.
 ---
 
 # Upgrade tests
 
-The workers see only their brief. Each changes one thing in one file and stops at the first thing it would have to guess, and test-rewriter is a Haiku model. So you work everything out first, in the plan: the claim, the strategy, the cases to pin, the tests to delete. The tools find and measure; readers report what the code and tests do; you judge; the workers type.
+The workers see only their brief. Each changes one thing in one file and stops at the first thing it would have to guess. So you work everything out first, in the plan: the claim, the strategy, the cases to pin, the tests to delete. The tools find and measure; readers report what the code and tests do; you judge; the workers type.
 
 This skill edits no code or tests itself: beyond the config and dependency the user approves in step 2, you write only under `.python-agent-tools/`. Write is for those files and that approved config only; the skill sets no `disallowed-tools`, so this rule is stated here and holds for you.
 
@@ -34,7 +46,7 @@ This plugin's `bin/` tools are on the Bash tool's PATH while the plugin is enabl
 | `suite-audit leave N... --reason TEXT` | sets candidates aside |
 | `suite-audit report` | prints the candidates and the instruction files |
 | `suite-audit plan --pick EXPR` | writes `.python-agent-tools/plan.yaml` as tiny slices |
-| `worker-plan project`, `check`, `start`, `brief SLICE`, `scope [--slice SLICE]` | prints the project's check commands; validates, baselines, briefs and scope-checks the plan |
+| `worker-plan project`, `check`, `start`, `brief SLICE...`, `scope [--slice SLICE]` | prints the project's check commands; validates, baselines, briefs and scope-checks the plan |
 
 Exit 2 from any command means it could not run: report its message and stop.
 
@@ -66,8 +78,8 @@ What they noticed tells you where to look first, and each item gets its own line
 | Noticed | Look for | Fix as |
 | --- | --- | --- |
 | slow | `uv run pytest -q --durations=15 TESTS`; long example clusters, large tables, dead weight | rewrites and deletions; a Hypothesis profile change is config, so ask first |
-| flaky | run the scoped tests three times and compare; then shared state, wall-clock time, unseeded randomness, test order, Hypothesis `deadline` errors | a `property-test-writer` slice for that test's module, added to the plan by hand in the format `${CLAUDE_PLUGIN_ROOT}/skills/implement/references/plan-format.md` gives, its behavior naming the cause and the fix |
-| breaks on every refactor | asserts on private attributes, mocks of internal helpers, `assert_called_with` on collaborators, exact reprs | `add --rule property` against the public function the test should make a claim about; in step 6, add a `test-rewriter` slice by hand that deletes the brittle tests, with the property's slice in its `after` |
+| flaky | run the scoped tests three times and compare; then shared state, wall-clock time, unseeded randomness, test order, Hypothesis `deadline` errors | a `hypothetically` slice for that test's module, added to the plan by hand in the format `${CLAUDE_PLUGIN_ROOT}/skills/agents/implementation-loop/references/plan-format.md` gives, its behavior naming the cause and the fix |
+| breaks on every refactor | asserts on private attributes, mocks of internal helpers, `assert_called_with` on collaborators, exact reprs | `add --rule property` against the public function the test should make a claim about; in step 6, add a `hypothetically` slice by hand that deletes the brittle tests, with the property's slice in its `after` |
 | misses real bugs | survivors from `mutants`, and at Deep the fix commits `replay` lets through | properties that kill the survivors |
 
 ## 2. Settle the scope and the ground
@@ -88,7 +100,7 @@ Run `suite-audit scan PATHS` and read every instruction file its report lists, w
 
 ## 4. Measure and read
 
-Write every reader question as `${CLAUDE_PLUGIN_ROOT}/skills/implement/references/reader-questions.md` describes, and dispatch `python-agent-tools:python-reader` in parallel, one question per dispatch.
+Write every reader question as `${CLAUDE_PLUGIN_ROOT}/skills/agents/implementation-loop/references/reader-questions.md` describes, and dispatch `python-agent-tools:snake-eyes` in parallel, one question per dispatch.
 
 **First round**, one reader per source module in scope: "Which test files exercise this module, directly or through a caller, and through which public names?" The answers are the test paths for the mutation runs.
 
@@ -131,15 +143,16 @@ Run `suite-audit report` and show it unchanged. List the dead weight by test nam
 
 1. `suite-audit plan --pick EXPR`. A dead test that a picked rewrite replaces is left to the rewrite.
 2. Write every `FILL IN` in `.python-agent-tools/plan.yaml`, from the readers' facts and the instruction files, as `references/tiny-slices.md` describes.
-3. Split any slice that reference calls too big, and add a `python-worker` slice first for anything several slices share, such as a strategy module or a conftest fixture.
-4. Add to `plan.yaml` the keys that `suite-audit plan` does not write: `conventions`, the choice from step 1; `check_commands`, as `worker-plan project` printed them, each written as `cd 'FOLDER' && COMMAND` when its `project folder:` line names a folder other than the repository root, because workers start at the repository root; and `stages`, which is `[tests]`, or `[build, tests]` when the plan has `python-worker` slices.
-5. `worker-plan check` until it prints the waves.
-6. Show the waves, and the deletions by name. Ask with AskUserQuestion to run it, adjust it, or stop. Approval covers the deletions.
-7. Once approved, run the plan to the end without checking in, except for decisions only the user can make.
+3. `worker-plan check` refuses a test slice with no `module`. For each one, dispatch one `python-agent-tools:snake-eyes` for its test file, "Which source modules does this file test, and which of them does each test call?", and set `module` from the answer; when it tests several, keep the module the slice's tests call.
+4. Split any slice that reference calls too big, and add a `pip-squeak` slice first for anything several slices share, such as a strategy module or a conftest fixture.
+5. Add to `plan.yaml` the keys that `suite-audit plan` does not write: `conventions`, the choice from step 1; `check_commands`, as `worker-plan project` printed them, each written as `cd 'FOLDER' && COMMAND` when its `project folder:` line names a folder other than the repository root, because workers start at the repository root; and `stages`, which is `[tests]`, or `[build, tests]` when the plan has `pip-squeak` slices. Add `repository_tests` when tests outside the scope cover the same files.
+6. `worker-plan check` until it prints the waves.
+7. Show the waves, and the deletions by name. Ask with AskUserQuestion to run it, adjust it, or stop. Approval covers the deletions.
+8. Once approved, run the plan to the end without checking in, except for decisions only the user can make.
 
 ## 7. Run the waves
 
-Enter at build: follow `### Dispatch` under `## Enter at build` of `${CLAUDE_PLUGIN_ROOT}/skills/implement/references/recipe.md`. A slice blocked on an unclear claim is your writing to fix: rewrite the behavior and dispatch it again.
+Enter at build: follow `### Dispatch` under `## Enter at build` of `${CLAUDE_PLUGIN_ROOT}/skills/agents/implementation-loop/references/recipe.md`. A slice blocked on an unclear claim is your writing to fix: rewrite the behavior and dispatch it again.
 
 ## 8. Measure again and report
 

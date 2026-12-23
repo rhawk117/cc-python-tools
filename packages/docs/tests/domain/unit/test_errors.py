@@ -1,0 +1,230 @@
+import inspect
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+from hypothesis import given
+from hypothesis import strategies as st
+from python_agent_tools_core.core.exception import (
+    InvalidVersionError,
+    VersionRequiredError,
+)
+from python_docs_mcp.core import exception as errors
+from python_docs_mcp.core.exception import (
+    AmbiguousUrlError,
+    CallDeadlineExceededError,
+    CapacityError,
+    CorruptInventoryError,
+    DocumentationToolsError,
+    DownloadTooLargeError,
+    EmptyExtractionError,
+    EmptyInventoryError,
+    FillInterruptedError,
+    FillTimeoutError,
+    ForeignUrlError,
+    InventoryEntryLimitError,
+    InventoryTooLargeError,
+    MalformedInventoryError,
+    MissingAnchorError,
+    MissingDefinitionBodyError,
+    MissingSectionError,
+    OffsetOutOfRangeError,
+    PageNotFoundError,
+    RetrievalFailedError,
+    UnknownSymbolError,
+    UnparseableInventoryError,
+    UnsupportedInventoryError,
+    UnversionedUrlError,
+    UpstreamStatusError,
+    VersionNotPublishedError,
+)
+
+if TYPE_CHECKING:
+    from python_agent_tools_core.core.exception import PythonAgentToolsError
+
+
+@dataclass(slots=True, kw_only=True, frozen=True)
+class MessageScenario:
+    name: str
+    error: PythonAgentToolsError
+    message: str
+
+
+def message_scenarios() -> tuple[MessageScenario, ...]:
+    return (
+        MessageScenario(
+            name='AmbiguousUrlError',
+            error=AmbiguousUrlError(),
+            message='Encoded, ambiguous, whitespace, or control characters are not allowed'
+            ' in documentation URLs.',
+        ),
+        MessageScenario(
+            name='ForeignUrlError',
+            error=ForeignUrlError(),
+            message='URL must use https://docs.python.org without a query.',
+        ),
+        MessageScenario(
+            name='UnversionedUrlError',
+            error=UnversionedUrlError(),
+            message='A versioned documentation page path is required.',
+        ),
+        MessageScenario(
+            name='InvalidVersionError',
+            error=InvalidVersionError(version='4.0'),
+            message="'4.0' is not a Python 3 minor version such as 3.13.",
+        ),
+        MessageScenario(
+            name='UnsupportedInventoryError',
+            error=UnsupportedInventoryError(),
+            message='Unsupported or malformed Sphinx inventory header.',
+        ),
+        MessageScenario(
+            name='CorruptInventoryError',
+            error=CorruptInventoryError(),
+            message='The documentation inventory is corrupt or incomplete.',
+        ),
+        MessageScenario(
+            name='InventoryTooLargeError',
+            error=InventoryTooLargeError(limit=10),
+            message='Expanded inventory exceeds 10 bytes.',
+        ),
+        MessageScenario(
+            name='InventoryEntryLimitError',
+            error=InventoryEntryLimitError(limit=5),
+            message='Documentation inventory exceeds 5 entries.',
+        ),
+        MessageScenario(
+            name='UnparseableInventoryError',
+            error=UnparseableInventoryError(),
+            message='Could not parse the official Python inventory.',
+        ),
+        MessageScenario(
+            name='MalformedInventoryError',
+            error=MalformedInventoryError(malformed=2, total=9),
+            message='2 of 9 Python inventory entries have unusable URLs.',
+        ),
+        MessageScenario(
+            name='EmptyInventoryError',
+            error=EmptyInventoryError(),
+            message='The inventory contains no standard-library symbols.',
+        ),
+        MessageScenario(
+            name='MissingDefinitionBodyError',
+            error=MissingDefinitionBodyError(),
+            message='The documented symbol has no definition body.',
+        ),
+        MessageScenario(
+            name='MissingAnchorError',
+            error=MissingAnchorError(fragment='os.getcwd'),
+            message="Anchor 'os.getcwd' is missing from the official page.",
+        ),
+        MessageScenario(
+            name='MissingSectionError',
+            error=MissingSectionError(),
+            message="The symbol's documentation section is missing.",
+        ),
+        MessageScenario(
+            name='EmptyExtractionError',
+            error=EmptyExtractionError(),
+            message='The extracted documentation is empty.',
+        ),
+        MessageScenario(
+            name='DownloadTooLargeError',
+            error=DownloadTooLargeError(limit=7),
+            message='Documentation response exceeds 7 bytes.',
+        ),
+        MessageScenario(
+            name='UpstreamStatusError',
+            error=UpstreamStatusError(status_code=503),
+            message='Official documentation returned HTTP 503.',
+        ),
+        MessageScenario(
+            name='PageNotFoundError',
+            error=PageNotFoundError(url='https://docs.python.org/3.13/x.html'),
+            message='Official documentation has no page at https://docs.python.org/3.13/x.html.',
+        ),
+        MessageScenario(
+            name='VersionNotPublishedError',
+            error=VersionNotPublishedError(version='3.99'),
+            message='Python 3.99 documentation is not published. Read requires-python'
+            ' in pyproject.toml or .python-version for the project version.',
+        ),
+        MessageScenario(
+            name='RetrievalFailedError',
+            error=RetrievalFailedError(url='https://docs.python.org/'),
+            message='Could not reach the official documentation at https://docs.python.org/.',
+        ),
+        MessageScenario(
+            name='FillTimeoutError',
+            error=FillTimeoutError(seconds=2.5),
+            message='Documentation retrieval exceeded its 2.5s deadline.',
+        ),
+        MessageScenario(
+            name='FillInterruptedError',
+            error=FillInterruptedError(),
+            message='Documentation retrieval was interrupted; retry the call.',
+        ),
+        MessageScenario(
+            name='CallDeadlineExceededError',
+            error=CallDeadlineExceededError(seconds=30),
+            message='The call exceeded its 30s deadline; retry shortly.',
+        ),
+        MessageScenario(
+            name='UnknownSymbolError-with-suggestions',
+            error=UnknownSymbolError(symbol='os.getcw', suggestions=['os.getcwd', 'os.getcwdb']),
+            message="Unknown symbol 'os.getcw' for this Python version."
+            ' Closest names: os.getcwd, os.getcwdb.'
+            ' Use search_python_docs to find exact names.',
+        ),
+        MessageScenario(
+            name='UnknownSymbolError-without-suggestions',
+            error=UnknownSymbolError(symbol='zzz', suggestions=[]),
+            message="Unknown symbol 'zzz' for this Python version."
+            ' Use search_python_docs to find exact names.',
+        ),
+        MessageScenario(
+            name='OffsetOutOfRangeError',
+            error=OffsetOutOfRangeError(offset=50, length=10),
+            message='Offset 50 is at or past the end of the section (10 characters).',
+        ),
+        MessageScenario(
+            name='CapacityError',
+            error=CapacityError(larger='cache', smaller='page'),
+            message='cache must be at least page',
+        ),
+        MessageScenario(
+            name='VersionRequiredError',
+            error=VersionRequiredError(reason='no installed Python was found'),
+            message='Pass version, a Python minor version such as 3.13:'
+            ' no default was found because no installed Python was found.',
+        ),
+    )
+
+
+def error_classes() -> list[type[BaseException]]:
+    return [
+        member
+        for _, member in inspect.getmembers(errors, inspect.isclass)
+        if issubclass(member, BaseException)
+        and member is not DocumentationToolsError
+        and member.__module__ == errors.__name__
+    ]
+
+
+class TestErrors:
+    scenarios = st.sampled_from(message_scenarios())
+    classes = st.sampled_from(error_classes())
+
+    @given(scenario=scenarios)
+    def test_message_matches_the_source_text(self, *, scenario: MessageScenario) -> None:
+        assert str(scenario.error) == scenario.message
+
+    @given(error_class=classes)
+    def test_error_sits_under_the_root(self, *, error_class: type[BaseException]) -> None:
+        assert issubclass(error_class, DocumentationToolsError)
+
+    def test_every_source_error_class_exists(self) -> None:
+        assert len(error_classes()) == 26
+
+    def test_input_violations_are_value_errors(self) -> None:
+        assert issubclass(InvalidVersionError, ValueError)
+        assert issubclass(CapacityError, ValueError)

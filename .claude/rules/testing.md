@@ -7,7 +7,7 @@ paths:
 
 # Python tests
 
-These rules add to the Python rules, which still apply in full. Tests are Hypothesis-first: the `pytest-hypothesis` skill (`skills/pytest-hypothesis/SKILL.md`) holds the full doctrine, its references hold the patterns, and `make harness.check` checks the suite against its rules. This file says how this repository applies it.
+These rules add to the Python rules, which still apply in full. Tests are Hypothesis-first: the `property-based-testing` skill (`skills/agents/property-based-testing/SKILL.md`) holds the full doctrine, its references hold the patterns, and `make harness.check` checks the suite against its rules. This file says how this repository applies it.
 
 ## Shape
 
@@ -17,11 +17,11 @@ These rules add to the Python rules, which still apply in full. Tests are Hypoth
 - Bundle collaborators into a frozen dataclass fixture. Use `@pytest.mark.usefixtures` for fixtures the body never references.
 - Fake repositories over mocks. `monkeypatch` is a last resort for process state the code reads directly; inject the value instead, since `monkeypatch.chdir()` means the code should take a root path.
 - No side effects, no races, no inline imports of the code under test.
-- Builders, harnesses, suites and fakes are files in `tests/<pkg>/<concept>/`, imported by absolute path (`tests.core.<concept>.<module>`). A `conftest.py` holds fixtures only.
+- Builders, harnesses, suites and fakes are files in `packages/<pkg>/src/<import name>/testing/`, imported by their real name, from the same package or another one (`test_harness.testing.repositories`). Nothing imports from a package's `tests/`, and runtime code never imports `testing`. A `conftest.py` holds fixtures only.
 
 ## Tiers
 
-- Under `tests/core`, `tests/harness`, `tests/hooks`, `tests/idioms` and `tests/orchestration`, tests live in `tests/<tree>/<concept>/{unit,integration,smoke}/`. Under `tests/docs` and `tests/facts`, they live in `tests/<tree>/<concept>/{unit,integration,smoke,e2e}/`. The directory sets the tier. The root `conftest.py` marks each test from its directory, and a test module under any of these trees outside a tier directory fails collection. Never write a tier mark by hand under these trees. Other test trees keep explicit tier marks until they adopt this layout.
+- A package's tests live in `packages/<pkg>/tests/<concept>/{unit,integration,smoke}/`. `packages/docs` and `packages/facts` also have an `e2e` tier. The directory sets the tier. The root `conftest.py` marks each test from its directory, and a test module under any of these trees outside a tier directory fails collection. Never write a tier mark by hand under these trees. The plugin and repository tests in the root `tests/` keep explicit tier marks until they adopt this layout.
 - `unit` tests use fakes and memory. `integration` tests touch a database, real git, a child process or the filesystem. `smoke` tests run an entry point through real resources.
 
 ## Helpers
@@ -29,7 +29,7 @@ These rules add to the Python rules, which still apply in full. Tests are Hypoth
 - A repeated act-and-assert becomes a helper method on the class, named for the outcome it proves, so each test body reads as one scenario and one expectation.
 - A helper takes the scenario and the harness as arguments; building collaborators stays in fixtures or in a module-level factory the fixtures and helpers share.
 - A helper that only acts is named for what it returns and leaves the assert to the test (`find_storage_issue` below).
-- An assertion several modules make becomes `assert_<claim>` in `tests/<tree>/support/`, starting with `__tracebackhide__ = True`. The root `conftest.py` registers that package with `pytest.register_assert_rewrite`, and `.property-tests.yaml` lists it under `testkit_packages`.
+- An assertion several modules make becomes `assert_<claim>` in `packages/<pkg>/src/<import name>/testing/`. Never set `__tracebackhide__`, which leaves the line that failed out of the traceback. The root `conftest.py` registers that package with `pytest.register_assert_rewrite`, and `.property-tests.yaml` lists it under `testkit_packages`.
 
 ```python
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -81,7 +81,7 @@ class TestStoreUpload:
 - `@given` tests take no function-scoped fixtures, built-ins included (`tmp_path`, `capsys`, `caplog`, `monkeypatch`): Hypothesis reuses them across examples and fails its `function_scoped_fixture` health check. Build per-example state in a helper method, or take a session-scoped fixture such as `tmp_path_factory`.
 - `@given` is allowed in every tier, suites included. An integration property opens a fresh backend per example, from `tmp_path_factory` or a helper context manager.
 - A regression is pinned with `@example(...).via('regression: what broke')` on the property that covers it, and that test is marked `@pytest.mark.regression`. When no property covers it yet, write the property first.
-- Run budgets live in the `dev`, `ci` and `thorough` profiles the root `conftest.py` registers. A test sets `settings` only to suppress a health check it has a reason for, and never sets `max_examples`.
+- Run budgets live in the `dev`, `ci`, `thorough` and `nightly` profiles the root `conftest.py` registers; `nightly` is for `.github/workflows/nightly.yml`. A test sets `settings` only to suppress a health check it has a reason for, and never sets `max_examples`.
 - An orchestrator (queue, dispatcher, ledger) gets a `RuleBasedStateMachine` that drives the object and a plain model side by side, with an `@invariant()` comparing them.
 
 ```python
@@ -159,11 +159,11 @@ markers = [
 
 ```python
 @given(upload=st.builds(Upload))
-def test_description_starts_with_the_filename(upload: Upload) -> None:
+def test_description_starts_with_the_filename(*, upload: Upload) -> None:
     assert describe_upload(upload).startswith(upload.filename)
 ```
 
 ## Checking
 
-- `make harness.check` runs `test-harness check` over the suite; fix every finding in the tests you write or change. `skills/pytest-hypothesis/references/rules.md` names the idiom and source of each rule.
-- To measure what tests are worth, run `uv run test-harness mutants --source FILE TESTS...` or `uv run test-harness replay --grep '^fix' TESTS...`. `skills/pytest-hypothesis/references/test-value.md` explains the report.
+- `make harness.check` runs `test-harness check` over the suite; fix every finding in the tests you write or change. `skills/agents/property-based-testing/references/rules.md` names the fix and docs of each rule.
+- To measure what tests are worth, run `uv run test-harness mutants --source FILE TESTS...` or `uv run test-harness replay --grep '^fix' TESTS...`. `skills/agents/property-based-testing/references/test-value.md` explains the report.

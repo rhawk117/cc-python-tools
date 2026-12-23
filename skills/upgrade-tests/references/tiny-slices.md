@@ -1,6 +1,6 @@
-# Writing slices for small workers
+# Writing tiny slices
 
-`test-rewriter` runs on Haiku and `property-test-writer` on Sonnet, each with nothing but the brief and the repository's CLAUDE.md files. Every `FILL IN` you replace becomes their whole understanding of the task, so write the decision, not the goal.
+`hypothetically` makes every test change here, with nothing but the brief and the repository's CLAUDE.md files. Every `FILL IN` you replace becomes its whole understanding of the task, so write the decision, not the goal.
 
 ## What a behavior holds
 
@@ -12,7 +12,7 @@
 
 ```yaml
 - name: rewrite-tests-unit-shop-test-codec-2
-  agent: test-rewriter
+  agent: hypothetically
   files: [tests/unit/shop/test_codec.py]
   module: src/shop/codec.py
   tests: [tests/unit/shop/test_codec.py]
@@ -28,7 +28,7 @@
     reports nothing for this file, and the hand-written cases are gone.
 
 - name: roundtrip-src-shop-codec-4
-  agent: test-rewriter
+  agent: hypothetically
   files: [tests/unit/shop/test_codec_properties.py]
   module: src/shop/codec.py
   behavior: >-
@@ -41,7 +41,7 @@
     nothing for this file.
 
 - name: machine-src-shop-cart-3
-  agent: property-test-writer
+  agent: hypothetically
   files: [tests/unit/test_cart_machine.py]
   module: src/shop/cart.py
   behavior: >-
@@ -58,7 +58,7 @@
 ## Too big for one slice
 
 - More than one property, or one property and a deletion elsewhere in the file: split it.
-- A strategy or fixture that several slices use: put it in its own `python-worker` slice first, then name it under `reuse` in each slice that uses it.
+- A strategy or fixture that several slices use: put it in its own `pip-squeak` slice first, then name it under `reuse` in each slice that uses it.
 - A rewrite whose claim you cannot state in two sentences: you have not found the property yet. Read more, or set the candidate aside.
 - A machine with more than four rules: give it the four that change state most, and leave the rest for a second slice once the first passes.
 

@@ -6,16 +6,17 @@ from typing import TYPE_CHECKING
 import pytest
 from python_facts_mcp.app import server
 
-from plugin.conftest import PluginManifestFile
 from plugin.frontmatter import read_frontmatter
+from plugin.manifests import PluginManifestFile
 
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from plugin.conftest import PluginInventory
     from plugin.frontmatter import Frontmatter
+    from plugin.manifests import PluginInventory
 
 EDITING_TOOLS = frozenset({'Edit', 'Write', 'NotebookEdit'})
+READER_DISPATCH = 'Agent(python-agent-tools:snake-eyes)'
 REVIEWER_FORBIDDEN_TOOLS = frozenset({'Bash', 'Edit', 'Write', 'NotebookEdit'})
 
 
@@ -23,14 +24,18 @@ def select_mcp_tool_names(frontmatter: Frontmatter) -> frozenset[str]:
     return frozenset(name for name in frontmatter.tool_names if name.startswith('mcp__'))
 
 
+def split_sentences(text: str) -> list[str]:
+    return re.split(r'(?<=\.)\s+', text)
+
+
 class TestReviewAgents:
     @pytest.fixture
     def reader(self, repository_root: Path) -> Frontmatter:
-        return read_frontmatter(repository_root.joinpath('agents', 'python-reader.md'))
+        return read_frontmatter(repository_root.joinpath('agents', 'snake-eyes.md'))
 
     @pytest.fixture
     def reviewer(self, repository_root: Path) -> Frontmatter:
-        return read_frontmatter(repository_root.joinpath('agents', 'python-reviewer.md'))
+        return read_frontmatter(repository_root.joinpath('agents', 'guido-says.md'))
 
     @pytest.fixture
     def facts_tool_prefix(self, claude_plugin: PluginInventory, repository_root: Path) -> str:
@@ -45,8 +50,7 @@ class TestReviewAgents:
         self, reader: Frontmatter, facts_tool_prefix: str
     ) -> None:
         listed = await server.list_tools()
-        expected = {facts_tool_prefix + tool.name for tool in listed}
-        assert select_mcp_tool_names(reader) == expected
+        assert reader.select_mcp_tools(facts_tool_prefix) == {tool.name for tool in listed}
 
     async def test_reviewer_lists_only_a_facts_tool_the_server_provides(
         self, reviewer: Frontmatter, facts_tool_prefix: str
@@ -62,8 +66,11 @@ class TestReviewAgents:
     def test_reviewer_has_no_shell_or_editing_tool(self, reviewer: Frontmatter) -> None:
         assert reviewer.tool_names.isdisjoint(REVIEWER_FORBIDDEN_TOOLS)
 
-    def test_reviewer_runs_on_sonnet(self, reviewer: Frontmatter) -> None:
-        assert reviewer.fields['model'] == 'sonnet'
+    def test_reviewer_runs_on_opus(self, reviewer: Frontmatter) -> None:
+        assert reviewer.fields['model'] == 'opus'
+
+    def test_reviewer_dispatches_the_reader(self, reviewer: Frontmatter) -> None:
+        assert READER_DISPATCH in reviewer.tool_names
 
 
 class TestReviewSkill:
@@ -94,7 +101,12 @@ class TestReviewSkill:
 
     @pytest.fixture
     def record_step_sentences(self, record_step_lines: list[str]) -> list[str]:
-        return re.split(r'(?<=\.)\s+', '\n'.join(record_step_lines))
+        return split_sentences('\n'.join(record_step_lines))
+
+    @pytest.fixture
+    def citation_skill_sentences(self, repository_root: Path) -> list[str]:
+        skill = repository_root.joinpath('skills', 'agents', 'check-citations', 'SKILL.md')
+        return split_sentences(skill.read_text('utf-8'))
 
     @pytest.fixture
     def plan_step_text(self, skill_lines: list[str]) -> str:
@@ -103,7 +115,9 @@ class TestReviewSkill:
 
     @pytest.fixture
     def entry_plan_keys(self, repository_root: Path) -> frozenset[str]:
-        recipe = repository_root.joinpath('skills', 'implement', 'references', 'recipe.md')
+        recipe = repository_root.joinpath(
+            'skills', 'agents', 'implementation-loop', 'references', 'recipe.md'
+        )
         entry = recipe.read_text('utf-8').partition(self.entry_step)[2].partition('\n### ')[0]
         return frozenset(re.findall(r'^- `(\w+)`', entry, re.MULTILINE))
 
@@ -115,11 +129,11 @@ class TestReviewSkill:
         assert missing == set()
 
     def test_report_counts_every_reference_to_a_line_of_code(
-        self, record_step_sentences: list[str]
+        self, citation_skill_sentences: list[str]
     ) -> None:
-        assert self.counting_rule in record_step_sentences, (
-            'The counting rule of the record step was changed: item 4 of '
-            'skills/review-python/SKILL.md must keep it as one sentence'
+        assert self.counting_rule in citation_skill_sentences, (
+            'The counting rule was changed: '
+            'skills/agents/check-citations/SKILL.md must keep it as one sentence'
         )
 
     def test_report_is_finished_only_when_every_citation_was_checked(

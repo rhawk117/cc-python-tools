@@ -123,4 +123,5 @@ class TestCommandRuns:
 
     async def test_a_failed_install_cannot_run(self, sandbox: CommandSandbox) -> None:
         outcome = await sandbox.run_command('suite-audit', uv=FAILING_UV)
-        assert (outcome.exit_code, 'no network' in outcome.stderr) == (2, True)
+        assert outcome.exit_code == 2
+        assert 'no network' in outcome.stderr

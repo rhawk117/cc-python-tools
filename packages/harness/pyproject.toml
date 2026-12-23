@@ -11,11 +11,13 @@ dependencies = [
     "msgspec>=0.23.0",
     "pygit2>=1.21.0",
     "python-agent-tools-core",
+    "python-idioms",
     "pyyaml>=6.0.5",
 ]
 
 [tool.uv.sources]
 python-agent-tools-core = { workspace = true }
+python-idioms = { workspace = true }
 
 [project.scripts]
 test-harness = "test_harness.cli:main"

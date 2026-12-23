@@ -1,37 +1,45 @@
 """Pin the peptalk plugin agent to its settings and to the docs server's tool names."""
 
+from dataclasses import dataclass
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 from python_docs_mcp.app import server
 
 from plugin.frontmatter import read_frontmatter
 
 if TYPE_CHECKING:
-    from pathlib import Path
-
-    from plugin.conftest import PluginInventory
     from plugin.frontmatter import Frontmatter
+    from plugin.manifests import PluginInventory
 
 
-def peptalk_setting_cases() -> pytest.MarkDecorator:
-    return pytest.mark.parametrize(
-        ('key', 'expected'),
-        [
-            pytest.param('name', 'peptalk', id='name'),
-            pytest.param('model', 'haiku', id='model'),
-            pytest.param('effort', 'high', id='effort'),
-            pytest.param('maxTurns', '20', id='max-turns'),
-        ],
-    )
+PLUGIN_ROOT = Path(__file__).parents[2]
+
+
+@dataclass(slots=True, kw_only=True, frozen=True)
+class SettingCase:
+    key: str
+    expected: str
+
+
+def read_peptalk_frontmatter() -> Frontmatter:
+    return read_frontmatter(PLUGIN_ROOT.joinpath('agents', 'peptalk.md'))
 
 
 class TestPeptalkAgent:
-    agent_path = ('agents', 'peptalk.md')
+    setting_cases = st.sampled_from((
+        SettingCase(key='name', expected='peptalk'),
+        SettingCase(key='model', expected='haiku'),
+        SettingCase(key='effort', expected='high'),
+        SettingCase(key='maxTurns', expected='20'),
+    ))
 
     @pytest.fixture
-    def frontmatter(self, repository_root: Path) -> Frontmatter:
-        return read_frontmatter(repository_root.joinpath(*self.agent_path))
+    def frontmatter(self) -> Frontmatter:
+        return read_peptalk_frontmatter()
 
     @pytest.fixture
     def tool_prefix(self, claude_plugin: PluginInventory) -> str:
@@ -39,9 +47,9 @@ class TestPeptalkAgent:
         server_name = next(iter(claude_plugin.docs_mcp.required_key('mcpServers')))
         return f'mcp__plugin_{plugin_name}_{server_name}__'
 
-    @peptalk_setting_cases()
-    def test_setting_is_pinned(self, frontmatter: Frontmatter, key: str, expected: str) -> None:
-        assert frontmatter.fields[key] == expected
+    @given(case=setting_cases)
+    def test_setting_is_pinned(self, *, case: SettingCase) -> None:
+        assert read_peptalk_frontmatter().fields[case.key] == case.expected
 
     def test_agent_declares_no_inline_mcp_servers(self, frontmatter: Frontmatter) -> None:
         assert 'mcpServers' not in frontmatter.fields, (

@@ -8,10 +8,10 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
-from hypothesis import example, given, settings
+from hypothesis import example, given
 from hypothesis import strategies as st
 
-from plugin.conftest import read_json_file
+from plugin.manifests import read_json_file
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping
@@ -80,6 +80,13 @@ async def run_command(
     )
 
 
+def create_failing_uv_environment(folder: Path, exit_code: int) -> dict[str, str]:
+    uv = folder.joinpath('uv')
+    uv.write_text(f'#!/bin/sh\nexit {exit_code}\n', encoding='utf-8')
+    uv.chmod(0o755)
+    return {**os.environ, 'PATH': os.pathsep.join((str(folder), os.environ['PATH']))}
+
+
 @dataclass(slots=True, kw_only=True, frozen=True)
 class HookSession:
     project_dir: Path
@@ -125,7 +132,6 @@ class TestHooksManifest:
         failed = {started: end for started, end in completed.items() if end != QUIET_END}
         assert failed == {}
 
-    @settings(deadline=None)
     @given(mode=unknown_modes)
     def test_unknown_mode_is_reported_without_blocking(
         self, tmp_path_factory: pytest.TempPathFactory, *, mode: str
@@ -136,17 +142,11 @@ class TestHooksManifest:
             exit_code=0, output='', errors=f'unknown hook mode: {mode!r}\n'
         )
 
-
-@settings(deadline=None)
-@given(exit_code=st.integers(min_value=1, max_value=255))
-@example(exit_code=2).via('uv exits 2 for its own failures, which blocks a tool call')
-def test_failing_uv_does_not_block_the_tool(
-    tmp_path_factory: pytest.TempPathFactory, *, exit_code: int
-) -> None:
-    folder = tmp_path_factory.mktemp('uv')
-    uv = folder.joinpath('uv')
-    uv.write_text(f'#!/bin/sh\nexit {exit_code}\n', encoding='utf-8')
-    uv.chmod(0o755)
-    environment = {**os.environ, 'PATH': os.pathsep.join((str(folder), os.environ['PATH']))}
-    completed = asyncio.run(run_command((str(LAUNCHER), 'shell'), b'{}', environment))
-    assert completed == QUIET_END
+    @given(exit_code=st.integers(min_value=1, max_value=255))
+    @example(exit_code=2).via('uv exits 2 for its own failures, which blocks a tool call')
+    def test_failing_uv_does_not_block_the_tool(
+        self, tmp_path_factory: pytest.TempPathFactory, *, exit_code: int
+    ) -> None:
+        environment = create_failing_uv_environment(tmp_path_factory.mktemp('uv'), exit_code)
+        completed = asyncio.run(run_command((str(LAUNCHER), 'shell'), b'{}', environment))
+        assert completed == QUIET_END

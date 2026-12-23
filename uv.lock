@@ -1479,6 +1479,7 @@ dependencies = [
     { name = "msgspec" },
     { name = "pygit2" },
     { name = "python-agent-tools-core" },
+    { name = "python-idioms" },
     { name = "pyyaml" },
 ]
 
@@ -1487,6 +1488,7 @@ requires-dist = [
     { name = "msgspec", specifier = ">=0.23.0" },
     { name = "pygit2", specifier = ">=1.21.0" },
     { name = "python-agent-tools-core", editable = "packages/core" },
+    { name = "python-idioms", editable = "packages/idioms" },
     { name = "pyyaml", specifier = ">=6.0.5" },
 ]
 

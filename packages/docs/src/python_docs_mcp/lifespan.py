@@ -3,7 +3,7 @@
 import os
 from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+from typing import TYPE_CHECKING
 
 import anyio
 
@@ -15,12 +15,17 @@ from python_docs_mcp.stores.disk_cache import NullInventoryStore, create_invento
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Generator, Mapping
-    from contextlib import AbstractContextManager
 
     import httpx2
     from mcp.server.mcpserver import MCPServer
 
-    from python_docs_mcp.core.interfaces import ClockInterface, InventoryStore
+    from python_docs_mcp.core.interfaces import (
+        ClockInterface,
+        ConfigProvider,
+        ConfigRegistry,
+        InventoryStore,
+        ServiceRegistry,
+    )
     from python_docs_mcp.services.documentation_service import DocumentationService
 
 
@@ -42,25 +47,6 @@ class ServerConfig:
 class ServerState:
     service: DocumentationService
     environment: Mapping[str, str]
-
-
-@runtime_checkable
-class ConfigProvider(Protocol):
-    def provide_config(self) -> ServerConfig: ...
-
-
-@runtime_checkable
-class ConfigRegistry(ConfigProvider, Protocol):
-    def override(self, provider: ConfigProvider) -> AbstractContextManager[None]: ...
-
-
-@runtime_checkable
-class ServiceRegistry(Protocol):
-    def attach(self, state: ServerState) -> AbstractContextManager[None]: ...
-
-    def get_state(self) -> ServerState | None: ...
-
-    def get_service(self) -> DocumentationService | None: ...
 
 
 @dataclass(frozen=True, slots=True, kw_only=True, eq=False)
@@ -102,7 +88,10 @@ class ServiceHolder:
 
     def get_service(self) -> DocumentationService | None:
         state = self.get_state()
-        return state.service if state else None
+        if not state:
+            return None
+
+        return state.service
 
     @contextmanager
     def attach(self, state: ServerState) -> Generator[None]:

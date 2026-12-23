@@ -1,9 +1,8 @@
 """Layered symbol matching: exact and segment-prefix hits, then labeled approximations."""
 
 from dataclasses import dataclass
-from enum import StrEnum, auto
 from itertools import chain
-from typing import TYPE_CHECKING, NamedTuple
+from typing import TYPE_CHECKING, Literal
 
 from rapidfuzz import fuzz, process, utils
 
@@ -16,10 +15,8 @@ if TYPE_CHECKING:
 SEGMENT_SEPARATORS = str.maketrans('._', '  ')
 
 
-class MatchTier(StrEnum):
-    EXACT = auto()
-    PREFIX = auto()
-    APPROXIMATE = auto()
+type MatchTier = Literal['exact', 'prefix', 'approximate']
+type SymbolRank = tuple[bool, bool, int, str]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -48,13 +45,6 @@ def create_match_options(settings: Settings) -> MatchOptions:
 class MatchResult:
     matches: list[SymbolMatch]
     truncated: bool = False
-
-
-class SymbolRank(NamedTuple):
-    not_exact_match: bool
-    not_prefix_match: bool
-    name_length: int
-    name: str
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -90,9 +80,9 @@ class NameRanker:
 
     def rank_name(self, name: str) -> SymbolRank:
         folded = name.casefold()
-        return SymbolRank(
-            folded != self.folded_query, not folded.startswith(self.folded_query), len(name), name
-        )
+        not_exact_match = folded != self.folded_query
+        not_prefix_match = not folded.startswith(self.folded_query)
+        return not_exact_match, not_prefix_match, len(name), name
 
 
 def prefixes_any(token: str, segments: tuple[str, ...]) -> bool:
@@ -141,7 +131,12 @@ def fuzzy_names(query: str, choices: Mapping[str, str], options: MatchOptions) -
 
 
 def member_text(name: str, scope: str) -> str:
-    return '.'.join(name.split('.')[scope.count('.') + 1 :])
+    depth = scope.count('.') + 1
+    parts = name.split('.', depth)
+    if len(parts) <= depth:
+        return ''
+
+    return parts[depth]
 
 
 def scoped_members(catalog: SymbolCatalog, scope: str) -> dict[str, str]:
@@ -154,17 +149,6 @@ def scoped_members(catalog: SymbolCatalog, scope: str) -> dict[str, str]:
     return {name: utils.default_process(member) for name, member in members if '.' not in member}
 
 
-def scoped_names(catalog: SymbolCatalog, query: str, options: MatchOptions) -> list[str]:
-    scope = next((scope for scope in dotted_scopes(query) if scope in catalog.namespaces), None)
-    if scope is None:
-        return []
-    return fuzzy_names(member_text(query, scope), scoped_members(catalog, scope), options)
-
-
-def approximate_names(catalog: SymbolCatalog, query: str, options: MatchOptions) -> list[str]:
-    return scoped_names(catalog, query, options) or fuzzy_names(query, catalog.fuzzy_keys, options)
-
-
 def symbol_match(catalog: SymbolCatalog, name: str, tier: MatchTier) -> SymbolMatch:
     symbol = catalog.index.symbols[name]
     return SymbolMatch(name=symbol.name, kind=symbol.kind, source_url=symbol.source_url, match=tier)
@@ -172,16 +156,34 @@ def symbol_match(catalog: SymbolCatalog, name: str, tier: MatchTier) -> SymbolMa
 
 def precise_tier(name: str, query: str) -> MatchTier:
     if name.casefold() == query.casefold():
-        return MatchTier.EXACT
-    return MatchTier.PREFIX
+        return 'exact'
+    return 'prefix'
 
 
-def match_symbols(catalog: SymbolCatalog, query: str, options: MatchOptions) -> MatchResult:
-    if names := precise_names(catalog, query):
-        precise = [symbol_match(catalog, name, precise_tier(name, query)) for name in names]
-        return MatchResult(matches=precise)
-    names = approximate_names(catalog, query, options)
-    approximate = [
-        symbol_match(catalog, name, MatchTier.APPROXIMATE) for name in names[: options.limit]
-    ]
-    return MatchResult(matches=approximate, truncated=len(names) > options.limit)
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SymbolMatcher:
+    catalog: SymbolCatalog
+    options: MatchOptions
+
+    def scoped_names(self, query: str) -> list[str]:
+        namespaces = self.catalog.namespaces
+        scope = next((scope for scope in dotted_scopes(query) if scope in namespaces), None)
+        if scope is None:
+            return []
+        members = scoped_members(self.catalog, scope)
+        return fuzzy_names(member_text(query, scope), members, self.options)
+
+    def approximate_names(self, query: str) -> list[str]:
+        return self.scoped_names(query) or fuzzy_names(query, self.catalog.fuzzy_keys, self.options)
+
+    def match_symbols(self, query: str) -> MatchResult:
+        if names := precise_names(self.catalog, query):
+            precise = [
+                symbol_match(self.catalog, name, precise_tier(name, query)) for name in names
+            ]
+            return MatchResult(matches=precise)
+        names = self.approximate_names(query)
+        approximate = [
+            symbol_match(self.catalog, name, 'approximate') for name in names[: self.options.limit]
+        ]
+        return MatchResult(matches=approximate, truncated=len(names) > self.options.limit)

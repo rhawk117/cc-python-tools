@@ -3,7 +3,8 @@
 Environment overrides use PYTHON_DOCS_<FIELD_NAME>; sizes are bytes.
 """
 
-from typing import Annotated, NamedTuple, Self
+from dataclasses import dataclass
+from typing import Annotated, Self
 
 from pydantic import (
     AllowInfNan,
@@ -14,8 +15,8 @@ from pydantic import (
     model_validator,
 )
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from python_agent_tools_core.exception import InvalidVersionError
-from python_agent_tools_core.version import PythonVersion, create_python_version
+from python_agent_tools_core.core.exception import InvalidVersionError
+from python_agent_tools_core.schemas.version import PythonVersion, create_python_version
 
 from python_docs_mcp.core.exception import CapacityError
 
@@ -28,16 +29,17 @@ PositiveCount = Annotated[int, Field(gt=0)]
 NonNegativeCount = Annotated[int, Field(ge=0)]
 
 
-class CapacityRule(NamedTuple):
+@dataclass(frozen=True, slots=True, kw_only=True)
+class CapacityRule:
     larger: str
     smaller: str
 
 
 CAPACITY_RULES = (
-    CapacityRule('page_cache_bytes', 'download_max_bytes'),
-    CapacityRule('section_cache_characters', 'download_max_bytes'),
-    CapacityRule('download_max_bytes', 'download_chunk_bytes'),
-    CapacityRule('http_max_connections', 'http_max_keepalive_connections'),
+    CapacityRule(larger='page_cache_bytes', smaller='download_max_bytes'),
+    CapacityRule(larger='section_cache_characters', smaller='download_max_bytes'),
+    CapacityRule(larger='download_max_bytes', smaller='download_chunk_bytes'),
+    CapacityRule(larger='http_max_connections', smaller='http_max_keepalive_connections'),
 )
 
 
@@ -83,7 +85,7 @@ class Settings(BaseSettings):
     @model_validator(mode='after')
     def validate_capacity(self) -> Self:
         if (broken := next(filter(self.breaks, CAPACITY_RULES), None)) is not None:
-            raise CapacityError(broken.larger, broken.smaller)
+            raise CapacityError(larger=broken.larger, smaller=broken.smaller)
         return self
 
     @model_validator(mode='after')
@@ -92,7 +94,7 @@ class Settings(BaseSettings):
         ceiling = PythonVersion(text=self.completion_ceiling_version)
         if floor.minor > ceiling.minor:
             larger = 'completion_ceiling_version'
-            raise CapacityError(larger, 'completion_floor_version')
+            raise CapacityError(larger=larger, smaller='completion_floor_version')
         return self
 
     def breaks(self, rule: CapacityRule) -> bool:

@@ -1,5 +1,6 @@
 """The python-docs-mcp server: the tools, the resource and the completions declared in one place."""
 
+from types import MappingProxyType
 from typing import TYPE_CHECKING
 from urllib.parse import quote
 
@@ -7,8 +8,8 @@ from mcp.server import mcpserver
 from mcp.server.mcpserver.exceptions import ResourceError
 from mcp.types import ToolAnnotations
 from pydantic import ValidationError
-from python_agent_tools_core.exception import InvalidVersionError
-from python_agent_tools_core.version import create_python_version
+from python_agent_tools_core.core.exception import InvalidVersionError
+from python_agent_tools_core.schemas.version import create_python_version
 
 from python_docs_mcp import resolve
 from python_docs_mcp.lifespan import ServerLifespan, ServerState
@@ -39,7 +40,7 @@ SERVER_INSTRUCTIONS = (
     ' Find exact names with search_python_docs, then read them with read_python_docs.'
 )
 READ_ONLY_REMOTE = ToolAnnotations(read_only_hint=True, idempotent_hint=True, open_world_hint=True)
-ALWAYS_LOAD = {'anthropic/alwaysLoad': True}
+ALWAYS_LOAD = MappingProxyType({'anthropic/alwaysLoad': True})
 
 
 def parse_resource_offset(text: str) -> int:
@@ -60,7 +61,7 @@ def create_server(*, settings: Settings | None = None) -> mcpserver.MCPServer[Se
 server = create_server()
 
 
-@server.tool(title='Search Python docs', annotations=READ_ONLY_REMOTE, meta=ALWAYS_LOAD)
+@server.tool(title='Search Python docs', annotations=READ_ONLY_REMOTE, meta=dict(ALWAYS_LOAD))
 async def search_python_docs(
     *,
     model_params: arguments.SearchArguments,
@@ -84,7 +85,7 @@ async def search_python_docs(
 @server.tool(
     title='Read Python docs',
     annotations=READ_ONLY_REMOTE,
-    meta=ALWAYS_LOAD,
+    meta=dict(ALWAYS_LOAD),
     structured_output=False,
 )
 async def read_python_docs(

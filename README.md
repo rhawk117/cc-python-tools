@@ -9,7 +9,7 @@ servers for standard library documentation and facts about your code.
 - [uv](https://docs.astral.sh/uv/), installed and on your `PATH`, and git. The plugin's tools
   require Python 3.14 or newer.
 - A project managed by uv: it has a `uv.lock`, a `uv.toml` or a `[tool.uv]` table. Elsewhere,
-  `worker-plan project`, which `implement`, `review-python`, `enforce-conventions` and
+  `worker-plan project`, which `implementation-loop`, `review-python`, `enforce-conventions` and
   `upgrade-tests` run first, stops them with this message:
 
 ```text
@@ -42,26 +42,35 @@ claude --plugin-dir PATH
 
 | Skill | What it does | Use it when |
 | --- | --- | --- |
-| `python-agent-tools:implement` | Plans a change in slices and dispatches worker agents to make it | A change spans several files or steps |
 | `python-agent-tools:design-contract` | Agrees public types, signatures and errors with you and writes them to a contract file, editing no code | Rules or expected failures must be settled before coding |
 | `python-agent-tools:review-python` | Reviews maintainability, writes a report with checked citations and plans the fixes you pick | You want a diff, a path or the project reviewed |
 | `python-agent-tools:enforce-conventions` | Finds breaches of the checkers and your instruction files and fixes the ones you pick | You want code or tests brought in line with house rules |
 | `python-agent-tools:upgrade-tests` | Plans and carries out a test suite upgrade in tiny slices, measured by mutation testing | A suite is slow, flaky, brittle or misses bugs |
 | `python-agent-tools:automate-task` | Turns a repeated task into one checked Python script with its own dependencies | You do something by hand again and again |
-| `python-agent-tools:python-design` | Design rules, templates and the `idiom-check` command | Writing, reviewing or refactoring Python |
-| `python-agent-tools:pytest-hypothesis` | Hypothesis-first testing rules and the `test-harness` command | Writing or judging pytest tests |
+
+Five more skills are for agents. They are not in the `/` menu; Claude loads them when a request
+fits, and the plugin's agents preload all but the first:
+
+| Skill | What it does | Claude loads it when |
+| --- | --- | --- |
+| `python-agent-tools:implementation-loop` | Plans a change in slices and dispatches worker agents to make it | A change spans several files or steps |
+| `python-agent-tools:tasteful-python` | Design rules, templates and the `idiom-check` command | Writing, reviewing or refactoring Python |
+| `python-agent-tools:property-based-testing` | Hypothesis-first testing rules and the `test-harness` command | Writing or judging pytest tests |
+| `python-agent-tools:python-facts` | How to use `collect_python_facts` and `map_python_calls` | Surveying a module or finding who uses a name |
+| `python-agent-tools:check-citations` | How to use `check_citations` | A report cites lines of Python code |
 
 ## How a change runs
 
-`implement` runs a recipe of stages and asks which ones to run:
+To start one, describe the change to Claude. `implementation-loop` runs a recipe of stages and
+asks which ones to run:
 
 1. **contract**: agree the public interface first.
-2. **build**: workers write the code, one slice each.
+2. **build**: workers write the code in their own git worktrees, a few slices each.
 3. **tests**: property tests for the code that was built.
 4. **review**: a maintainability review, with the findings you pick fixed.
 
-`implement`, `review-python`, `enforce-conventions`, `upgrade-tests` and `automate-task` also
-ask which conventions to follow. They ask on every run and never carry the answer over to the
+`implementation-loop`, `review-python`, `enforce-conventions`, `upgrade-tests` and `automate-task`
+also ask which conventions to follow. They ask on every run and never carry the answer over to the
 next one (`automate-task` outside a project uses `plugin` without asking):
 
 - `plugin-where-silent`: your project's instruction files decide wherever they speak, and the
@@ -88,11 +97,10 @@ Limits to know about:
 ## Agents
 
 - `peptalk`: answers standard library questions from the official documentation.
-- `python-reader`: answers one question about your code with `path:line` facts.
-- `python-reviewer`: judges those facts and returns maintainability findings.
-- `python-worker`: writes one scoped piece of Python and checks it.
-- `property-test-writer`: writes Hypothesis property tests for one module.
-- `test-rewriter`: makes one small change to one test file.
+- `snake-eyes`: answers one question about your code with `path:line` facts.
+- `guido-says`: reviews a scope for maintainability, sending `snake-eyes` for the facts it needs, and returns findings.
+- `pip-squeak`: writes scoped pieces of Python in a git worktree of its own and checks them.
+- `hypothetically`: writes Hypothesis property tests, or makes planned one-file test changes, in a git worktree of its own.
 
 ## MCP servers
 

@@ -2,6 +2,7 @@ import os
 import tomllib
 from fnmatch import fnmatch
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any
 
 import pytest
@@ -15,14 +16,21 @@ def resolve_hypothesis_profile() -> str:
     return os.getenv('HYPOTHESIS_PROFILE', default_value)
 
 
-settings.register_profile('dev', max_examples=50, print_blob=True)
+settings.register_profile('dev', max_examples=50, print_blob=True, deadline=None)
 settings.register_profile('ci', parent=settings.get_profile('ci'), max_examples=300)
 settings.register_profile('thorough', parent=settings.get_profile('ci'), max_examples=1000)
+settings.register_profile(
+    'nightly',
+    parent=settings.get_profile('ci'),
+    max_examples=10_000,
+    stateful_step_count=200,
+    derandomize=False,
+)
 settings.load_profile(resolve_hypothesis_profile())
 
 TIER_DEPTH = 2
 CORE_TIER_NAMES = frozenset({'unit', 'integration', 'smoke'})
-TIER_NAMES_BY_TREE = {
+TIER_NAMES_BY_TREE = MappingProxyType({
     'core': CORE_TIER_NAMES,
     'docs': CORE_TIER_NAMES | {'e2e'},
     'facts': CORE_TIER_NAMES | {'e2e'},
@@ -30,11 +38,11 @@ TIER_NAMES_BY_TREE = {
     'hooks': CORE_TIER_NAMES,
     'idioms': CORE_TIER_NAMES,
     'orchestration': CORE_TIER_NAMES,
-}
+})
 
 
 def get_relative_parts(root: Path, path: Path, tree: str) -> tuple[str, ...]:
-    return path.relative_to(root.joinpath('tests', tree), walk_up=True).parts
+    return path.relative_to(root.joinpath('packages', tree, 'tests'), walk_up=True).parts
 
 
 def get_tier_tree(root: Path, path: Path) -> tuple[str, tuple[str, ...]] | None:
@@ -64,7 +72,7 @@ def pytest_collect_file(file_path: Path, parent: pytest.Collector) -> None:
     tree = located[0]
     tiers = ', '.join(sorted(TIER_NAMES_BY_TREE[tree]))
     message = (
-        f'{file_path} is not under tests/{tree}/<concept>/<tier>/, '
+        f'{file_path} is not under packages/{tree}/tests/<concept>/<tier>/, '
         f'where the tier is one of the directories {tiers}'
     )
     raise pytest.UsageError(message)

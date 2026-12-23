@@ -1,0 +1,28 @@
+# Copy to the repository root as .property-tests.yaml. Every key is optional.
+
+tests:
+  include: ['tests/**/*.py', '**/test_*.py', '**/conftest.py']
+  # .gitignore patterns the walk skips on top of the project's .gitignore files, which can
+  # bring one back with a ! pattern.
+  prune: ['.*/', '__pycache__/']
+
+# Test modules must sit under a folder with one of these names. Empty: no check.
+tiers: [unit, integration, smoke, e2e]
+
+# Glob patterns, relative to the repository root, of test modules that need no tier folder.
+tier_exempt: []
+
+# Packages of shared helpers that the root conftest.py must register for assertion rewriting.
+testkit_packages: []
+
+# Hypothesis profiles the root conftest.py must register.
+required_profiles: [dev, ci]
+
+rules:
+  disable: []
+  severity: {}
+
+mutation:
+  command: [uv, run, pytest]
+  hypothesis_profile: dev
+  timeout_seconds: 120

@@ -2,6 +2,7 @@
 
 import asyncio
 import os
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -9,11 +10,11 @@ from typing import TYPE_CHECKING, Literal
 
 import msgspec
 import pytest
+from hypothesis import example, given
+from hypothesis import strategies as st
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
-
-    from _pytest.mark import ParameterSet
+    from collections.abc import Generator, Iterator
 
 type HookEvent = Literal['PreToolUse', 'PostToolUse']
 type ToolName = Literal['Write', 'Edit', 'Read']
@@ -104,43 +105,32 @@ class HookHarness:
 
 @dataclass(slots=True, kw_only=True, frozen=True)
 class DiagnoseCase:
-    name: str
     filename: str
     source: str
     reported: tuple[str, ...]
-    marks: tuple[pytest.MarkDecorator, ...] = ()
-
-    @property
-    def param(self) -> ParameterSet:
-        return pytest.param(self, id=self.name, marks=self.marks)
 
 
-def diagnose_hook_cases() -> pytest.MarkDecorator:
-    broken = DiagnoseCase(
-        name='lint-and-type-errors',
-        filename='broken.py',
-        source='import os\n\n\ndef f(x: int) -> int:\n    return x + "a"\n',
-        reported=('unused-import', 'unsupported-operator'),
-    )
-    clean = DiagnoseCase(name='clean', filename='clean.py', source='x = 1\n', reported=())
-    not_python = DiagnoseCase(
-        name='not-python', filename='notes.md', source='import os\n', reported=()
-    )
-    return pytest.mark.parametrize('case', [broken.param, clean.param, not_python.param])
-
-
-@pytest.fixture
+@pytest.fixture(scope='module')
 def harness(pytestconfig: pytest.Config) -> HookHarness:
     return HookHarness(project=pytestconfig.rootpath)
+
+
+def write_module(folder: str, filename: str, source: str) -> Path:
+    path = Path(folder, filename)
+    path.write_text(source, encoding='utf-8')
+    return path
 
 
 @pytest.mark.integration
 class TestShippedHooks:
     @pytest.fixture
     def module(self, tmp_path: Path) -> Path:
-        path = tmp_path.joinpath('module.py')
-        path.write_text('x=1\n', encoding='utf-8')
-        return path
+        return write_module(str(tmp_path), 'module.py', 'x=1\n')
+
+    @pytest.fixture
+    def project_module(self, harness: HookHarness) -> Iterator[Path]:
+        with TemporaryDirectory(dir=harness.project) as folder:
+            yield write_module(folder, 'module.py', 'x=1\n')
 
     def test_write_hooks_start_the_shipped_launcher(self, harness: HookHarness) -> None:
         asking = harness.get_only_command('PreToolUse', 'Edit')
@@ -148,13 +138,13 @@ class TestShippedHooks:
         assert asking == DeclaredCommand(command=SHIPPED_LAUNCHER, args=('suppressions',))
         assert formatting == DeclaredCommand(command=SHIPPED_LAUNCHER, args=('format',))
 
-    def test_written_python_file_is_formatted(self, harness: HookHarness) -> None:
-        with TemporaryDirectory(dir=harness.project) as folder:
-            module = Path(folder, 'module.py')
-            module.write_text('x=1\n', encoding='utf-8')
-            reply = harness.run_hook('PostToolUse', 'Write', ToolInput(file_path=str(module)))
-            assert reply.additional_context == 'This file was automatically formatted.'
-            assert module.read_text(encoding='utf-8') == 'x = 1\n'
+    def test_written_python_file_is_formatted(
+        self, harness: HookHarness, project_module: Path
+    ) -> None:
+        change = ToolInput(file_path=str(project_module))
+        reply = harness.run_hook('PostToolUse', 'Write', change)
+        assert reply.additional_context == 'This file was automatically formatted.'
+        assert project_module.read_text(encoding='utf-8') == 'x = 1\n'
 
     def test_added_suppression_asks(self, harness: HookHarness, module: Path) -> None:
         change = ToolInput(file_path=str(module), old_string='x=1', new_string=SUPPRESSED_LINE)
@@ -169,27 +159,40 @@ class TestShippedHooks:
 @pytest.mark.integration
 class TestDiagnoseHook:
     candidates = ('unused-import', 'unsupported-operator')
+    not_python = DiagnoseCase(filename='notes.md', source='import os\n', reported=())
+    cases = st.sampled_from((
+        DiagnoseCase(
+            filename='broken.py',
+            source='import os\n\n\ndef f(x: int) -> int:\n    return x + "a"\n',
+            reported=candidates,
+        ),
+        DiagnoseCase(filename='clean.py', source='x = 1\n', reported=()),
+        not_python,
+    ))
 
-    @pytest.fixture
-    def inspected(self, case: DiagnoseCase, tmp_path: Path) -> Path:
-        path = tmp_path.joinpath(case.filename)
-        path.write_text(case.source, encoding='utf-8')
-        return path
+    @contextmanager
+    def open_inspected(self, case: DiagnoseCase) -> Generator[Path]:
+        with TemporaryDirectory() as folder:
+            yield write_module(folder, case.filename, case.source)
 
     def find_reported(self, reply: SpecificOutput) -> tuple[str, ...]:
         context = reply.additional_context or ''
         return tuple(code for code in self.candidates if code in context)
 
-    @diagnose_hook_cases()
+    @given(case=cases)
+    @example(case=not_python).via('not-python')
     def test_reports_ruff_and_ty_findings(
-        self, harness: HookHarness, inspected: Path, case: DiagnoseCase
+        self, harness: HookHarness, *, case: DiagnoseCase
     ) -> None:
-        reply = harness.run_hook('PostToolUse', 'Read', ToolInput(file_path=str(inspected)))
-        assert self.find_reported(reply) == case.reported
+        with self.open_inspected(case) as inspected:
+            reply = harness.run_hook('PostToolUse', 'Read', ToolInput(file_path=str(inspected)))
+            assert self.find_reported(reply) == case.reported
 
-    @diagnose_hook_cases()
+    @given(case=cases)
+    @example(case=not_python).via('not-python')
     def test_leaves_the_inspected_file_unchanged(
-        self, harness: HookHarness, inspected: Path, case: DiagnoseCase
+        self, harness: HookHarness, *, case: DiagnoseCase
     ) -> None:
-        harness.run_hook('PostToolUse', 'Read', ToolInput(file_path=str(inspected)))
-        assert inspected.read_text(encoding='utf-8') == case.source
+        with self.open_inspected(case) as inspected:
+            harness.run_hook('PostToolUse', 'Read', ToolInput(file_path=str(inspected)))
+            assert inspected.read_text(encoding='utf-8') == case.source

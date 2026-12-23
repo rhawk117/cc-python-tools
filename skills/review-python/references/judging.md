@@ -22,7 +22,7 @@ Repeated instances of one design problem are one finding that lists every locati
 
 ## Severity
 
-Use the four levels as `agents/python-reviewer.md` defines them:
+Use the four levels as `agents/guido-says.md` defines them:
 
 - critical: breaks the contract or a behaviour;
 - high: will break the next change;
@@ -33,9 +33,9 @@ Record critical and high as `--severity error`, and medium and low as `--severit
 
 ## How the conventions choice changes the judgment
 
-- `plugin-where-silent`: the project's instruction files decide wherever they speak. This plugin's python-design rules decide only where the project is silent, and a project rule always beats a plugin rule.
+- `plugin-where-silent`: the project's instruction files decide wherever they speak. This plugin's tasteful-python rules decide only where the project is silent, and a project rule always beats a plugin rule.
 - `project`: the project's instruction files and existing patterns decide style. A maintainability problem still counts without a written rule behind it: one behaviour that must change in several places, mixed concerns, or a contract difference. This plugin's rules are never the reason for a finding, and never set the shape of its fix.
-- `plugin`: this plugin's python-design rules decide. The instruction files are read for facts but do not set the bar.
+- `plugin`: this plugin's tasteful-python rules decide. The instruction files are read for facts but do not set the bar.
 
 ## The contract
 

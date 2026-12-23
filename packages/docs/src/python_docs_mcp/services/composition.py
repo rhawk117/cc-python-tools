@@ -20,7 +20,7 @@ if TYPE_CHECKING:
 
     import httpx2
     from anyio.abc import TaskGroup
-    from python_agent_tools_core.version import PythonVersion
+    from python_agent_tools_core.schemas.version import PythonVersion
 
     from python_docs_mcp.core.interfaces import ClockInterface, InventoryStore, Loader
     from python_docs_mcp.schemas.domain_types import DocumentationUrl
@@ -36,7 +36,7 @@ class LoaderEnvironment:
     clock: ClockInterface
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class PageFetcher:
     source: DocumentationSource
 
@@ -44,7 +44,7 @@ class PageFetcher:
         return await self.source.fetch(url)
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class CatalogFetcher:
     loader: CatalogLoader
 
@@ -117,14 +117,16 @@ def compose_service(
 ) -> DocumentationService:
     board = ProgressBoard()
     source = documentation_source(client, environment, board)
-    pages = cached_loader(PageFetcher(source), page_cache(environment), environment)
+    pages = cached_loader(PageFetcher(source=source), page_cache(environment), environment)
     parsers = anyio.CapacityLimiter(environment.settings.parse_concurrency)
     loader = CatalogLoader(
         source=source, store=environment.store, parsers=parsers, settings=environment.settings
     )
     sections = SectionLoader(pages=pages, parsers=parsers)
     return DocumentationService(
-        catalogs=cached_loader(CatalogFetcher(loader), catalog_cache(environment), environment),
+        catalogs=cached_loader(
+            CatalogFetcher(loader=loader), catalog_cache(environment), environment
+        ),
         sections=cached_loader(sections, section_cache(environment), environment),
         settings=environment.settings,
         loader=loader,
