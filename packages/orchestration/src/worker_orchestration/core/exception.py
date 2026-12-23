@@ -10,7 +10,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterable
     from pathlib import Path
 
-    from worker_orchestration.schemas.plans import AgentName
+    from worker_orchestration.schemas.plans import AgentName, ConventionChoice
 
 
 class OrchestrationError(PythonAgentToolsError):
@@ -169,3 +169,55 @@ class UnknownSliceError(OrchestrationError):
     def __init__(self, *, slice_name: str) -> None:
         self.slice_name = slice_name
         super().__init__(f'the plan has no slice named {slice_name}')
+
+
+class ConventionsChangedError(OrchestrationError):
+    def __init__(self, *, recorded: ConventionChoice, requested: ConventionChoice) -> None:
+        self.recorded = recorded
+        self.requested = requested
+        super().__init__(
+            f'the findings were recorded with --conventions {recorded}, not {requested}; '
+            f'pass --conventions {recorded}, or --fresh to start over'
+        )
+
+
+class MissingBaselineCommitError(OrchestrationError):
+    def __init__(self, *, commit: str) -> None:
+        self.commit = commit
+        super().__init__(
+            f'the baseline commit {commit} is not in the repository; run `worker-plan start` again'
+        )
+
+
+class CommandTimeoutError(OrchestrationError):
+    def __init__(self, *, command: str, seconds: float) -> None:
+        self.command = command
+        self.seconds = seconds
+        super().__init__(
+            f'{command!r} ran longer than {seconds:g} seconds; run it again or raise --timeout'
+        )
+
+
+class UnrunnableCommandError(OrchestrationError):
+    def __init__(self, *, command: str, exit_code: int) -> None:
+        self.command = command
+        self.exit_code = exit_code
+        super().__init__(
+            f'the shell could not run {command!r}, exit code {exit_code}; '
+            'correct the command in the plan'
+        )
+
+
+class UnstableCommandError(OrchestrationError):
+    def __init__(self, *, command: str) -> None:
+        self.command = command
+        super().__init__(
+            f'{command!r} gave different results in two runs; '
+            'make its output stable or remove it from the plan'
+        )
+
+
+class UnrecordedCommandError(OrchestrationError):
+    def __init__(self, *, command: str) -> None:
+        self.command = command
+        super().__init__(f'{command!r} has no recorded output; run `worker-plan start` again')

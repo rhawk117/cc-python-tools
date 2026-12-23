@@ -1,10 +1,10 @@
 """Numbered findings from both checkers, the instruction files and reviewers.
 
 Numbers are given once, in scan order, and never reused, so a number the user picked
-names the same finding after findings are added or set aside. `subjects` names the
-tests, classes or functions a finding is about, for planners that act on them by name.
-A `review` finding holds the smell in `rule`, the evidence in `matched` and the suggested
-change in `write`.
+names the same finding after findings are added, set aside or dropped by a rescan.
+`subjects` names the tests, classes or functions a finding is about, for planners that act
+on them by name. A `review` finding holds the smell in `rule`, the evidence in `matched` and
+the suggested change in `write`.
 """
 
 from collections.abc import Sequence
@@ -84,6 +84,7 @@ class FindingsRecord(FrozenStruct, frozen=True):
     findings: Sequence[Finding] = ()
     picked: Sequence[int] = ()
     conventions: ConventionChoice | None = None
+    last_number: int = 0
 
     @property
     def numbers(self) -> frozenset[int]:
@@ -103,8 +104,9 @@ class FindingsRecord(FrozenStruct, frozen=True):
         return sorted(self.instruction_files.items())
 
     def add_draft(self, draft: FindingDraft) -> FindingsRecord:
-        finding = number_finding(draft, max(self.numbers, default=0) + 1)
-        return msgspec.structs.replace(self, findings=(*self.findings, finding))
+        number = max(self.last_number, *self.numbers, 0) + 1
+        findings = (*self.findings, number_finding(draft, number))
+        return msgspec.structs.replace(self, findings=findings, last_number=number)
 
     def get_unknown_numbers_problem(self, numbers: Iterable[int]) -> UnknownFindingError | None:
         unknown_numbers = set(numbers).difference(self.numbers)
@@ -123,3 +125,10 @@ class FindingsRecord(FrozenStruct, frozen=True):
     def mark_picked(self, findings: Iterable[Finding]) -> FindingsRecord:
         picked = tuple(sorted(finding.number for finding in findings))
         return msgspec.structs.replace(self, picked=picked)
+
+
+class MergedScan(FrozenStruct, frozen=True):
+    record: FindingsRecord
+    kept: Sequence[int]
+    added: Sequence[int]
+    dropped: Sequence[int]

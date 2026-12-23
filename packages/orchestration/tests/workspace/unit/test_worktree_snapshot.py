@@ -4,6 +4,7 @@ from worker_orchestration.schemas.snapshot import DELETED, WorktreeSnapshot
 
 snapshots = st.builds(
     WorktreeSnapshot,
+    commit=st.sampled_from(('5e6f', None)),
     files=st.dictionaries(
         st.sampled_from(('a.py', 'b.py', 'c.py', 'd.py')),
         st.sampled_from(('1a2b', '3c4d', DELETED)),

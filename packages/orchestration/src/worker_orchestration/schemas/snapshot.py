@@ -3,7 +3,8 @@
 A snapshot maps each path git reports as changed or untracked to the blob id of its
 content, or to `deleted`. A path absent from a snapshot matches HEAD, so comparing two
 snapshots finds edits to files that were already dirty as well as files that became
-dirty or were restored.
+dirty or were restored. `commit` names the HEAD the snapshot was taken on, and is None in
+a repository with no commit yet.
 """
 
 from typing import TYPE_CHECKING
@@ -27,6 +28,7 @@ def describe_content(path: Path) -> str:
 
 
 class WorktreeSnapshot(FrozenStruct, frozen=True):
+    commit: str | None
     files: dict[str, str] = msgspec.field(default_factory=dict)
 
     def find_changed_paths(self, later: WorktreeSnapshot) -> set[str]:

@@ -58,6 +58,10 @@ class BriefWriter:
         return [
             self.describe_conventions(),
             describe_list('Check commands', self.plan.check_commands),
+            describe_list(
+                'Repository tests, run these as well, whatever files changed',
+                self.plan.repository_tests,
+            ),
             self.describe_stages(),
             self.describe_contract(),
         ]
@@ -74,6 +78,9 @@ class BriefWriter:
 
     def render_implementation_brief(self, work_slice: WorkSlice) -> str:
         files = ', '.join(work_slice.files)
+        behavior_commands = describe_list(
+            'Behavior commands, their output must not change', self.plan.behavior_commands
+        )
         return '\n\n'.join(
             filter(
                 None,
@@ -81,6 +88,7 @@ class BriefWriter:
                     f'Part of: {self.plan.goal}',
                     f'Files: {files}. Change only these and new files named here.',
                     *self.describe_shared_sections(work_slice),
+                    behavior_commands,
                 ],
             )
         )

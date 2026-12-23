@@ -61,12 +61,14 @@ class GitWorkspace:
     def take_snapshot(self) -> WorktreeSnapshot:
         changed_paths = self.repository.status(untracked_files='all')
         tool_paths = PurePosixPath(STATE_FOLDER_NAME)
+        commit = None if self.repository.head_is_unborn else str(self.repository.head.target)
         return WorktreeSnapshot(
+            commit=commit,
             files={
                 path: describe_content(self.root.joinpath(path))
                 for path in changed_paths
                 if not PurePosixPath(path).is_relative_to(tool_paths)
-            }
+            },
         )
 
     def list_changed_python_files(self, base: str) -> list[Path] | MissingPathError:
