@@ -14,8 +14,9 @@ plan      write the work plan for the picked findings; --files-per-slice caps th
 verify    rescan the picked findings' files: what is fixed, what remains, what is new,
           and record the fixed ones
 
-State lives in .python-agent-tools/ at the repository root. Exit codes: 0 done, 1
-findings remain open (scan, verify), 2 the command could not run.
+State lives in .python-agent-tools/ at the repository root. Every command follows the files
+git sees as renamed since the record was saved, so a moved file keeps its findings. Exit
+codes: 0 done, 1 findings remain open (scan, verify), 2 the command could not run.
 """
 
 import argparse

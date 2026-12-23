@@ -3,7 +3,8 @@
 check        validate the plan and print the waves it runs in
 start        check the plan, run its behavior commands twice and record their output,
              the definitions of the Python files and the working tree as the baseline
-brief        print the briefs of one or more slices, ready to hand to worker agents
+brief        print the briefs of one or more slices, ready to hand to worker agents, with
+             the findings already fixed in each slice's files
 scope        list the files changed since start, committed or not: in the slice, in
              other slices, and outside the plan
 behavior     run the behavior commands again and compare their output with the baseline
