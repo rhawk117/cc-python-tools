@@ -35,7 +35,7 @@ class TestSnapshots:
         sample.write_files({'src/demo/urls.py': 'FIRST = True\n'})
         baseline = workspace.take_snapshot()
         sample.write_files({'src/demo/urls.py': 'SECOND = True\n'})
-        assert baseline.find_changed_paths(workspace.take_snapshot()) == {'src/demo/urls.py'}
+        assert workspace.find_changes_since(baseline) == {'src/demo/urls.py'}
 
     def test_the_state_folder_stays_out_of_snapshots(self, workspace: GitWorkspace) -> None:
         workspace.state_folder.write_document(WorktreeSnapshot(commit=None), 'baseline.json')
