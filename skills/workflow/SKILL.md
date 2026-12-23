@@ -45,8 +45,9 @@ Decide from the task, before any dialog:
 | brings existing code in line with conventions or checker findings | `python-agent-tools:enforce-conventions` |
 | judges code, with fixes only for what the user picks | `python-agent-tools:review-python` |
 | settles an interface without building it | `python-agent-tools:design-contract` |
+| moves the project to a newer Python version | `/python-agent-tools:upgrade-python VERSION`, which only the user can start |
 
-For every row but the first, say in one line which skill you picked and why, then call it with the task as the user wrote it. It asks its own opening questions, so ask none here. A depth the user named goes along: for `upgrade-tests`, Light is Quick, Standard is Standard and Heavy is Deep. Follow that skill to the end of its own report, then do step 4 with its stages in place of the depth's.
+For the last row, give the user that command with their version filled in, and stop: you cannot call that skill. For every other row but the first, say in one line which skill you picked and why, then call it with the task as the user wrote it. It asks its own opening questions, so ask none here. A depth the user named goes along: for `upgrade-tests`, Light is Quick, Standard is Standard and Heavy is Deep. Follow that skill to the end of its own report, then do step 4 with its stages in place of the depth's.
 
 When the task holds two of these, say the order you will run them in, and finish one before you open the next. When two rows fit equally well, ask which one with AskUserQuestion.
 

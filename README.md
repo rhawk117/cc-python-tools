@@ -9,8 +9,8 @@ servers for standard library documentation and facts about your code.
 - [uv](https://docs.astral.sh/uv/), installed and on your `PATH`, and git. The plugin's tools
   require Python 3.14 or newer.
 - A project managed by uv: it has a `uv.lock`, a `uv.toml` or a `[tool.uv]` table. Elsewhere,
-  `worker-plan project`, which `implementation-loop`, `review-python`, `enforce-conventions` and
-  `upgrade-tests` run first, stops them with this message:
+  `worker-plan project`, which `implementation-loop`, `review-python`, `enforce-conventions`,
+  `upgrade-tests` and `upgrade-python` run first, stops them with this message:
 
 ```text
 worker-plan: only uv projects are supported: <root> has no uv.lock, uv.toml or [tool.uv] table; run `uv lock` there to create uv.lock
@@ -26,7 +26,7 @@ given, then `project folder: FOLDER`, the check commands and the check kinds the
 
 Supported platforms: Linux and macOS. The plugin was tested on Linux only; no run was made on
 macOS or on Windows. The hooks and the commands (`worker-plan`, `conventions`, `suite-audit`,
-`idiom-check` and `test-harness`) are started by POSIX shell scripts, so they do not run on
+`idiom-check`, `test-harness` and `python-upgrade`) are started by POSIX shell scripts, so they do not run on
 Windows. The script checker and the scripts `automate-task` generates start through `uv run`
 instead. The checker has a branch for Windows, which was never run there.
 
@@ -47,6 +47,7 @@ claude --plugin-dir PATH
 | `python-agent-tools:review-python` | Reviews maintainability, writes a report with checked citations and plans the fixes you pick | You want a diff, a path or the project reviewed |
 | `python-agent-tools:enforce-conventions` | Finds breaches of the checkers and your instruction files and fixes the ones you pick | You want code or tests brought in line with house rules |
 | `python-agent-tools:upgrade-tests` | Plans and carries out a test suite upgrade in tiny slices, measured by mutation testing | A suite is slow, flaky, brittle or misses bugs |
+| `python-agent-tools:upgrade-python` | Moves a project to a newer Python: checks every package first, asks about the free-threaded build, maps what each version changed onto your code and applies what you approve | You want a newer Python version, one step or several at once. Only you can start it, by name |
 | `python-agent-tools:automate-task` | Turns a repeated task into one checked Python script with its own dependencies | You do something by hand again and again |
 
 Five more skills are for agents. They are not in the `/` menu; Claude loads them when a request
@@ -71,8 +72,8 @@ without it, `implementation-loop` asks which ones to run:
 3. **tests**: property tests for the code that was built.
 4. **review**: a maintainability review, with the findings you pick fixed.
 
-`implementation-loop`, `review-python`, `enforce-conventions`, `upgrade-tests` and `automate-task`
-also ask which conventions to follow. They ask on every run and never carry the answer over to the
+`implementation-loop`, `review-python`, `enforce-conventions`, `upgrade-tests`, `upgrade-python`
+and `automate-task` also ask which conventions to follow. They ask on every run and never carry the answer over to the
 next one (`automate-task` outside a project uses `plugin` without asking):
 
 - `plugin-where-silent`: your project's instruction files decide wherever they speak, and the
