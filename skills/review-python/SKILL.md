@@ -62,7 +62,7 @@ Take the contract file from the request, the calling stage or the user, the same
 
 ## 4. Scan
 
-Run `conventions scan [PATHS] [--base REF] --conventions CHOICE` before the first `add`, so the record knows the scope and which files are tests. Exit 1 only means findings are open. The record keeps what earlier runs judged, so findings outside this scope can show in the report: name them apart. When a findings record exists under another conventions choice, `scan` exits 2 and names the recorded one. `--fresh` starts over and drops every recorded judgment, so ask the user before you use it.
+Run `conventions scan [PATHS] [--base REF] --conventions CHOICE` before the first `add`, so the record knows the scope and which files are tests. Exit 1 only means findings are open. The record keeps what earlier runs judged, so findings outside this scope can show in the report: name them apart. Fixed findings are only counted. When a findings record exists under another conventions choice, `scan` exits 2 and names the recorded one. `--fresh` starts over and drops every recorded judgment, so ask the user before you use it.
 
 ## 5. Readers
 
@@ -92,7 +92,7 @@ Run `conventions report` and show its output unchanged. Then ask with AskUserQue
    - `check_commands`: the commands `worker-plan project` printed in step 1, each written as `cd 'FOLDER' && COMMAND` when its `project folder:` line names a folder other than the repository root, because workers start at the repository root. When it printed none, leave the key out and tell the user that the plan has no check commands;
    - `stages`: follows the slices, `[build]` for `pip-squeak` slices, `[tests]` for test slices, `[build, tests]` for both;
    - `contract_file`: the contract path, only when there is a contract;
-   - `repository_tests` and `behavior_commands`: only when the fixes call for them, as the recipe describes.
+   - `setup_commands`, `repository_tests` and `behavior_commands`: only when the fixes call for them, as the recipe describes.
 4. Run `worker-plan check` and fix each problem it names until it passes.
 5. Hand the plan to `python-agent-tools:implementation-loop`, which starts at its build stage. Do not dispatch workers from this skill.
 

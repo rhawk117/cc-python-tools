@@ -32,8 +32,8 @@ This skill edits no project code itself: Write is for files under `.python-agent
 | Agent | Takes | Returns |
 | --- | --- | --- |
 | `python-agent-tools:snake-eyes` | one question about the code | facts with `path:line`; edits nothing |
-| `python-agent-tools:pip-squeak` | one implementation slice: the files, the behavior, how to tell it is done | the change, proved with the plan's check commands, and idiom-check when the plugin's rules apply |
-| `python-agent-tools:hypothetically` | one source module and its tests | the tests, proved with the plan's check commands, test-harness check when the plugin's rules apply, and a mutation run against the module |
+| `python-agent-tools:pip-squeak` | two or three implementation slices, each with its files, the behavior and how to tell it is done | the change, uncommitted in a worktree of its own, proved with the plan's check commands, and idiom-check when the plugin's rules apply |
+| `python-agent-tools:hypothetically` | two or three test slices, each with one source module and its tests | the tests, uncommitted in a worktree of its own, proved with the plan's check commands, test-harness check when the plugin's rules apply, and a mutation run against the module |
 
 When another skill hands over a plan, start at `${CLAUDE_PLUGIN_ROOT}/skills/agents/implementation-loop/references/recipe.md` under `## Enter at build` and ask nothing the plan already holds.
 
@@ -46,7 +46,7 @@ This plugin's `bin/` tools are on the Bash tool's PATH while the plugin is enabl
 | `worker-plan project` | prints the project's tools and check commands; exit 2 when the project is not uv |
 | `worker-plan check` | validates the plan and prints its waves; exit 1 lists every problem by slice |
 | `worker-plan start [--timeout SECONDS]` | checks the plan and records the baseline: the working tree, the definitions of the Python code and the output of the plan's `behavior_commands` |
-| `worker-plan brief SLICE` | prints the slice's brief, to hand to the worker unchanged |
+| `worker-plan brief SLICE...` | prints the briefs of one worker's slices, with the base commit and the setup commands, to hand to the worker unchanged |
 | `worker-plan scope [--slice SLICE]` | lists files changed since `start`, committed or not: in the slice, in other slices, outside the plan; exit 1 when anything is outside |
 | `worker-plan behavior [--timeout SECONDS]` | runs the `behavior_commands` again and prints a diff for each whose output changed; exit 1 when one did |
 | `worker-plan definitions` | lists the functions, classes and other top-level code that moved, changed, went or appeared since `start`; exit 1 when anything did more than move |

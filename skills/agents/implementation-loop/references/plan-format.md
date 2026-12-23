@@ -18,12 +18,13 @@
 | `slices[].after` | no | names of slices that must finish first |
 | `conventions` | no | top level: `project`, `plugin` or `plugin-where-silent`, the conventions this run follows; the recipe asks it each run |
 | `check_commands` | no | top level: the project's check commands, one shell command per entry, as `worker-plan project` printed them; when its `project folder:` line names a folder other than the repository root, write each as `cd 'FOLDER' && COMMAND`, because workers start at the repository root; the final verify runs them |
+| `setup_commands` | no | top level: what a fresh checkout needs before the checks run, such as `uv sync --all-packages`; every worker runs them once in its worktree |
 | `repository_tests` | no | top level: test commands that cover the whole repository; every brief tells its worker to run them, whatever files changed |
 | `behavior_commands` | no | top level: commands whose stdout and exit code the plan must not change; `worker-plan start` records them, `worker-plan behavior` compares them, and every `pip-squeak` brief lists them |
 | `stages` | no | top level: the stages the run agreed to, from `contract`, `build`, `tests` and `review` |
 | `contract_file` | no | top level: the contract file the contract stage wrote, such as `.python-agent-tools/contracts/NAME.md`; the slices' `behavior` follows its declarations |
 
-The implementation-loop recipe sets `conventions`, `check_commands` and `stages` and sets `contract_file` when the contract stage runs. It adds `repository_tests` and `behavior_commands` when the change calls for them. `references/recipe.md` says which stage reads and writes which file.
+The implementation-loop recipe sets `conventions`, `check_commands` and `stages` and sets `contract_file` when the contract stage runs. It adds `setup_commands`, `repository_tests` and `behavior_commands` when the change calls for them. `references/recipe.md` says which stage reads and writes which file.
 
 ```yaml
 goal: Store uploads in batches, one transaction per batch.
@@ -32,6 +33,8 @@ check_commands:
   - uv run ruff check
   - uv run ty check
   - uv run pytest -q
+setup_commands:
+  - uv sync --all-packages
 repository_tests:
   - uv run pytest -q tests/repository
 behavior_commands:

@@ -13,6 +13,7 @@ A slice is the smallest change a worker can finish and prove on its own. Workers
 - Contracts first. A slice that adds a Protocol, a value type or an options object runs before every slice that consumes it, and those consumers name it under `reuse`.
 - One writer per file at a time. Two slices may change the same file only when one runs `after` the other; `worker-plan check` reports any that do not.
 - Tests after code. A `hypothetically` slice runs after every slice that changes its module; otherwise its mutation run measures code that is about to change.
+- A slice is not a worker. Two or three related slices go to one worker, which does them in order, so cut by behavior and leave the grouping to `### Dispatch` in `recipe.md`.
 - Independent slices sit in the same wave. Do not add `after` for ordering that only feels tidy: it costs a wave.
 
 ## Writing a slice
