@@ -89,13 +89,13 @@ A brief does not expand `${CLAUDE_SKILL_DIR}`. Write the absolute path of this s
 
 Run `worker-plan check`, fix every problem it reports, and show the user the slice's files and its done check. The brief accepted in step 5 is the approval of this one-slice plan. Then follow `${CLAUDE_PLUGIN_ROOT}/skills/agents/implementation-loop/references/recipe.md` from `## Enter at build`. The contract stage is already done, so the recipe starts at build.
 
-**No git repository.** When step 2 printed `git repository: no`, the other `worker-plan` commands cannot run: each exits 2 with `PATH is not inside a git repository`. Write no plan and run no `worker-plan` command. Hand one `python-agent-tools:pip-squeak` a brief written by hand, with these lines: `Goal:`, `Files:`, `Conventions:` (always `plugin` here), `Check commands:` (the two script commands with the absolute path), `Contract file:`, `Behavior:` and `Done when:`. Then run the check commands yourself. Never run `git init` for the user; say the folder is not a repository and the plan was skipped.
+**No git repository.** When step 2 printed `git repository: no`, the other `worker-plan` commands cannot run: each exits 2 with `PATH is not inside a git repository`. Write no plan and run no `worker-plan` command. `pip-squeak` works in a git worktree, so it cannot start here: use one `general-purpose` agent instead. Tell it to read `${CLAUDE_PLUGIN_ROOT}/skills/agents/tasteful-python/SKILL.md` first, to edit only the files of its brief, and to report each check command with its result. Its brief is written by hand, with these lines: `Goal:`, `Files:`, `Conventions:` (always `plugin` here), `Check commands:` (the two script commands with the absolute path), `Contract file:`, `Behavior:` and `Done when:`. Then run the check commands yourself. Never run `git init` for the user; say the folder is not a repository and the plan was skipped.
 
 ## 7. Run and report
 
 - Run `uv run SCRIPT --help` to confirm the command line matches the contract.
 - Run the dry run only when it touches nothing but local files. Otherwise say it was skipped and why.
-- Read the checker's verdict. Exit 0 means every check passed. Exit 1 means a check failed: name it and send it back to the same `pip-squeak` once. Exit 2 means the script could not be read. Exit 3 means ruff or ty could not run: rerun the checker once, and if it still exits 3, report that and do not call the script verified.
+- Read the checker's verdict. Exit 0 means every check passed. Exit 1 means a check failed: name it and send it back to the same agent once. Exit 2 means the script could not be read. Exit 3 means ruff or ty could not run: rerun the checker once, and if it still exits 3, report that and do not call the script verified.
 - The schedule is recorded in the contract. Installing it is outside this skill, and the skill does not write it.
 
 Report the script path, the contract path, the plan path when one was written, the checker's verdict line, the dry run result or why it was skipped, and any choice still open.

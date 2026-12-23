@@ -99,8 +99,8 @@ Limits to know about:
 - `peptalk`: answers standard library questions from the official documentation.
 - `snake-eyes`: answers one question about your code with `path:line` facts.
 - `guido-says`: reviews a scope for maintainability, sending `snake-eyes` for the facts it needs, and returns findings.
-- `pip-squeak`: writes one scoped piece of Python and checks it.
-- `hypothetically`: writes Hypothesis property tests for one module, or makes one planned change to one test file.
+- `pip-squeak`: writes scoped pieces of Python in a git worktree of its own and checks them.
+- `hypothetically`: writes Hypothesis property tests, or makes planned one-file test changes, in a git worktree of its own.
 
 ## MCP servers
 
