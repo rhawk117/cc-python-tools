@@ -65,7 +65,7 @@ To start one, describe the change to Claude. `implementation-loop` runs a recipe
 asks which ones to run:
 
 1. **contract**: agree the public interface first.
-2. **build**: workers write the code, one slice each.
+2. **build**: workers write the code in their own git worktrees, a few slices each.
 3. **tests**: property tests for the code that was built.
 4. **review**: a maintainability review, with the findings you pick fixed.
 

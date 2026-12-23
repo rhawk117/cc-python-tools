@@ -6,8 +6,8 @@ description: >-
   where Hypothesis properties and state machines fit (parametrize tables, example clusters,
   round-trip pairs, stateful classes) and which tests are dead weight, by mutation testing and by
   fanning parallel snake-eyes agents out over every test file and source module, plans the change as
-  tiny slices, and has this plugin's worker agents carry it out one slice at a time, checking the
-  plan, the scope and the mutation score along the way.
+  tiny slices, and has this plugin's worker agents carry it out a few slices at a time, checking
+  the plan, the scope and the mutation score along the way.
 when_to_use: >-
   When asked to upgrade, modernize, slim down or clean up a test suite, move tests to property-based
   testing or Hypothesis, find redundant, brittle or useless tests, add state-machine tests, or raise
@@ -46,7 +46,7 @@ This plugin's `bin/` tools are on the Bash tool's PATH while the plugin is enabl
 | `suite-audit leave N... --reason TEXT` | sets candidates aside |
 | `suite-audit report` | prints the candidates and the instruction files |
 | `suite-audit plan --pick EXPR` | writes `.python-agent-tools/plan.yaml` as tiny slices |
-| `worker-plan project`, `check`, `start`, `brief SLICE`, `scope [--slice SLICE]` | prints the project's check commands; validates, baselines, briefs and scope-checks the plan |
+| `worker-plan project`, `check`, `start`, `brief SLICE...`, `scope [--slice SLICE]` | prints the project's check commands; validates, baselines, briefs and scope-checks the plan |
 
 Exit 2 from any command means it could not run: report its message and stop.
 
