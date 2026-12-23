@@ -7,7 +7,7 @@ from itertools import chain, takewhile
 from types import MappingProxyType
 from typing import TYPE_CHECKING
 
-from python_agent_tools_core.core.exception import PythonAgentToolsError
+from python_agent_hooks.core.exception import UnreadableCommandError
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator
@@ -40,12 +40,6 @@ SHELL_NAMES = frozenset({'sh', 'bash', 'dash', 'zsh'})
 XARGS_VALUE_OPTIONS = frozenset({'-E', '-I', '-L', '-P', '-a', '-d', '-n', '-s'})
 FIND_ACTIONS = frozenset({'-exec', '-execdir', '-ok', '-okdir'})
 FIND_TERMINATORS = frozenset({';', '+'})
-
-
-class UnreadableCommandError(PythonAgentToolsError):
-    def __init__(self, *, reason: str) -> None:
-        self.reason = reason
-        super().__init__(f'cannot read the shell command: {reason}')
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)

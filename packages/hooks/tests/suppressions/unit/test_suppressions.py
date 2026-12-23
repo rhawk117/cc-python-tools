@@ -8,22 +8,22 @@ from typing import TYPE_CHECKING
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
-from python_agent_hooks.edits import TextChange
-from python_agent_hooks.payload import (
+from python_agent_hooks.core.interfaces import HookHandler
+from python_agent_hooks.schemas.payload import (
     AskAnswer,
     ContextAnswer,
-    HookHandler,
     HookInput,
     parse_hook_input,
 )
-from python_agent_hooks.suppressions import SuppressionHandler, SuppressionPolicy
+from python_agent_hooks.services.edits import TextChange
+from python_agent_hooks.services.suppressions import SuppressionHandler, SuppressionPolicy
 from python_agent_tools_core.testing.projects import ProjectBuilder
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
     from pathlib import Path
 
-    from python_agent_hooks.payload import HookAnswer
+    from python_agent_hooks.schemas.payload import HookAnswer
 
 HASH = '#'
 NOQA_LINE = f'value = 1  {HASH} noqa: F401'

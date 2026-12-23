@@ -2,7 +2,7 @@
 
 import json
 from dataclasses import dataclass
-from typing import Literal, Protocol, runtime_checkable
+from typing import Literal
 
 TOOL_TEXT_FIELDS = ('file_path', 'command', 'content', 'old_string', 'new_string')
 
@@ -50,11 +50,6 @@ class AskAnswer:
 
 
 type HookAnswer = ContextAnswer | AskAnswer
-
-
-@runtime_checkable
-class HookHandler(Protocol):
-    async def handle(self, hook_input: HookInput) -> HookAnswer | None: ...
 
 
 def read_texts(source: dict[object, object], names: tuple[str, ...]) -> dict[str, str] | None:

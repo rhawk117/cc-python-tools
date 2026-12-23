@@ -7,14 +7,14 @@ from itertools import chain
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from python_agent_hooks.edits import describe_change
-from python_agent_hooks.payload import AskAnswer
+from python_agent_hooks.schemas.payload import AskAnswer
+from python_agent_hooks.services.edits import describe_change
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator
 
-    from python_agent_hooks.edits import TextChange
-    from python_agent_hooks.payload import HookAnswer, HookInput
+    from python_agent_hooks.schemas.payload import HookAnswer, HookInput
+    from python_agent_hooks.services.edits import TextChange
 
 type Suppression = tuple[str, str]
 

@@ -9,12 +9,12 @@ from typing import TYPE_CHECKING
 from python_agent_tools_core.services.project_root import find_path_inside
 from python_agent_tools_core.services.toolchain import read_toolchain
 
-from python_agent_hooks.payload import ContextAnswer
+from python_agent_hooks.schemas.payload import ContextAnswer
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from python_agent_hooks.payload import HookAnswer, HookInput
+    from python_agent_hooks.schemas.payload import HookAnswer, HookInput
 
 FORMATTER = 'ruff'
 ENVIRONMENT_VARIABLE = 'UV_PROJECT_ENVIRONMENT'

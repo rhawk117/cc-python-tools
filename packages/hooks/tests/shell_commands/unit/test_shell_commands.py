@@ -8,12 +8,12 @@ from typing import TYPE_CHECKING
 import pytest
 from hypothesis import example, given
 from hypothesis import strategies as st
-from python_agent_hooks.payload import AskAnswer, ContextAnswer, HookInput
-from python_agent_hooks.shell_commands import ShellHandler
-from python_agent_hooks.shell_parsing import parse_shell_commands
+from python_agent_hooks.schemas.payload import AskAnswer, ContextAnswer, HookInput
+from python_agent_hooks.services.shell_commands import ShellHandler
+from python_agent_hooks.services.shell_parsing import parse_shell_commands
 
 if TYPE_CHECKING:
-    from python_agent_hooks.payload import HookAnswer
+    from python_agent_hooks.schemas.payload import HookAnswer
 
 UV_PYPROJECT = '[project]\nname = "app"\n\n[tool.uv]\n'
 PLAIN_PYPROJECT = '[project]\nname = "app"\n'

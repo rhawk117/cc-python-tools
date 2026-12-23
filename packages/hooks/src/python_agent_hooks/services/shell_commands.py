@@ -7,14 +7,14 @@ from typing import TYPE_CHECKING
 
 from python_agent_tools_core.services.toolchain import read_toolchain
 
-from python_agent_hooks.payload import AskAnswer, ContextAnswer
-from python_agent_hooks.shell_parsing import parse_shell_commands
+from python_agent_hooks.schemas.payload import AskAnswer, ContextAnswer
+from python_agent_hooks.services.shell_parsing import parse_shell_commands
 
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from python_agent_hooks.payload import HookAnswer, HookInput
-    from python_agent_hooks.shell_parsing import SimpleCommand
+    from python_agent_hooks.schemas.payload import HookAnswer, HookInput
+    from python_agent_hooks.services.shell_parsing import SimpleCommand
 
 PYTHON_NAME = re.compile(r'python(\d+(\.\d+)?t?)?')
 UV_VALUE_OPTIONS = frozenset({

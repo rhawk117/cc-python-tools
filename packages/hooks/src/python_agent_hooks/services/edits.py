@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from python_agent_hooks.payload import HookInput
+    from python_agent_hooks.schemas.payload import HookInput
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)

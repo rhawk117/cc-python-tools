@@ -8,8 +8,8 @@ from typing import TYPE_CHECKING
 import pytest
 from hypothesis import example, given
 from hypothesis import strategies as st
-from python_agent_hooks.formatting import FormatHandler
-from python_agent_hooks.payload import AskAnswer, ContextAnswer, HookInput, parse_hook_input
+from python_agent_hooks.schemas.payload import AskAnswer, ContextAnswer, HookInput, parse_hook_input
+from python_agent_hooks.services.formatting import FormatHandler
 from python_agent_hooks.testing.projects import (
     FORMATTED,
     LEFT_UNTOUCHED,
@@ -24,7 +24,7 @@ from python_agent_hooks.testing.projects import (
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from python_agent_hooks.payload import HookAnswer
+    from python_agent_hooks.schemas.payload import HookAnswer
     from python_agent_hooks.testing.projects import HookProject
 
 

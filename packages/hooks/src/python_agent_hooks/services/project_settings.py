@@ -9,14 +9,14 @@ from typing import TYPE_CHECKING
 
 from python_agent_tools_core.services.toolchain import CONFIG_FILES, PYPROJECT_NAME
 
-from python_agent_hooks.edits import describe_change, describe_edit, read_existing_text
-from python_agent_hooks.payload import AskAnswer
+from python_agent_hooks.schemas.payload import AskAnswer
+from python_agent_hooks.services.edits import describe_change, describe_edit, read_existing_text
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping
 
-    from python_agent_hooks.edits import TextChange
-    from python_agent_hooks.payload import HookAnswer, HookInput
+    from python_agent_hooks.schemas.payload import HookAnswer, HookInput
+    from python_agent_hooks.services.edits import TextChange
 
 type SectionPath = tuple[str, ...]
 type Facts = dict[SectionPath, object]

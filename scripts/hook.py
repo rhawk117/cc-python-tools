@@ -14,14 +14,14 @@ import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from python_agent_hooks.formatting import FormatHandler
-from python_agent_hooks.payload import parse_hook_input
-from python_agent_hooks.project_settings import ProjectSettingsHandler
-from python_agent_hooks.shell_commands import ShellHandler
-from python_agent_hooks.suppressions import SuppressionHandler
+from python_agent_hooks.schemas.payload import parse_hook_input
+from python_agent_hooks.services.formatting import FormatHandler
+from python_agent_hooks.services.project_settings import ProjectSettingsHandler
+from python_agent_hooks.services.shell_commands import ShellHandler
+from python_agent_hooks.services.suppressions import SuppressionHandler
 
 if TYPE_CHECKING:
-    from python_agent_hooks.payload import HookHandler
+    from python_agent_hooks.core.interfaces import HookHandler
 
 
 def create_hook_handlers(project_dir: Path) -> dict[str, HookHandler]:
