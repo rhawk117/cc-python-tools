@@ -12,9 +12,9 @@ from python_docs_mcp.schemas import base as schemas
 from python_docs_mcp.services.matching import SymbolMatcher, create_match_options
 
 if TYPE_CHECKING:
+    from python_docs_mcp.core.interfaces import DocumentationCatalogs
     from python_docs_mcp.schemas.domain_types import Symbol
     from python_docs_mcp.schemas.settings import Settings
-    from python_docs_mcp.services.catalogs import DocumentationCatalogs
     from python_docs_mcp.services.matching import SymbolCatalog
 
 TOOL_CONTINUATION = 'call read_python_docs again with offset='
