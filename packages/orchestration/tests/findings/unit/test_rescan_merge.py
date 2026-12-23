@@ -8,7 +8,7 @@ import pytest
 from hypothesis import example, given
 from hypothesis import strategies as st
 from hypothesis.stateful import RuleBasedStateMachine, invariant, rule
-from worker_orchestration.services.findings.merging import RescanMerge
+from worker_orchestration.services.findings.merging import RescanMerge, get_conventions_problem
 from worker_orchestration.testing.findings import create_record
 from worker_orchestration.testing.rescans import (
     agreeing_rescans,
@@ -196,8 +196,8 @@ class TestConventionsChoice:
     def test_only_two_different_choices_are_refused(
         self, *, recorded: ConventionChoice | None, requested: ConventionChoice | None
     ) -> None:
-        merge = create_choice_merge(recorded, requested)
-        refused = merge.get_conventions_problem() is not None
+        problem = get_conventions_problem(recorded=recorded, requested=requested)
+        refused = problem is not None
         assert refused == (len({recorded, requested} - {None}) == 2)
 
     @given(choice=conventions, recorded_side=st.booleans())

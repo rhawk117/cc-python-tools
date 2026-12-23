@@ -7,10 +7,12 @@ scan      check the scope with both idiom checkers, number the findings, and map
 add       record a finding judged against an instruction file, or with --source
           review a reviewer's finding, which needs no scan
 leave     set findings aside with the reason
+close     mark findings as fixed, whatever their source
 report    print the findings record
 plan      write the work plan for the picked findings; --files-per-slice caps the files
           one slice holds
-verify    rescan the picked findings' files: what is fixed, what remains, what is new
+verify    rescan the picked findings' files: what is fixed, what remains, what is new,
+          and record the fixed ones
 
 State lives in .python-agent-tools/ at the repository root. Exit codes: 0 done, 1
 findings remain open (scan, verify), 2 the command could not run.
@@ -29,15 +31,15 @@ from worker_orchestration.cli.command_line import (
     open_checkout,
 )
 from worker_orchestration.cli.conventions_commands import (
-    TOOL_NAME,
     AddCommand,
-    CommandContext,
+    CloseCommand,
     LeaveCommand,
     PlanCommand,
     ReportCommand,
     ScanCommand,
     VerifyCommand,
 )
+from worker_orchestration.cli.conventions_context import TOOL_NAME, CommandContext
 from worker_orchestration.schemas.domain_types import ExitCode
 from worker_orchestration.services.findings.grouping import SliceLimits
 from worker_orchestration.stores.findings import FindingsStore
@@ -85,6 +87,11 @@ def configure_leave(leave: argparse.ArgumentParser) -> None:
     leave.set_defaults(command=LeaveCommand)
 
 
+def configure_close(close: argparse.ArgumentParser) -> None:
+    close.add_argument('numbers', nargs='+', type=int, metavar='NUMBER')
+    close.set_defaults(command=CloseCommand)
+
+
 def parse_file_limit(text: str) -> int:
     limit = int(text)
     if limit < 1:
@@ -113,6 +120,7 @@ def build_parser() -> argparse.ArgumentParser:
     configure_scan(commands.add_parser('scan', parents=[shared], help='find violations'))
     configure_add(commands.add_parser('add', parents=[shared], help='record a finding'))
     configure_leave(commands.add_parser('leave', parents=[shared], help='set aside'))
+    configure_close(commands.add_parser('close', parents=[shared], help='mark as fixed'))
     report = commands.add_parser('report', parents=[shared], help='print the findings')
     report.set_defaults(command=ReportCommand)
     configure_plan(commands.add_parser('plan', parents=[shared], help='plan the fixes'))

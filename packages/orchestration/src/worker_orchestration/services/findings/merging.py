@@ -3,9 +3,9 @@
 Checker findings with one identity pair in line order when their group kept its size. In a
 group that grew or shrank, findings on the same line pair first, and the rest pair in line
 order only when the group shrank while the unpaired old findings share one verdict and
-reason; any other rescanned finding is new. Instruction and review findings have no checker,
-so they always stay, as do checker findings outside the rescanned scope whose file still
-exists.
+reason; any other rescanned finding is new. A fixed finding never pairs. Every finding on a
+missing file is dropped. Otherwise instruction, review and fixed findings stay, as do
+checker findings outside the rescanned scope.
 """
 
 from dataclasses import dataclass
@@ -27,6 +27,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
 
     from worker_orchestration.schemas.findings import Finding
+    from worker_orchestration.schemas.plans import ConventionChoice
     from worker_orchestration.services.findings.verification import FindingIdentity
 
 type FindingPair = tuple[Finding, Finding]
@@ -54,6 +55,15 @@ def pair_in_line_order(
 ) -> list[FindingPair]:
     by_line = attrgetter('line')
     return list(zip(sorted(previous, key=by_line), sorted(rescanned, key=by_line), strict=False))
+
+
+def get_conventions_problem(
+    *, recorded: ConventionChoice | None, requested: ConventionChoice | None
+) -> ConventionsChangedError | None:
+    if recorded is None or requested is None or recorded == requested:
+        return None
+
+    return ConventionsChangedError(recorded=recorded, requested=requested)
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -98,22 +108,14 @@ class RescanMerge:
     rescanned: FindingsRecord
     missing_paths: frozenset[str]
 
-    def get_conventions_problem(self) -> ConventionsChangedError | None:
-        recorded = self.previous.conventions
-        requested = self.rescanned.conventions
-        if recorded is None or requested is None or recorded == requested:
-            return None
-
-        return ConventionsChangedError(recorded=recorded, requested=requested)
-
     def is_rescanned(self, finding: Finding) -> bool:
-        return is_checker_finding(finding) and finding.path in self.rescanned.scope
+        if finding.is_fixed or not is_checker_finding(finding):
+            return False
+
+        return finding.path in self.rescanned.scope
 
     def is_retained(self, finding: Finding) -> bool:
-        if not is_checker_finding(finding):
-            return True
-
-        return not (self.is_rescanned(finding) or finding.path in self.missing_paths)
+        return not (finding.path in self.missing_paths or self.is_rescanned(finding))
 
     def pair_findings(self) -> list[FindingPair]:
         previous_groups = map_by_identity(filter(self.is_rescanned, self.previous.findings))

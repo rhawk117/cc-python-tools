@@ -5,14 +5,16 @@ move line numbers. Test-idiom findings carry their stripped source line as match
 code, but one file can still hold several findings with the same identity when the same
 code appears twice; they are counted, not matched one to one. Each
 occurrence that disappeared counts as fixed against the picked findings first, and each
-occurrence beyond the scan's count is new. Instruction and review findings have no
-checker, so they come back for the orchestrator to recheck by reading.
+occurrence beyond the scan's count is new. A fixed finding does not count as recorded,
+and a picked one is still reported as fixed. Instruction and review findings have no
+checker, so those not yet fixed come back for the orchestrator to recheck by reading.
 """
 
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
 from itertools import chain, filterfalse, groupby, islice, starmap
+from operator import attrgetter
 from typing import TYPE_CHECKING
 
 from worker_orchestration.schemas.base import FrozenStruct
@@ -58,7 +60,8 @@ class FixVerification:
 
     @property
     def recorded_counts(self) -> Counter[FindingIdentity]:
-        return Counter(map(identify_finding, self.record.findings))
+        unfixed_findings = filterfalse(attrgetter('is_fixed'), self.record.findings)
+        return Counter(map(identify_finding, unfixed_findings))
 
     @property
     def rescanned_counts(self) -> Counter[FindingIdentity]:
@@ -89,11 +92,12 @@ class FixVerification:
 
     def verify_fixes(self) -> FixVerificationReport:
         picked = list(filter(is_checker_finding, self.record.picked_findings))
-        remaining = self.select_remaining(picked)
+        remaining = self.select_remaining(list(filterfalse(attrgetter('is_fixed'), picked)))
         remaining_numbers = {finding.number for finding in remaining}
+        unfixed_picked = filterfalse(attrgetter('is_fixed'), self.record.picked_findings)
         return FixVerificationReport(
             fixed=tuple(item for item in picked if item.number not in remaining_numbers),
             remaining=tuple(remaining),
             introduced=tuple(self.select_introduced()),
-            reread=tuple(filterfalse(is_checker_finding, self.record.picked_findings)),
+            reread=tuple(filterfalse(is_checker_finding, unfixed_picked)),
         )

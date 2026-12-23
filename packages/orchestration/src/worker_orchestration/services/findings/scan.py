@@ -122,6 +122,7 @@ class ConventionScanner:
             scope=scope,
             test_paths=frozenset(map(self.workspace.describe_relative, test_files)),
             instruction_files=instruction_catalog.map_governed_paths(scope),
+            conventions=self.conventions,
         )
         drafts = chain(self.check_python_files(python_files), self.check_test_files(test_files))
         return reduce(FindingsRecord.add_draft, drafts, empty_record)

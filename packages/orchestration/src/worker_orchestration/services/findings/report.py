@@ -1,6 +1,7 @@
 """The findings record as Markdown the orchestrator shows the user before asking.
 
-Findings are grouped by file and numbered; a set-aside finding shows its reason. Past
+Findings are grouped by file and numbered; a set-aside finding shows its reason, and
+fixed findings are counted in the summary but not listed. Past
 forty findings a per-rule count follows, so the user can pick whole rules. A scan adds one
 line saying what the merge with the recorded findings kept, added and dropped.
 """
@@ -36,7 +37,7 @@ def describe_finding(finding: Finding) -> str:
     rule = describe_code('', finding.rule)
     matched = describe_code(' ', finding.matched)
     write = describe_code(' → ', finding.write)
-    verdict = f' (leave: {finding.reason})' if not finding.is_open else ''
+    verdict = f' (leave: {finding.reason})' if finding.is_set_aside else ''
     origin = ' (review)' if finding.source == 'review' else ''
     summary = f'L{finding.line} {rule} {finding.severity}{origin}: {finding.message}'
     return f'{finding.number}. {summary}{matched}{write}{verdict}'
@@ -62,20 +63,25 @@ class FindingsReport:
     def open_findings(self) -> list[Finding]:
         return [finding for finding in self.record.findings if finding.is_open]
 
+    @property
+    def listed_findings(self) -> list[Finding]:
+        return [finding for finding in self.record.findings if not finding.is_fixed]
+
     def describe_summary(self) -> str:
         open_findings = self.open_findings
         error_count = sum(map(attrgetter('is_error'), open_findings))
-        set_aside_count = len(self.record.findings) - len(open_findings)
+        set_aside_count = sum(map(attrgetter('is_set_aside'), self.record.findings))
+        fixed_count = sum(map(attrgetter('is_fixed'), self.record.findings))
         test_count = len(self.record.test_paths)
         source_count = len(self.record.scope) - test_count
         return (
             f'Scope: {source_count} source and {test_count} test file(s). '
             f'Open: {len(open_findings)} ({error_count} error(s)). '
-            f'Set aside: {set_aside_count}.'
+            f'Set aside: {set_aside_count}. Fixed: {fixed_count}.'
         )
 
     def describe_file_sections(self) -> list[str]:
-        ordered_findings = sorted(self.record.findings, key=attrgetter('path', 'line'))
+        ordered_findings = sorted(self.listed_findings, key=attrgetter('path', 'line'))
         file_groups = groupby(ordered_findings, key=attrgetter('path'))
         return [describe_file_section(path, list(group)) for path, group in file_groups]
 

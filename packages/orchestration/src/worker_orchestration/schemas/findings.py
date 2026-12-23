@@ -3,8 +3,8 @@
 Numbers are given once, in scan order, and never reused, so a number the user picked
 names the same finding after findings are added, set aside or dropped by a rescan.
 `subjects` names the tests, classes or functions a finding is about, for planners that act
-on them by name. A `review` finding holds the smell in `rule`, the evidence in `matched` and
-the suggested change in `write`.
+on them by name. A fixed finding stays in the record as history. A `review` finding holds
+the smell in `rule`, the evidence in `matched` and the suggested change in `write`.
 """
 
 from collections.abc import Sequence
@@ -23,7 +23,7 @@ type FindingSource = Literal[
     'python-idioms', 'test-idioms', 'instructions', 'suite-audit', 'review'
 ]
 type Severity = Literal['error', 'warning']
-type Verdict = Literal['open', 'leave']
+type Verdict = Literal['open', 'leave', 'fixed']
 
 
 class FindingDraft(FrozenStruct, frozen=True):
@@ -59,11 +59,22 @@ class Finding(FrozenStruct, frozen=True):
         return self.verdict == 'open'
 
     @property
+    def is_fixed(self) -> bool:
+        return self.verdict == 'fixed'
+
+    @property
+    def is_set_aside(self) -> bool:
+        return self.verdict == 'leave'
+
+    @property
     def is_error(self) -> bool:
         return self.severity == 'error'
 
     def set_aside(self, reason: str) -> Finding:
         return msgspec.structs.replace(self, verdict='leave', reason=reason)
+
+    def mark_fixed(self) -> Finding:
+        return msgspec.structs.replace(self, verdict='fixed', reason='')
 
 
 def set_aside_selected(finding: Finding, numbers: frozenset[int], reason: str) -> Finding:
@@ -71,6 +82,13 @@ def set_aside_selected(finding: Finding, numbers: frozenset[int], reason: str) -
         return finding
 
     return finding.set_aside(reason)
+
+
+def mark_fixed_selected(finding: Finding, numbers: frozenset[int]) -> Finding:
+    if finding.number not in numbers:
+        return finding
+
+    return finding.mark_fixed()
 
 
 def number_finding(draft: FindingDraft, number: int) -> Finding:
@@ -120,6 +138,11 @@ class FindingsRecord(FrozenStruct, frozen=True):
         findings = tuple(
             set_aside_selected(finding, set_aside_numbers, reason) for finding in self.findings
         )
+        return msgspec.structs.replace(self, findings=findings)
+
+    def mark_fixed(self, numbers: Iterable[int]) -> FindingsRecord:
+        fixed_numbers = frozenset(numbers)
+        findings = tuple(mark_fixed_selected(finding, fixed_numbers) for finding in self.findings)
         return msgspec.structs.replace(self, findings=findings)
 
     def mark_picked(self, findings: Iterable[Finding]) -> FindingsRecord:

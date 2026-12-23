@@ -3,103 +3,43 @@
 Each command loads the findings record from the state folder, changes or reads it, and
 returns an exit code; none of them parses arguments or touches the real streams. A scan
 merges what it finds into the recorded findings, so numbers and verdicts survive it.
+Verify and close record findings as fixed.
 """
 
-from copy import replace
 from dataclasses import dataclass
-from itertools import chain
 from operator import attrgetter
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
 import msgspec
 
-from worker_orchestration.cli.command_line import emit_report, refuse
+from worker_orchestration.cli.conventions_context import create_empty_record
 from worker_orchestration.core.exception import (
     MissingDocumentError,
     MissingInstructionFileError,
     OrchestrationError,
 )
 from worker_orchestration.schemas.domain_types import ExitCode
-from worker_orchestration.schemas.findings import FindingDraft, FindingsRecord
+from worker_orchestration.schemas.findings import FindingDraft
 from worker_orchestration.services.findings.grouping import SliceLimits
-from worker_orchestration.services.findings.merging import RescanMerge
+from worker_orchestration.services.findings.merging import RescanMerge, get_conventions_problem
 from worker_orchestration.services.findings.module_location import ModuleLocator
 from worker_orchestration.services.findings.planning import FixPlanner
 from worker_orchestration.services.findings.report import (
-    FindingsReport,
     describe_merge,
     describe_verification,
 )
-from worker_orchestration.services.findings.scan import ConventionScanner
 from worker_orchestration.services.findings.selection import FindingSelection
 from worker_orchestration.services.findings.verification import FixVerification
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from python_idioms.adapters.console import StandardIO
-
-    from worker_orchestration.cli.command_line import ProjectCheckout
-    from worker_orchestration.schemas.domain_types import OutputFormat
-    from worker_orchestration.schemas.findings import Severity
+    from worker_orchestration.cli.conventions_context import CommandContext
+    from worker_orchestration.schemas.findings import FindingsRecord, Severity
     from worker_orchestration.schemas.plans import ConventionChoice
-    from worker_orchestration.stores.findings import FindingsStore
 
 type AddedSource = Literal['instructions', 'review']
-TOOL_NAME = 'conventions'
-
-
-def create_empty_record() -> FindingsRecord:
-    return FindingsRecord(scope=(), test_paths=frozenset(), instruction_files={})
-
-
-@dataclass(slots=True, kw_only=True, frozen=True)
-class CommandContext:
-    checkout: ProjectCheckout
-    findings_store: FindingsStore
-    output_format: OutputFormat
-    std: StandardIO
-
-    def scanner_for(self, conventions: ConventionChoice | None) -> ConventionScanner:
-        return ConventionScanner(
-            workspace=self.checkout.workspace,
-            project=self.checkout.project,
-            conventions=conventions,
-        )
-
-    def refuse(self, problem: Exception) -> ExitCode:
-        return refuse(TOOL_NAME, self.std, problem)
-
-    def load_record(self) -> FindingsRecord | OrchestrationError:
-        return self.findings_store.load_record()
-
-    def save_record(self, record: FindingsRecord) -> None:
-        self.findings_store.save_record(record)
-
-    def emit_record(self, record: FindingsRecord) -> ExitCode:
-        return emit_report(self.std, self.output_format, FindingsReport(record=record))
-
-    def find_missing_paths(self, record: FindingsRecord) -> frozenset[str]:
-        recorded_paths = frozenset(
-            chain(
-                record.scope,
-                record.test_paths,
-                record.instruction_files,
-                chain.from_iterable(record.instruction_files.values()),
-                map(attrgetter('path'), record.findings),
-            )
-        )
-        root = self.checkout.workspace.root
-        return frozenset(path for path in recorded_paths if not root.joinpath(path).is_file())
-
-    def read_test_sources(self, paths: Sequence[str]) -> dict[str, str]:
-        source_paths = map(self.checkout.workspace.root.joinpath, paths)
-        return {
-            relative: source_path.read_text('utf-8')
-            for relative, source_path in zip(paths, source_paths, strict=True)
-            if source_path.is_file()
-        }
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -124,24 +64,22 @@ class ScanCommand:
         if isinstance(previous, OrchestrationError):
             return context.refuse(previous)
 
-        conventions = self.conventions or previous.conventions
-        requested = msgspec.structs.replace(create_empty_record(), conventions=conventions)
-        rescan_merge = RescanMerge(
-            previous=previous, rescanned=requested, missing_paths=frozenset()
-        )
-        if problem := rescan_merge.get_conventions_problem():
+        if problem := get_conventions_problem(
+            recorded=previous.conventions, requested=self.conventions
+        ):
             return context.refuse(problem)
 
         python_files = context.checkout.python_scope.resolve_scope(self.targets, self.base)
         if isinstance(python_files, OrchestrationError):
             return context.refuse(python_files)
 
-        scanned = context.scanner_for(conventions).scan_files(python_files)
-        merged = replace(
-            rescan_merge,
-            rescanned=msgspec.structs.replace(scanned, conventions=conventions),
+        conventions = self.conventions or previous.conventions
+        rescan_merge = RescanMerge(
+            previous=previous,
+            rescanned=context.scanner_for(conventions).scan_files(python_files),
             missing_paths=context.find_missing_paths(previous),
-        ).merge_records()
+        )
+        merged = rescan_merge.merge_records()
         record = merged.record
         context.save_record(record)
         context.emit_record(record)
@@ -219,6 +157,23 @@ class LeaveCommand:
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
+class CloseCommand:
+    numbers: Sequence[int]
+
+    def run(self, context: CommandContext) -> ExitCode:
+        record = context.load_record()
+        if isinstance(record, OrchestrationError):
+            return context.refuse(record)
+
+        if problem := record.get_unknown_numbers_problem(self.numbers):
+            return context.refuse(problem)
+
+        context.save_record(record.mark_fixed(self.numbers))
+        context.std.write_line(f'closed {len(set(self.numbers))} finding(s)')
+        return ExitCode.CLEAN
+
+
+@dataclass(slots=True, kw_only=True, frozen=True)
 class ReportCommand:
     def run(self, context: CommandContext) -> ExitCode:
         record = context.load_record()
@@ -242,13 +197,14 @@ class PlanCommand:
         if isinstance(picked, OrchestrationError):
             return context.refuse(picked)
 
+        test_paths = record.test_paths | context.select_test_paths(picked)
         planner = FixPlanner(
-            record=record,
+            record=msgspec.structs.replace(record, test_paths=test_paths),
             module_locator=ModuleLocator(
                 tracked_paths=context.checkout.list_tracked_paths(),
-                test_paths=record.test_paths,
+                test_paths=test_paths,
             ),
-            test_sources=context.read_test_sources(sorted(record.test_paths)),
+            test_sources=context.read_test_sources(sorted(test_paths)),
             limits=SliceLimits(max_files=self.files_per_slice),
         )
         plan = planner.create_fix_plan(picked)
@@ -274,6 +230,8 @@ class VerifyCommand:
         )
         verification = FixVerification(record=record, rescanned=rescanned)
         verification_report = verification.verify_fixes()
+        fixed_numbers = map(attrgetter('number'), verification_report.fixed)
+        context.save_record(record.mark_fixed(fixed_numbers))
         context.std.write_line(describe_verification(verification_report))
         if verification_report.is_clean:
             return ExitCode.CLEAN

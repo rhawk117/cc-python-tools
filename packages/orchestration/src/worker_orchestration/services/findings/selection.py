@@ -3,7 +3,7 @@
 An expression is comma- or space-separated terms: `all` (every open finding), `errors`
 (open error-level findings), a number, a range such as `3-7`, or a rule name. Numbers
 and ranges pick a finding even when it was set aside; rules, `all` and `errors` pick
-open findings only.
+open findings only. A fixed finding is history and is never picked.
 """
 
 from dataclasses import dataclass
@@ -53,6 +53,9 @@ class FindingSelection:
         )
 
     def includes(self, finding: Finding) -> bool:
+        if finding.is_fixed:
+            return False
+
         if finding.number in self.numbers:
             return True
 
