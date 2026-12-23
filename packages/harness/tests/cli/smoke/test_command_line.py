@@ -2,6 +2,8 @@ import io
 import json
 import sys
 from dataclasses import dataclass
+from difflib import unified_diff
+from itertools import chain
 from typing import TYPE_CHECKING
 
 import pytest
@@ -133,10 +135,20 @@ class TestValueCommands:
         return repository
 
     def mutants_arguments(self, root: Path, source: str) -> list[str]:
-        return [
-            *('mutants', '--root', str(root), '--format', 'json', '--source', source),
-            *('--max-mutants', str(self.limit), 'tests'),
-        ]
+        command = ('mutants', '--root', str(root), '--format', 'json', '--source', source)
+        return list(chain(command, ('--max-mutants', str(self.limit), 'tests')))
+
+    @pytest.fixture
+    def blocked_project(self, bounded_project: SampleRepository) -> SampleRepository:
+        bounded_project.root.joinpath('.git', 'worktrees').write_text('', encoding='utf-8')
+        return bounded_project
+
+    def test_a_worktree_that_cannot_be_created_stops_with_one_line(
+        self, blocked_project: SampleRepository, streams: CapturedStreams
+    ) -> None:
+        arguments = self.mutants_arguments(blocked_project.root, 'lib.py')
+        assert_cannot_run(arguments, streams, 'cannot create a scratch worktree')
+        [_] = streams.stderr.getvalue().splitlines()
 
     def test_replay_reports_the_caught_fix(
         self, bounded_project: SampleRepository, streams: CapturedStreams
@@ -172,7 +184,9 @@ class TestValueCommands:
         summary = json.loads(streams.stdout.getvalue())
         assert exit_code == ExitCode.CLEAN
         assert summary['killed'] == self.limit
-        assert library.read_text(encoding='utf-8') == before
+        current = library.read_text(encoding='utf-8')
+        changes = list(unified_diff(before.splitlines(), current.splitlines()))
+        assert not changes
 
     def test_source_outside_the_root_stops_with_cannot_run(
         self, bounded_project: SampleRepository, streams: CapturedStreams

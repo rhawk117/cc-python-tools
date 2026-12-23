@@ -1,7 +1,12 @@
+from contextlib import suppress
 from typing import TYPE_CHECKING
 
 import pytest
-from test_harness.core.exception import CarryChangesError, UnknownRevisionError
+from test_harness.core.exception import (
+    CarryChangesError,
+    UnknownRevisionError,
+    WorktreeCreationError,
+)
 from test_harness.schemas.config import SuitePaths
 from test_harness.testing.repositories import SampleRepository
 
@@ -39,6 +44,29 @@ class TestScratchWorktree:
         sample.root.joinpath('asset.bin').write_bytes(bytes(reversed(range(256))))
         sample.write_files({'lib.py': 'EDITED = True\n'})
         return sample
+
+    @pytest.fixture
+    def blocked(self, sample: SampleRepository) -> SampleRepository:
+        sample.root.joinpath('.git', 'worktrees').write_text('', encoding='utf-8')
+        return sample
+
+    def test_a_worktree_that_cannot_be_created_is_reported(self, blocked: SampleRepository) -> None:
+        with (
+            pytest.raises(WorktreeCreationError),
+            blocked.git.scratch_worktree(carry_working_changes=True),
+        ):
+            pass
+
+    @pytest.mark.regression
+    def test_a_worktree_that_cannot_be_created_leaves_no_branch(
+        self, blocked: SampleRepository
+    ) -> None:
+        with (
+            suppress(WorktreeCreationError),
+            blocked.git.scratch_worktree(carry_working_changes=True),
+        ):
+            pass
+        assert set(blocked.repository.branches.local) == {'main'}
 
     def test_carries_uncommitted_and_untracked_changes(self, edited: SampleRepository) -> None:
         with edited.git.scratch_worktree(carry_working_changes=True) as worktree:
