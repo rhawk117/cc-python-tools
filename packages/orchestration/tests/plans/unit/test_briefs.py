@@ -1,4 +1,5 @@
 from itertools import product
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import msgspec
@@ -70,6 +71,13 @@ class TestBriefWriter:
         assert not self.find_unstated_texts(plan, choices)
 
 
+def render_sections(
+    plan: PlannedWork, work_slice: WorkSlice, *, tools_folder: Path | None = None
+) -> list[str]:
+    brief_writer = BriefWriter(plan=plan, tools_folder=tools_folder)
+    return brief_writer.render_brief(work_slice).split('\n\n')
+
+
 class TestBriefCommands:
     repository_heading = 'Repository tests, run these as well, whatever files changed'
     behavior_heading = 'Behavior commands, their output must not change'
@@ -108,9 +116,6 @@ class TestBriefCommands:
     )
     any_slices = st.one_of(implementation_slices, test_slices)
 
-    def render_sections(self, plan: PlannedWork, work_slice: WorkSlice) -> list[str]:
-        return BriefWriter(plan=plan).render_brief(work_slice).split('\n\n')
-
     def format_section(self, heading: str, commands: Sequence[str]) -> str:
         return '\n'.join([f'{heading}:', *(f'- {command}' for command in commands)])
 
@@ -119,14 +124,14 @@ class TestBriefCommands:
         self, *, plan: PlannedWork, work_slice: WorkSlice
     ) -> None:
         section = self.format_section(self.repository_heading, plan.repository_tests)
-        assert section in self.render_sections(plan, work_slice)
+        assert section in render_sections(plan, work_slice)
 
     @given(plan=plans, work_slice=implementation_slices)
     def test_an_implementation_brief_lists_each_behavior_command(
         self, *, plan: PlannedWork, work_slice: WorkSlice
     ) -> None:
         section = self.format_section(self.behavior_heading, plan.behavior_commands)
-        assert section in self.render_sections(plan, work_slice)
+        assert section in render_sections(plan, work_slice)
 
     @given(plan=plans, work_slice=test_slices)
     def test_a_test_brief_states_no_behavior_command(
@@ -143,6 +148,83 @@ class TestBriefCommands:
         brief = BriefWriter(plan=plan).render_brief(work_slice)
         headings = (self.repository_heading, self.behavior_heading)
         assert not {heading for heading in headings if heading in brief}
+
+
+class TestBriefSections:
+    tools_folders = st.from_regex(r'/opt/[a-z]{1,8}/bin', fullmatch=True).map(Path)
+    plans_without_stages = TestBriefCommands.plans_without_commands
+    plans_with_stages = st.builds(
+        PlannedWork,
+        goal=st.just('Exercise the plan tools.'),
+        slices=st.just(()),
+        stages=st.lists(
+            st.sampled_from(('contract', 'build', 'tests', 'review')), min_size=1, unique=True
+        ),
+    )
+    bare_test_slices = st.builds(
+        WorkSlice,
+        name=slice_names,
+        agent=st.just('hypothetically'),
+        files=st.lists(source_paths, min_size=1, max_size=3),
+        behavior=st.just('Test the part.'),
+        done_when=st.just('The tests pass.'),
+    )
+    named_test_slices = st.builds(
+        WorkSlice,
+        name=slice_names,
+        agent=st.just('hypothetically'),
+        files=st.lists(source_paths, min_size=1, max_size=3),
+        behavior=st.just('Test the part.'),
+        done_when=st.just('The tests pass.'),
+        module=source_paths,
+        tests=st.lists(source_paths, min_size=1, max_size=3, unique=True),
+    )
+
+    @given(
+        plan=plans_with_stages,
+        work_slice=TestBriefCommands.any_slices,
+        tools_folder=tools_folders,
+    )
+    def test_a_brief_names_the_plugin_tools_folder(
+        self, *, plan: PlannedWork, work_slice: WorkSlice, tools_folder: Path
+    ) -> None:
+        section = f'Plugin tools: {tools_folder} (idiom-check, test-harness).'
+        assert section in render_sections(plan, work_slice, tools_folder=tools_folder)
+
+    @given(plan=plans_with_stages, work_slice=TestBriefCommands.any_slices)
+    def test_a_brief_without_a_tools_folder_names_no_plugin_tools(
+        self, *, plan: PlannedWork, work_slice: WorkSlice
+    ) -> None:
+        sections = render_sections(plan, work_slice)
+        assert not {section for section in sections if section.startswith('Plugin tools')}
+
+    @given(plan=plans_with_stages, work_slice=TestBriefCommands.any_slices)
+    def test_a_brief_states_the_agreed_stages_in_order(
+        self, *, plan: PlannedWork, work_slice: WorkSlice
+    ) -> None:
+        section = f'Agreed stages: {", ".join(plan.stages)}.'
+        assert section in render_sections(plan, work_slice)
+
+    @given(plan=plans_without_stages, work_slice=TestBriefCommands.any_slices)
+    def test_a_plan_without_stages_states_none(
+        self, *, plan: PlannedWork, work_slice: WorkSlice
+    ) -> None:
+        sections = render_sections(plan, work_slice)
+        assert not {section for section in sections if section.startswith('Agreed stages')}
+
+    @given(plan=plans_without_stages, work_slice=bare_test_slices)
+    def test_a_test_brief_says_what_it_has_no_name_for(
+        self, *, plan: PlannedWork, work_slice: WorkSlice
+    ) -> None:
+        section = 'Module: not named. Existing tests: none yet.'
+        assert section in render_sections(plan, work_slice)
+
+    @given(plan=plans_without_stages, work_slice=named_test_slices)
+    def test_a_test_brief_names_its_module_and_existing_tests(
+        self, *, plan: PlannedWork, work_slice: WorkSlice
+    ) -> None:
+        section = f'Module: {work_slice.module}. Existing tests: {", ".join(work_slice.tests)}.'
+        assert section in render_sections(plan, work_slice)
 
 
 class TestPlanWithoutChoices:

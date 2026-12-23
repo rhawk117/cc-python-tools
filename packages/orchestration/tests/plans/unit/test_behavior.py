@@ -45,6 +45,11 @@ def get_commands(outputs: list[CommandOutput]) -> list[str]:
     return [output.command for output in outputs]
 
 
+def get_revision_command(revision: tuple[CommandOutput, Edit]) -> str:
+    before, _ = revision
+    return before.command
+
+
 def insert_output(
     others: list[CommandOutput], output: CommandOutput, position: int
 ) -> list[CommandOutput]:
@@ -152,7 +157,7 @@ class TestFindDifferences:
         revisions=st.lists(
             st.tuples(command_outputs, optional_edits),
             max_size=6,
-            unique_by=lambda revision: revision[0].command,
+            unique_by=get_revision_command,
         )
     )
     @example(revisions=[(QUIET_SUCCESS, ('x', 0))]).via('only stdout changed')

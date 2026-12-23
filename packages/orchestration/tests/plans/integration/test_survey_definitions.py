@@ -23,6 +23,12 @@ class Shape:
     plain: str
     reformatted: str
 
+    def format_plain(self, *, name: str, value: int) -> str:
+        return self.plain.format(name=name, value=value)
+
+    def format_reformatted(self, *, name: str, value: int) -> str:
+        return self.reformatted.format(name=name, value=value)
+
 
 @dataclass(slots=True, kw_only=True, frozen=True)
 class Statement:
@@ -32,11 +38,11 @@ class Statement:
 
     @property
     def plain(self) -> str:
-        return self.shape.plain.format(name=self.name, value=self.value)
+        return self.shape.format_plain(name=self.name, value=self.value)
 
     @property
     def reformatted(self) -> str:
-        return self.shape.reformatted.format(name=self.name, value=self.value)
+        return self.shape.format_reformatted(name=self.name, value=self.value)
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -93,7 +99,8 @@ def survey_sources(sources: Mapping[str, str | bytes]) -> DefinitionSurvey:
         for relative, source in sources.items():
             path = root.joinpath(relative)
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(source.encode() if isinstance(source, str) else source)
+            content = source.encode() if isinstance(source, str) else source
+            path.write_bytes(content)
 
         return survey_definitions(root, map(Path, sources))
 

@@ -1,4 +1,4 @@
-from collections import Counter
+from collections import Counter, defaultdict
 from itertools import chain, pairwise
 from operator import attrgetter
 from typing import TYPE_CHECKING
@@ -43,15 +43,15 @@ surveys = st.builds(create_survey, files, unparsed_paths)
 
 
 def group_by_path(placed: Iterable[tuple[str, Entry]]) -> Files:
-    tree: dict[str, list[Entry]] = {}
+    tree: defaultdict[str, list[Entry]] = defaultdict(list)
     for path, entry in placed:
-        tree.setdefault(path, []).append(entry)
+        tree[path].append(entry)
 
     return tree
 
 
 def add_entries(tree: Files, path: str, added: Sequence[Entry]) -> Files:
-    return {**tree, path: [*tree.get(path, ()), *added]}
+    return {**tree, path: list(chain(tree.get(path, ()), added))}
 
 
 def get_reported_before(report: DefinitionReport) -> Counter[Definition]:
@@ -246,7 +246,7 @@ class TestUnparsedPaths:
     ) -> None:
         report = compare_definitions(before, after)
 
-        expected = set(before.unparsed) | set(after.unparsed)
+        expected = set(before.unparsed).union(after.unparsed)
         assert Counter(report.unparsed) == Counter(expected)
         unordered = {
             (first, second) for first, second in pairwise(report.unparsed) if first > second
