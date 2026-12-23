@@ -1,10 +1,14 @@
 """The conventions commands and the context each one runs in.
 
 Each command loads the findings record from the state folder, changes or reads it, and
-returns an exit code; none of them parses arguments or touches the real streams.
+returns an exit code; none of them parses arguments or touches the real streams. A scan
+merges what it finds into the recorded findings, so numbers and verdicts survive it.
 """
 
+from copy import replace
 from dataclasses import dataclass
+from itertools import chain
+from operator import attrgetter
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
@@ -18,8 +22,13 @@ from worker_orchestration.core.exception import (
 )
 from worker_orchestration.schemas.domain_types import ExitCode
 from worker_orchestration.schemas.findings import FindingDraft, FindingsRecord
-from worker_orchestration.services.findings.planning import FixPlanner, ModuleLocator
-from worker_orchestration.services.findings.report import FindingsReport, describe_verification
+from worker_orchestration.services.findings.merging import RescanMerge
+from worker_orchestration.services.findings.planning import FixPlanner, ModuleLocator, SliceLimits
+from worker_orchestration.services.findings.report import (
+    FindingsReport,
+    describe_merge,
+    describe_verification,
+)
 from worker_orchestration.services.findings.scan import ConventionScanner
 from worker_orchestration.services.findings.selection import FindingSelection
 from worker_orchestration.services.findings.verification import FixVerification
@@ -37,6 +46,10 @@ if TYPE_CHECKING:
 
 type AddedSource = Literal['instructions', 'review']
 TOOL_NAME = 'conventions'
+
+
+def create_empty_record() -> FindingsRecord:
+    return FindingsRecord(scope=(), test_paths=frozenset(), instruction_files={})
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -65,6 +78,19 @@ class CommandContext:
     def emit_record(self, record: FindingsRecord) -> ExitCode:
         return emit_report(self.std, self.output_format, FindingsReport(record=record))
 
+    def find_missing_paths(self, record: FindingsRecord) -> frozenset[str]:
+        recorded_paths = frozenset(
+            chain(
+                record.scope,
+                record.test_paths,
+                record.instruction_files,
+                chain.from_iterable(record.instruction_files.values()),
+                map(attrgetter('path'), record.findings),
+            )
+        )
+        root = self.checkout.workspace.root
+        return frozenset(path for path in recorded_paths if not root.joinpath(path).is_file())
+
     def read_test_sources(self, paths: Sequence[str]) -> dict[str, str]:
         source_paths = map(self.checkout.workspace.root.joinpath, paths)
         return {
@@ -79,16 +105,47 @@ class ScanCommand:
     targets: Sequence[Path]
     base: str | None
     conventions: ConventionChoice | None
+    fresh: bool
+
+    def load_previous_record(self, context: CommandContext) -> FindingsRecord | OrchestrationError:
+        if self.fresh:
+            return create_empty_record()
+
+        record = context.load_record()
+        if isinstance(record, MissingDocumentError):
+            return create_empty_record()
+
+        return record
 
     def run(self, context: CommandContext) -> ExitCode:
+        previous = self.load_previous_record(context)
+        if isinstance(previous, OrchestrationError):
+            return context.refuse(previous)
+
+        conventions = self.conventions or previous.conventions
+        requested = msgspec.structs.replace(create_empty_record(), conventions=conventions)
+        rescan_merge = RescanMerge(
+            previous=previous, rescanned=requested, missing_paths=frozenset()
+        )
+        if problem := rescan_merge.get_conventions_problem():
+            return context.refuse(problem)
+
         python_files = context.checkout.python_scope.resolve_scope(self.targets, self.base)
         if isinstance(python_files, OrchestrationError):
             return context.refuse(python_files)
 
-        scanned = context.scanner_for(self.conventions).scan_files(python_files)
-        record = msgspec.structs.replace(scanned, conventions=self.conventions)
+        scanned = context.scanner_for(conventions).scan_files(python_files)
+        merged = replace(
+            rescan_merge,
+            rescanned=msgspec.structs.replace(scanned, conventions=conventions),
+            missing_paths=context.find_missing_paths(previous),
+        ).merge_records()
+        record = merged.record
         context.save_record(record)
         context.emit_record(record)
+        if context.output_format == 'markdown':
+            context.std.write_line(describe_merge(merged))
+
         has_open = any(finding.is_open for finding in record.findings)
         if has_open:
             return ExitCode.PROBLEMS
@@ -111,7 +168,7 @@ class AddCommand:
     def load_target_record(self, context: CommandContext) -> FindingsRecord | OrchestrationError:
         record = context.load_record()
         if self.source == 'review' and isinstance(record, MissingDocumentError):
-            return FindingsRecord(scope=(), test_paths=frozenset(), instruction_files={})
+            return create_empty_record()
 
         return record
 
@@ -172,6 +229,7 @@ class ReportCommand:
 @dataclass(slots=True, kw_only=True, frozen=True)
 class PlanCommand:
     pick: str
+    files_per_slice: int
 
     def run(self, context: CommandContext) -> ExitCode:
         record = context.load_record()
@@ -189,6 +247,7 @@ class PlanCommand:
                 test_paths=record.test_paths,
             ),
             test_sources=context.read_test_sources(sorted(record.test_paths)),
+            limits=SliceLimits(max_files=self.files_per_slice),
         )
         plan = planner.create_fix_plan(picked)
         context.save_record(record.mark_picked(picked))

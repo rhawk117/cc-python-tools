@@ -1,7 +1,8 @@
 """The findings record as Markdown the orchestrator shows the user before asking.
 
 Findings are grouped by file and numbered; a set-aside finding shows its reason. Past
-forty findings a per-rule count follows, so the user can pick whole rules.
+forty findings a per-rule count follows, so the user can pick whole rules. A scan adds one
+line saying what the merge with the recorded findings kept, added and dropped.
 """
 
 from collections import Counter
@@ -15,7 +16,7 @@ from python_idioms.services.markdown import DOCUMENT_RENDERER
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from worker_orchestration.schemas.findings import Finding, FindingsRecord
+    from worker_orchestration.schemas.findings import Finding, FindingsRecord, MergedScan
     from worker_orchestration.services.findings.verification import FixVerificationReport
 
 
@@ -103,6 +104,13 @@ class FindingsReport:
             [self.describe_rule_counts(), self.describe_instruction_files()],
         )
         return '\n\n'.join(filter(None, sections)) + '\n'
+
+
+def describe_merge(merged: MergedScan) -> str:
+    kept_count = len(merged.kept)
+    added_count = len(merged.added)
+    dropped_count = len(merged.dropped)
+    return f'Kept: {kept_count}. Added: {added_count}. Dropped: {dropped_count}.'
 
 
 def describe_finding_group(heading: str, findings: Sequence[Finding]) -> str:

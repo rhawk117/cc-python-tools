@@ -1,19 +1,22 @@
 """Command line for conventions: scan a scope, triage the findings, plan fixes, verify.
 
 scan      check the scope with both idiom checkers, number the findings, and map the
-          instruction files that govern each scanned file; --conventions project skips
-          the plugin's own rules
+          instruction files that govern each scanned file; a rescan keeps the numbers
+          and verdicts of the record unless --fresh starts over; --conventions project
+          skips the plugin's own rules, and no --conventions keeps the recorded choice
 add       record a finding judged against an instruction file, or with --source
           review a reviewer's finding, which needs no scan
 leave     set findings aside with the reason
 report    print the findings record
-plan      write the work plan for the picked findings
+plan      write the work plan for the picked findings; --files-per-slice caps the files
+          one slice holds
 verify    rescan the picked findings' files: what is fixed, what remains, what is new
 
 State lives in .python-agent-tools/ at the repository root. Exit codes: 0 done, 1
 findings remain open (scan, verify), 2 the command could not run.
 """
 
+import argparse
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -36,10 +39,10 @@ from worker_orchestration.cli.conventions_commands import (
     VerifyCommand,
 )
 from worker_orchestration.schemas.domain_types import ExitCode
+from worker_orchestration.services.findings.planning import SliceLimits
 from worker_orchestration.stores.findings import FindingsStore
 
 if TYPE_CHECKING:
-    import argparse
     from collections.abc import Sequence
 
     from worker_orchestration.core.interfaces import Command
@@ -52,7 +55,13 @@ def configure_scan(scan: argparse.ArgumentParser) -> None:
         '--conventions',
         choices=('project', 'plugin', 'plugin-where-silent'),
         default=None,
-        help="the choice a plan records; 'project' skips the plugin's own rules",
+        help="the choice a plan records; 'project' skips the plugin's own rules; "
+        'default: the recorded choice',
+    )
+    scan.add_argument(
+        '--fresh',
+        action='store_true',
+        help='ignore the recorded findings and number from 1',
     )
     scan.set_defaults(command=ScanCommand)
 
@@ -76,8 +85,24 @@ def configure_leave(leave: argparse.ArgumentParser) -> None:
     leave.set_defaults(command=LeaveCommand)
 
 
+def parse_file_limit(text: str) -> int:
+    limit = int(text)
+    if limit < 1:
+        message = f'{limit} is below 1'
+        raise argparse.ArgumentTypeError(message)
+
+    return limit
+
+
 def configure_plan(plan: argparse.ArgumentParser) -> None:
     plan.add_argument('--pick', required=True, help="'all', 'errors', numbers or rules")
+    plan.add_argument(
+        '--files-per-slice',
+        type=parse_file_limit,
+        default=SliceLimits().max_files,
+        metavar='N',
+        help='the most files one slice holds, at least 1; default: %(default)s',
+    )
     plan.set_defaults(command=PlanCommand)
 
 
