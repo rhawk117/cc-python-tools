@@ -114,13 +114,18 @@ def name_slices(file_slices: Iterable[FileSlice]) -> Sequence[NamedSlice]:
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
+class SliceLimits:
+    max_files: int = 5
+    max_findings: int = 20
+
+
+@dataclass(slots=True, kw_only=True, frozen=True)
 class SliceFiller:
-    max_files: int
-    max_findings: int
+    limits: SliceLimits
 
     def has_room(self, files: Sequence[RoutedFile], routed_file: RoutedFile) -> bool:
         finding_count = sum(len(item.findings) for item in chain(files, [routed_file]))
-        return len(files) < self.max_files and finding_count <= self.max_findings
+        return len(files) < self.limits.max_files and finding_count <= self.limits.max_findings
 
     def fill_slices(self, group: Sequence[RoutedFile]) -> Sequence[FileSlice]:
         filled: list[list[RoutedFile]] = []

@@ -22,8 +22,10 @@ from worker_orchestration.core.exception import (
 )
 from worker_orchestration.schemas.domain_types import ExitCode
 from worker_orchestration.schemas.findings import FindingDraft, FindingsRecord
+from worker_orchestration.services.findings.grouping import SliceLimits
 from worker_orchestration.services.findings.merging import RescanMerge
-from worker_orchestration.services.findings.planning import FixPlanner, ModuleLocator, SliceLimits
+from worker_orchestration.services.findings.module_location import ModuleLocator
+from worker_orchestration.services.findings.planning import FixPlanner
 from worker_orchestration.services.findings.report import (
     FindingsReport,
     describe_merge,

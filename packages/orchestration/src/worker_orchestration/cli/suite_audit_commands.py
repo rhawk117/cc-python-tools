@@ -13,7 +13,7 @@ from worker_orchestration.cli.command_line import emit_report, refuse
 from worker_orchestration.core.exception import OrchestrationError
 from worker_orchestration.schemas.domain_types import ExitCode
 from worker_orchestration.schemas.findings import FindingDraft
-from worker_orchestration.services.findings.planning import ModuleLocator
+from worker_orchestration.services.findings.module_location import ModuleLocator
 from worker_orchestration.services.findings.report import FindingsReport
 from worker_orchestration.services.findings.selection import FindingSelection
 from worker_orchestration.services.suites.audit import SuiteAuditor

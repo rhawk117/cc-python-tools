@@ -39,7 +39,7 @@ from worker_orchestration.cli.conventions_commands import (
     VerifyCommand,
 )
 from worker_orchestration.schemas.domain_types import ExitCode
-from worker_orchestration.services.findings.planning import SliceLimits
+from worker_orchestration.services.findings.grouping import SliceLimits
 from worker_orchestration.stores.findings import FindingsStore
 
 if TYPE_CHECKING:

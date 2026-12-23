@@ -7,7 +7,8 @@ import pytest
 from hypothesis import example, given
 from hypothesis import strategies as st
 from worker_orchestration.schemas.findings import FindingDraft
-from worker_orchestration.services.findings.planning import FixPlanner, ModuleLocator
+from worker_orchestration.services.findings.module_location import ModuleLocator
+from worker_orchestration.services.findings.planning import FixPlanner
 from worker_orchestration.testing.findings import (
     create_record,
     finding_paths,

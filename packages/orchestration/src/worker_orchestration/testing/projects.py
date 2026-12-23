@@ -12,7 +12,9 @@ import msgspec
 from hypothesis import strategies as st
 
 from worker_orchestration.schemas.findings import FindingDraft
-from worker_orchestration.services.findings.planning import FixPlanner, ModuleLocator, SliceLimits
+from worker_orchestration.services.findings.grouping import SliceLimits
+from worker_orchestration.services.findings.module_location import ModuleLocator
+from worker_orchestration.services.findings.planning import FixPlanner
 from worker_orchestration.testing.findings import create_record
 
 if TYPE_CHECKING:

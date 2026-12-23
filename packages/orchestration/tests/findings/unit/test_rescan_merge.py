@@ -1,4 +1,6 @@
 from collections import Counter
+from itertools import chain
+from operator import attrgetter
 from typing import TYPE_CHECKING
 
 import msgspec
@@ -7,7 +9,8 @@ from hypothesis import example, given
 from hypothesis import strategies as st
 from hypothesis.stateful import RuleBasedStateMachine, invariant, rule
 from worker_orchestration.services.findings.merging import RescanMerge
-from worker_orchestration.testing.findings import (
+from worker_orchestration.testing.findings import create_record
+from worker_orchestration.testing.rescans import (
     agreeing_rescans,
     checker_drafts,
     checker_sources,
@@ -15,7 +18,6 @@ from worker_orchestration.testing.findings import (
     create_copies,
     create_copy_rescan,
     create_draft,
-    create_record,
     describe,
     identify,
     indistinct_rescans,
@@ -92,15 +94,15 @@ class TestRescanMerge:
             or finding.path not in (*merge.rescanned.scope, *merge.missing_paths)
         ]
         merged = merge.merge_records().record
-        expected = Counter(map(describe, [*retained, *merge.rescanned.findings]))
+        expected = Counter(map(describe, chain(retained, merge.rescanned.findings)))
         assert Counter(map(describe, merged.findings)) == expected
 
     @given(merge=rescans())
     def test_kept_added_and_dropped_partition_the_numbers(self, *, merge: RescanMerge) -> None:
         scan = merge.merge_records()
         merged_numbers = [finding.number for finding in scan.record.findings]
-        assert Counter([*scan.kept, *scan.added]) == Counter(merged_numbers)
-        assert Counter([*scan.kept, *scan.dropped]) == Counter(merge.previous.numbers)
+        assert Counter(chain(scan.kept, scan.added)) == Counter(merged_numbers)
+        assert Counter(chain(scan.kept, scan.dropped)) == Counter(merge.previous.numbers)
         assert merge.previous.numbers.isdisjoint(scan.added)
 
     @given(merge=rescans())
@@ -133,8 +135,6 @@ class TestRescanMerge:
 
 
 class TestCopies:
-    """Findings that share source, file, rule and matched code."""
-
     @pytest.mark.regression
     @given(
         lines=st.lists(st.integers(min_value=1, max_value=40), min_size=2, max_size=5, unique=True),
@@ -164,8 +164,8 @@ class TestCopies:
 
     @given(merge=agreeing_rescans())
     def test_copies_under_one_judgment_keep_it_in_line_order(self, *, merge: RescanMerge) -> None:
-        old = sorted(merge.previous.findings, key=lambda finding: finding.line)
-        new = sorted(merge.rescanned.findings, key=lambda finding: finding.line)
+        old = sorted(merge.previous.findings, key=attrgetter('line'))
+        new = sorted(merge.rescanned.findings, key=attrgetter('line'))
         expected = {
             before.number: (after.line, before.verdict, before.reason)
             for before, after in zip(old, new, strict=False)
@@ -210,8 +210,6 @@ class TestConventionsChoice:
 
 
 class RescanMachine(RuleBasedStateMachine):
-    """Edits code, scans it and sets findings aside, keeping every number ever given."""
-
     def __init__(self) -> None:
         super().__init__()
         self.code: list[FindingDraft] = []
@@ -236,7 +234,7 @@ class RescanMachine(RuleBasedStateMachine):
         if not self.record.findings:
             return
 
-        highest = max(self.record.findings, key=lambda finding: finding.number)
+        highest = max(self.record.findings, key=attrgetter('number'))
         self.code = [item for item in self.code if identify(item) != identify(highest)]
         self.only_moved = False
 

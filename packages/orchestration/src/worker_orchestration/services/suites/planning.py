@@ -30,7 +30,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator, Sequence
 
     from worker_orchestration.schemas.findings import Finding
-    from worker_orchestration.services.findings.planning import ModuleLocator
+    from worker_orchestration.services.findings.module_location import ModuleLocator
 
 DEFAULT_TEST_FOLDER = PurePosixPath('tests', 'unit')
 UPGRADE_GOAL = 'Move the test suite to properties and state machines, minus dead weight.'

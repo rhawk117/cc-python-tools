@@ -7,7 +7,7 @@ from hypothesis import strategies as st
 from worker_orchestration.core.exception import UnfinishedSliceError
 from worker_orchestration.schemas.findings import FindingDraft
 from worker_orchestration.schemas.suite_options import SuiteOptions
-from worker_orchestration.services.findings.planning import ModuleLocator
+from worker_orchestration.services.findings.module_location import ModuleLocator
 from worker_orchestration.services.plans.policy import PlanPolicy
 from worker_orchestration.services.suites.planning import PropertyPlacement, UpgradePlanner
 from worker_orchestration.testing.findings import create_record

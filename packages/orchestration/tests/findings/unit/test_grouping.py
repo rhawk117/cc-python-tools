@@ -2,7 +2,7 @@ from dataclasses import replace
 from itertools import chain
 
 from hypothesis import example, given
-from worker_orchestration.services.findings.planning import SliceLimits
+from worker_orchestration.services.findings.grouping import SliceLimits
 from worker_orchestration.testing.projects import (
     SOURCE_PATHS,
     Project,
