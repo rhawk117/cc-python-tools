@@ -33,6 +33,7 @@ from worker_orchestration.services.plans.scope import measure_scope
 from worker_orchestration.stores.state import decode_document
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
     from pathlib import Path
 
     from python_idioms.adapters.console import StandardIO
@@ -161,19 +162,27 @@ class StartCommand:
 
 @dataclass(slots=True, kw_only=True, frozen=True)
 class BriefCommand:
-    slice_name: str
+    slice_names: Sequence[str]
 
     def run(self, context: CommandContext) -> ExitCode:
         plan = context.load_plan()
         if isinstance(plan, OrchestrationError):
             return context.refuse(plan)
 
-        work_slice = find_slice(plan, self.slice_name)
-        if not isinstance(work_slice, WorkSlice):
-            return context.refuse(UnknownSliceError(slice_name=self.slice_name))
+        found = [find_slice(plan, slice_name) for slice_name in self.slice_names]
+        if problem := next((item for item in found if isinstance(item, UnknownSliceError)), None):
+            return context.refuse(problem)
 
-        brief_writer = BriefWriter(plan=plan, tools_folder=context.tools_folder)
-        context.std.write_line(brief_writer.render_brief(work_slice))
+        named_slices = [item for item in found if isinstance(item, WorkSlice)]
+        ordered_slices = SliceGraph(plan=plan).order_slices(named_slices)
+        if isinstance(ordered_slices, DependencyCycleError):
+            return context.refuse(ordered_slices)
+
+        brief_writer = BriefWriter(
+            plan=plan, tools_folder=context.tools_folder, root=context.workspace.root
+        )
+        briefs = brief_writer.render_briefs(ordered_slices, context.workspace.head_commit)
+        context.std.write_line(briefs)
         return ExitCode.CLEAN
 
 

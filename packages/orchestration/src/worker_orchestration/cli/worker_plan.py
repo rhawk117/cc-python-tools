@@ -3,7 +3,7 @@
 check        validate the plan and print the waves it runs in
 start        check the plan, run its behavior commands twice and record their output,
              the definitions of the Python files and the working tree as the baseline
-brief        print one slice's brief, ready to hand to its worker agent
+brief        print the briefs of one or more slices, ready to hand to worker agents
 scope        list the files changed since start, committed or not: in the slice, in
              other slices, and outside the plan
 behavior     run the behavior commands again and compare their output with the baseline
@@ -51,7 +51,13 @@ if TYPE_CHECKING:
 
 
 def configure_brief(brief: argparse.ArgumentParser) -> None:
-    brief.add_argument('slice_name', metavar='SLICE')
+    brief.description = 'Print the briefs of one or more slices, each under its own heading.'
+    brief.add_argument(
+        'slice_names',
+        nargs='+',
+        metavar='SLICE',
+        help='a slice name; several are printed in an order that respects after',
+    )
     brief.set_defaults(command=BriefCommand)
 
 

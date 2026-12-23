@@ -74,11 +74,17 @@ class GitWorkspace:
     def list_tracked_paths(self) -> frozenset[str]:
         return frozenset(entry.path for entry in self.repository.index)
 
+    @property
+    def head_commit(self) -> str | None:
+        if self.repository.head_is_unborn:
+            return None
+
+        return str(self.repository.head.target)
+
     def take_snapshot(self) -> WorktreeSnapshot:
         changed_paths = self.repository.status(untracked_files='all')
-        commit = None if self.repository.head_is_unborn else str(self.repository.head.target)
         return WorktreeSnapshot(
-            commit=commit,
+            commit=self.head_commit,
             files={
                 path: describe_content(self.root.joinpath(path))
                 for path in changed_paths

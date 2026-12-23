@@ -4,9 +4,14 @@ A worker sees only its brief, so the brief carries everything the slice needs: t
 it serves, the files it may change, the behavior, what to reuse, the findings to fix,
 the check that proves it is done, and where the plugin's tools live, so the worker never
 searches for them. Empty sections are left out.
+
+Several briefs share one opening, the base commit and the setup commands, and each then
+follows under its slice's name. The contract file is named from the repository root,
+since a worker in a worktree does not have the state folder.
 """
 
 from dataclasses import dataclass
+from itertools import chain
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -28,6 +33,7 @@ def describe_list(heading: str, items: Sequence[str]) -> str:
 class BriefWriter:
     plan: PlannedWork
     tools_folder: Path | None = None
+    root: Path | None = None
 
     def describe_tools(self) -> str:
         if self.tools_folder is None:
@@ -52,7 +58,10 @@ class BriefWriter:
         if self.plan.contract_file is None:
             return ''
 
-        return f'Contract file: {self.plan.contract_file}.'
+        if self.root is None:
+            return f'Contract file: {self.plan.contract_file}.'
+
+        return f'Contract file: {self.root.joinpath(self.plan.contract_file)}.'
 
     def describe_plan_choices(self) -> list[str]:
         return [
@@ -114,3 +123,13 @@ class BriefWriter:
             return self.render_test_brief(work_slice)
 
         return self.render_implementation_brief(work_slice)
+
+    def render_briefs(self, work_slices: Sequence[WorkSlice], base_commit: str | None) -> str:
+        opening = [
+            f'Base commit: {base_commit}' if base_commit else '',
+            describe_list('Setup commands', self.plan.setup_commands),
+        ]
+        headed_briefs = (
+            f'# {work_slice.name}\n\n{self.render_brief(work_slice)}' for work_slice in work_slices
+        )
+        return '\n\n'.join(filter(None, chain(opening, headed_briefs)))

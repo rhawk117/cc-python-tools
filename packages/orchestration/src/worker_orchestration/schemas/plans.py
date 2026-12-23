@@ -45,6 +45,7 @@ class PlannedWork(FrozenStruct, frozen=True):
     conventions: ConventionChoice | None = None
     check_commands: Sequence[PlanText] = ()
     repository_tests: Sequence[PlanText] = ()
+    setup_commands: Sequence[PlanText] = ()
     behavior_commands: Sequence[PlanText] = ()
     stages: Sequence[AgreedStage] = ()
     contract_file: PlanText | None = None
