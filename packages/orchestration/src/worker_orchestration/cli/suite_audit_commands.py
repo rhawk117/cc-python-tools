@@ -20,6 +20,7 @@ from worker_orchestration.core.upgrade_exception import (
 from worker_orchestration.schemas.domain_types import ExitCode
 from worker_orchestration.schemas.findings import FindingDraft
 from worker_orchestration.services.suites.examples import SuiteModuleSurvey
+from worker_orchestration.services.suites.measurement import describe_missed
 from worker_orchestration.services.suites.regressions import name_locked
 from worker_orchestration.services.suites.rules import CandidatePolicy
 from worker_orchestration.services.suites.subjects import map_subject_lines, map_test_lines
@@ -220,7 +221,16 @@ class LeaveCommand:
 class ReportCommand:
     def run(self, context: CommandContext) -> ExitCode:
         record = context.findings_store.load_record()
+        measured = context.upgrade_store.load_measures('before.json')
         if isinstance(record, OrchestrationError):
             return context.refuse(record)
 
-        return context.emit_record(record)
+        if isinstance(measured, OrchestrationError):
+            return context.refuse(measured)
+
+        exit_code = context.emit_record(record)
+        missed = describe_missed(measured)
+        if missed and context.output_format == 'markdown':
+            print_lines(context.std, ['## Faults no test catches', '', *missed])
+
+        return exit_code

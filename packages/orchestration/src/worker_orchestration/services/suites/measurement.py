@@ -20,6 +20,8 @@ if TYPE_CHECKING:
 
     from test_harness.schemas.config import MutationSettings
 
+    from worker_orchestration.schemas.upgrade import MeasuredSuite
+
 
 def spread_evenly[T](items: Sequence[T], limit: int) -> list[T]:
     if len(items) <= limit:
@@ -59,6 +61,14 @@ class ModuleMeasurer:
             summary=CampaignReport(results=results, tests=baseline.passed).summarize(),
             complete=len(mutants) <= self.max_mutants,
         )
+
+
+def describe_missed(measured: MeasuredSuite) -> list[str]:
+    return [
+        f'- {module} {label}'
+        for module, measure in sorted(measured.modules.items())
+        for label in measure.summary.survivors
+    ]
 
 
 def describe_measure(module: str, measure: ModuleMeasure) -> str:

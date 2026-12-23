@@ -3,17 +3,16 @@ from typing import TYPE_CHECKING
 import pytest
 from hypothesis import example, given
 from hypothesis import strategies as st
-from test_harness.services.value.report import CampaignSummary, MutantOutcome
 from worker_orchestration.schemas.upgrade import (
     LockedTest,
     MeasuredSuite,
-    ModuleMeasure,
     SuiteWeight,
     UpgradeState,
 )
 from worker_orchestration.services.suites.comparison import SuiteAfter, SuiteComparison
 from worker_orchestration.services.suites.suite_run import SuiteRun
 from worker_orchestration.services.suites.worth import NamedTest
+from worker_orchestration.testing.measured_suites import create_measured_suite
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -23,22 +22,6 @@ LOCKED_TEST = NamedTest(path=LOCKED.path, name=LOCKED.name)
 labels = st.frozensets(st.sampled_from(('line 1: a', 'line 2: b', 'line 3: c')))
 line_counts = st.integers(min_value=0, max_value=5_000)
 durations = st.floats(min_value=0, max_value=1_000, allow_nan=False)
-
-
-def measure_module(caught: frozenset[str], survivors: frozenset[str]) -> MeasuredSuite:
-    summary = CampaignSummary(
-        mutants=len(caught | survivors),
-        killed=len(caught),
-        timed_out=0,
-        score=0.0,
-        tests=(),
-        survivors=tuple(sorted(survivors)),
-        outcomes=tuple(
-            MutantOutcome(label=label, killed_by=()) for label in sorted(caught | survivors)
-        ),
-    )
-    measure = ModuleMeasure(tests=('tests/test_a.py',), max_mutants=60, summary=summary)
-    return MeasuredSuite(modules={'src/a.py': measure})
 
 
 def compare_weights(before: SuiteWeight, after: SuiteWeight, allowed_lines: int = 0) -> list[str]:
@@ -99,12 +82,12 @@ class TestFaults:
         weight = SuiteWeight(lines=1, seconds=1.0)
         comparison = SuiteComparison(
             state=UpgradeState(before=weight),
-            before=measure_module(caught_before, every_label - caught_before),
+            before=create_measured_suite(caught_before, every_label - caught_before),
             after=SuiteAfter(
                 run=SuiteRun(seconds=1.0),
                 weight=weight,
                 digests={},
-                measured=measure_module(caught_after, every_label - caught_after),
+                measured=create_measured_suite(caught_after, every_label - caught_after),
             ),
         )
         lost = {
