@@ -17,6 +17,21 @@ class TestBriefBatch:
         harness.write_plan(f'contract_file: docs/contract.md\n{ORDERED_PLAN}')
         return harness
 
+    @pytest.fixture
+    def deadlocked_run(self, tmp_path: Path) -> WorkerPlanHarness:
+        harness = create_worker_plan_harness(tmp_path.joinpath('repo'))
+        first_slice = '  - name: add-policy\n'
+        waiting_slice = f'{first_slice}    after: [use-policy]\n'
+        harness.write_plan(ORDERED_PLAN.replace(first_slice, waiting_slice))
+        return harness
+
+    def test_slices_that_wait_on_each_other_are_refused_with_no_brief(
+        self, deadlocked_run: WorkerPlanHarness
+    ) -> None:
+        result = deadlocked_run.run_command('brief', 'add-policy', 'use-policy')
+        assert result.exit_code == ExitCode.CANNOT_RUN
+        assert not result.output
+
     def test_two_slices_are_briefed_after_the_base_commit(
         self, contracted_run: WorkerPlanHarness
     ) -> None:

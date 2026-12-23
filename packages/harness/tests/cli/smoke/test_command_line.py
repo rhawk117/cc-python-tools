@@ -38,6 +38,11 @@ def assert_cannot_run(arguments: list[str], streams: CapturedStreams, message: s
     assert message in streams.stderr.getvalue()
 
 
+def create_mutants_arguments(root: Path, source: str, *, limit: int) -> list[str]:
+    command = ('mutants', '--root', str(root), '--format', 'json', '--source', source)
+    return list(chain(command, ('--max-mutants', str(limit), 'tests')))
+
+
 class TestCheckCommand:
     @pytest.fixture
     def flawed_suite(self, tmp_path: Path) -> Path:
@@ -134,10 +139,6 @@ class TestValueCommands:
         repository.commit_files('fix: inclusive bound', {'lib.py': fixed})
         return repository
 
-    def mutants_arguments(self, root: Path, source: str) -> list[str]:
-        command = ('mutants', '--root', str(root), '--format', 'json', '--source', source)
-        return list(chain(command, ('--max-mutants', str(self.limit), 'tests')))
-
     @pytest.fixture
     def blocked_project(self, bounded_project: SampleRepository) -> SampleRepository:
         bounded_project.root.joinpath('.git', 'worktrees').write_text('', encoding='utf-8')
@@ -146,7 +147,15 @@ class TestValueCommands:
     def test_a_worktree_that_cannot_be_created_stops_with_one_line(
         self, blocked_project: SampleRepository, streams: CapturedStreams
     ) -> None:
-        arguments = self.mutants_arguments(blocked_project.root, 'lib.py')
+        arguments = create_mutants_arguments(blocked_project.root, 'lib.py', limit=self.limit)
+        assert_cannot_run(arguments, streams, 'cannot create a scratch worktree')
+        [_] = streams.stderr.getvalue().splitlines()
+
+    def test_replay_without_a_scratch_worktree_is_refused_in_one_line(
+        self, blocked_project: SampleRepository, streams: CapturedStreams
+    ) -> None:
+        root = str(blocked_project.root)
+        arguments = ['replay', '--root', root, '--grep', '^fix', 'tests']
         assert_cannot_run(arguments, streams, 'cannot create a scratch worktree')
         [_] = streams.stderr.getvalue().splitlines()
 
@@ -168,7 +177,7 @@ class TestValueCommands:
     def test_mutants_stop_at_the_limit(
         self, bounded_project: SampleRepository, streams: CapturedStreams
     ) -> None:
-        arguments = self.mutants_arguments(bounded_project.root, 'lib.py')
+        arguments = create_mutants_arguments(bounded_project.root, 'lib.py', limit=self.limit)
         exit_code = main(arguments, std=streams.std)
         summary = json.loads(streams.stdout.getvalue())
         assert exit_code == ExitCode.CLEAN
@@ -179,7 +188,7 @@ class TestValueCommands:
     ) -> None:
         library = bounded_project.root.joinpath('lib.py')
         before = library.read_text(encoding='utf-8')
-        arguments = self.mutants_arguments(bounded_project.root, str(library))
+        arguments = create_mutants_arguments(bounded_project.root, str(library), limit=self.limit)
         exit_code = main(arguments, std=streams.std)
         summary = json.loads(streams.stdout.getvalue())
         assert exit_code == ExitCode.CLEAN
@@ -192,7 +201,7 @@ class TestValueCommands:
         self, bounded_project: SampleRepository, streams: CapturedStreams
     ) -> None:
         outside = str(bounded_project.root.parent.joinpath('elsewhere.py'))
-        arguments = self.mutants_arguments(bounded_project.root, outside)
+        arguments = create_mutants_arguments(bounded_project.root, outside, limit=self.limit)
         assert_cannot_run(arguments, streams, 'outside the repository root')
 
     def test_unknown_commit_stops_with_cannot_run(

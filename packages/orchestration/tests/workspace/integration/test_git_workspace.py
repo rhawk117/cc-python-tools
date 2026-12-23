@@ -13,6 +13,7 @@ from worker_orchestration.schemas.snapshot import DELETED, WorktreeSnapshot
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator
+    from pathlib import Path
 
 
 class TestSnapshots:
@@ -276,3 +277,13 @@ class TestMissingBaselineCommit:
         found = discover_workspace(sample).find_changes_since(WorktreeSnapshot(commit=commit))
 
         assert isinstance(found, MissingBaselineCommitError)
+
+
+class TestHeadCommit:
+    def test_head_commit_is_none_before_the_first_commit(self, tmp_path: Path) -> None:
+        sample = SampleRepository.create(tmp_path.joinpath('repo'))
+        workspace = discover_workspace(sample)
+        unborn = workspace.head_commit
+        commit = sample.commit_files('initial', {'a.py': 'one\n'})
+        assert unborn is None
+        assert workspace.head_commit == commit

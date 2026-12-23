@@ -9,30 +9,30 @@ from hypothesis import example, given
 from hypothesis import strategies as st
 from hypothesis.stateful import invariant, rule
 from worker_orchestration.services.findings.merging import RescanMerge, get_conventions_problem
-from worker_orchestration.testing.findings import (
+from worker_orchestration.testing.copy_rescans import (
     agreeing_rescans,
-    checker_sources,
     create_copies,
     create_copy_rescan,
-    create_record,
     indistinct_rescans,
-    judge_findings,
     overlapping_rescans,
-    reader_sources,
-    scan_paths,
 )
+from worker_orchestration.testing.findings import create_record
 from worker_orchestration.testing.rescans import (
     RescanSteps,
+    checker_sources,
     create_choice_merge,
     create_draft,
     describe,
     identify,
+    judge_findings,
     judged_records,
     map_places,
     move_copies,
     place_occurrences,
+    reader_sources,
     rescans,
     revised_rescans,
+    scan_paths,
 )
 
 if TYPE_CHECKING:

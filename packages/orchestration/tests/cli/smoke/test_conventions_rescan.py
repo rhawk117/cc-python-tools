@@ -5,6 +5,7 @@ from operator import attrgetter
 from typing import TYPE_CHECKING
 
 import msgspec
+import pygit2
 import pytest
 from hypothesis import example, given
 from hypothesis import strategies as st
@@ -169,6 +170,7 @@ class TestVerifyRecords:
 
 class TestBaseScan:
     new_names = st.sets(st.text(st.sampled_from('abc'), min_size=1, max_size=4), min_size=1)
+    unknown_names = st.text(st.sampled_from('xyz'), min_size=1, max_size=8)
 
     @given(names=new_names)
     def test_a_file_committed_since_the_base_is_covered(
@@ -183,3 +185,14 @@ class TestBaseScan:
         record = project.read_record()
         assert set(record.scope) == set(added)
         assert {item.path for item in record.findings} == set(added)
+
+    @given(base=unknown_names)
+    @example(base='0' * 40).via('an id the repository does not hold')
+    @example(base=str(pygit2.hash(LAST_ITEM_SOURCE.encode()))).via('a file, not a commit')
+    def test_a_base_that_is_no_commit_is_refused_without_a_record(
+        self, tmp_path_factory: pytest.TempPathFactory, *, base: str
+    ) -> None:
+        project = create_project(tmp_path_factory.mktemp('no-base'), 'urls')
+        result = project.run_command('scan', f'--base={base}')
+        assert result.exit_code == ExitCode.CANNOT_RUN
+        assert not project.record_path.exists()
