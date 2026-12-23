@@ -131,6 +131,23 @@ class TestAdd:
         result = scanned.add_candidate(TEST_FILE, 'weak-test', 'test_nothing')
         assert 'does not define test_nothing' in result.error
 
+    @pytest.mark.regression
+    def test_one_subject_option_takes_several_names(self, scanned: SuiteAuditHarness) -> None:
+        names = ('encode_order', 'decode_order')
+        scanned.run_command(
+            'add',
+            '--path',
+            SOURCE_FILE,
+            '--rule',
+            'property',
+            '--message',
+            'x',
+            '--subject',
+            *names,
+        )
+        added = {tuple(finding.subjects) for finding in scanned.read_record().findings}
+        assert names in added
+
     def test_a_property_on_source_plans_a_new_test_file(self, triaged: SuiteAuditHarness) -> None:
         triaged.add_candidate(SOURCE_FILE, 'property', 'decode_order')
         triaged.run_command('plan', '--pick', 'property')

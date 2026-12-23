@@ -96,9 +96,10 @@ def configure_add(add: argparse.ArgumentParser) -> None:
     add.add_argument(
         '--subject',
         dest='subjects',
-        action='append',
+        action='extend',
+        nargs='+',
         required=True,
-        help='a test, class or function the candidate is about; repeat for more',
+        help='the tests, classes or functions the candidate is about',
     )
     add.set_defaults(command=AddCommand)
 
