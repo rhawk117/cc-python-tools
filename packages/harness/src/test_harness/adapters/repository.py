@@ -18,7 +18,12 @@ from typing import TYPE_CHECKING, Self
 import pygit2
 from pygit2.enums import ApplyLocation, FileStatus, SortMode
 
-from test_harness.core.exception import CarryChangesError, NotARepositoryError, UnknownRevisionError
+from test_harness.core.exception import (
+    CarryChangesError,
+    NotARepositoryError,
+    UnknownRevisionError,
+    WorktreeCreationError,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -97,7 +102,7 @@ class GitRepository:
     def scratch_worktree(self, *, carry_working_changes: bool) -> Generator[Worktree]:
         with TemporaryDirectory(prefix='test-harness-') as scratch:
             name = Path(scratch).name
-            handle = self.repository.add_worktree(name, str(Path(scratch).joinpath('tree')))
+            handle = self.add_scratch_worktree(name, Path(scratch).joinpath('tree'))
             worktree = Worktree(
                 root=Path(handle.path),
                 origin=self.workdir,
@@ -108,6 +113,14 @@ class GitRepository:
             finally:
                 handle.prune(True)  # noqa: FBT003 - pygit2's prune takes force positionally
                 self.repository.branches.local.delete(name)
+
+    def add_scratch_worktree(self, name: str, path: Path) -> pygit2.Worktree:
+        try:
+            return self.repository.add_worktree(name, str(path))
+        except (OSError, pygit2.GitError) as error:
+            if name in self.repository.branches.local:
+                self.repository.branches.local.delete(name)
+            raise WorktreeCreationError(reason=str(error)) from error
 
     def prepare(self, worktree: Worktree, *, carry_working_changes: bool) -> Worktree:
         if not carry_working_changes:

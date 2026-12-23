@@ -61,6 +61,12 @@ class CarryChangesError(HarnessError):
         )
 
 
+class WorktreeCreationError(HarnessError):
+    def __init__(self, *, reason: str) -> None:
+        self.reason = reason
+        super().__init__(f'cannot create a scratch worktree: {reason}')
+
+
 class UnknownRevisionError(HarnessError):
     def __init__(self, *, revision: str) -> None:
         self.revision = revision

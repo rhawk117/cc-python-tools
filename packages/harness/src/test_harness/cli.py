@@ -15,7 +15,12 @@ from python_idioms.adapters.console import StandardIO
 
 from test_harness.adapters.repository import FixCommit, GitRepository
 from test_harness.adapters.runner import PytestRunner
-from test_harness.core.exception import CarryChangesError, InvalidConfigError, NotARepositoryError
+from test_harness.core.exception import (
+    CarryChangesError,
+    InvalidConfigError,
+    NotARepositoryError,
+    WorktreeCreationError,
+)
 from test_harness.schemas.config import load_project_config
 from test_harness.schemas.domain_types import ExitCode
 from test_harness.services.discovery import SuiteFiles, resolve_inside
@@ -110,7 +115,7 @@ class MutantsCommand:
             return context.refuse(repository)
         try:
             return self.measure_in_worktree(repository, source, context)
-        except CarryChangesError as problem:
+        except (CarryChangesError, WorktreeCreationError) as problem:
             return context.refuse(problem)
 
     def measure_in_worktree(
@@ -161,7 +166,7 @@ class ReplayCommand:
         )
         try:
             results = replay.replay_commits(list(chain(commits, found)))
-        except CarryChangesError as problem:
+        except (CarryChangesError, WorktreeCreationError) as problem:
             return context.refuse(problem)
         context.emit(ReplayReport(results=results))
         return ExitCode.CLEAN
