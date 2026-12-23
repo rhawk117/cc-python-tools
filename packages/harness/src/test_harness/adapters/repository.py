@@ -2,8 +2,9 @@
 
 A scratch worktree starts at HEAD and, when asked, receives the working tree's uncommitted
 and untracked changes, so measurements see the code and tests as they are on disk while
-the real working tree is never written. libgit2 gives each worktree a branch of the same
-name; leaving the context prunes the worktree and deletes that branch.
+the real working tree is never written. It is a repository of its own that borrows the
+project's objects and copies its refs, not a linked git worktree: linking writes to the
+project's `.git` folder, which a sandboxed session may not do.
 """
 
 import re
@@ -16,7 +17,7 @@ from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING, Self
 
 import pygit2
-from pygit2.enums import ApplyLocation, FileStatus, SortMode
+from pygit2.enums import ApplyLocation, FileStatus, ResetMode, SortMode
 
 from test_harness.core.exception import (
     CarryChangesError,
@@ -60,6 +61,35 @@ class Worktree:
         return True
 
 
+def find_common_folder(repository: pygit2.Repository) -> Path:
+    git_folder = Path(repository.path)
+    link = git_folder.joinpath('commondir')
+    if not link.is_file():
+        return git_folder
+
+    return git_folder.joinpath(link.read_text(encoding='utf-8').strip()).resolve()
+
+
+def borrow_history(borrower: Path, lender: Path) -> None:
+    objects = lender.joinpath('objects')
+    alternates = borrower.joinpath('objects', 'info', 'alternates')
+    alternates.write_text(f'{objects}\n', encoding='utf-8')
+    shutil.copytree(lender.joinpath('refs'), borrower.joinpath('refs'), dirs_exist_ok=True)
+    packed_refs = lender.joinpath('packed-refs')
+    if packed_refs.is_file():
+        shutil.copy2(packed_refs, borrower)
+
+
+def check_out_copy(repository: pygit2.Repository, root: Path) -> pygit2.Repository:
+    commit = repository.head.target
+    created = pygit2.init_repository(str(root))
+    borrow_history(Path(created.path), find_common_folder(repository))
+    checkout = pygit2.Repository(str(root))
+    checkout.set_head(commit)
+    checkout.reset(commit, ResetMode.HARD)
+    return checkout
+
+
 @dataclass(slots=True, kw_only=True, frozen=True)
 class GitRepository:
     repository: pygit2.Repository
@@ -101,25 +131,16 @@ class GitRepository:
     @contextmanager
     def scratch_worktree(self, *, carry_working_changes: bool) -> Generator[Worktree]:
         with TemporaryDirectory(prefix='test-harness-') as scratch:
-            name = Path(scratch).name
-            handle = self.add_scratch_worktree(name, Path(scratch).joinpath('tree'))
+            root = Path(scratch).joinpath('tree')
             worktree = Worktree(
-                root=Path(handle.path),
-                origin=self.workdir,
-                repository=pygit2.Repository(handle.path),
+                root=root, origin=self.workdir, repository=self.check_out_head(root)
             )
-            try:
-                yield self.prepare(worktree, carry_working_changes=carry_working_changes)
-            finally:
-                handle.prune(True)  # noqa: FBT003 - pygit2's prune takes force positionally
-                self.repository.branches.local.delete(name)
+            yield self.prepare(worktree, carry_working_changes=carry_working_changes)
 
-    def add_scratch_worktree(self, name: str, path: Path) -> pygit2.Worktree:
+    def check_out_head(self, root: Path) -> pygit2.Repository:
         try:
-            return self.repository.add_worktree(name, str(path))
-        except (OSError, pygit2.GitError) as error:
-            if name in self.repository.branches.local:
-                self.repository.branches.local.delete(name)
+            return check_out_copy(self.repository, root)
+        except (KeyError, OSError, pygit2.GitError) as error:
             raise WorktreeCreationError(reason=str(error)) from error
 
     def prepare(self, worktree: Worktree, *, carry_working_changes: bool) -> Worktree:

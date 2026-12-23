@@ -4,7 +4,7 @@
 
 ## Where they run
 
-Each command opens a scratch git worktree of `HEAD` through pygit2, then applies the working tree's uncommitted changes and copies its untracked files into it. The measurement sees the code and tests as they are on disk, and the real working tree is never written. Leaving the command prunes the worktree and deletes the branch libgit2 created for it. With the default `uv run pytest`, the first run in a worktree builds its virtual environment from uv's cache.
+Each command checks `HEAD` out into a scratch folder through pygit2, then applies the working tree's uncommitted changes and copies its untracked files into it. The measurement sees the code and tests as they are on disk, and neither the real working tree nor its `.git` folder is written. Leaving the command deletes the folder. With the default `uv run pytest`, the first run in a worktree builds its virtual environment from uv's cache.
 
 The command stops with exit code 2, naming the reason, rather than measuring the wrong thing when:
 

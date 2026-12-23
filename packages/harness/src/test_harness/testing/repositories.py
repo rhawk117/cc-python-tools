@@ -30,6 +30,11 @@ class SampleRepository:
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(text, encoding='utf-8')
 
+    def lose_content(self, relative: str) -> None:
+        digest = str(self.repository.revparse_single(f'HEAD:{relative}').id)
+        objects = self.root.joinpath('.git', 'objects')
+        objects.joinpath(digest[:2], digest[2:]).unlink()
+
     def commit_bytes(self, message: str, relative: str, content: bytes) -> str:
         self.root.joinpath(relative).write_bytes(content)
         return self.commit_files(message, {})

@@ -46,7 +46,7 @@ test-harness <command> ...
    test-harness mutants --source src/pkg/module.py tests/unit/module
    test-harness replay --grep '^fix' tests/unit
    ```
-   Both run in a scratch git worktree that carries the working tree's uncommitted and untracked changes, so they measure the tests as they are on disk and never write to the working tree. `${CLAUDE_SKILL_DIR}/references/test-value.md` explains each column and status, and what a survivor or a missed fix calls for.
+   Both run in a scratch checkout that carries the working tree's uncommitted and untracked changes, so they measure the tests as they are on disk and never write to the working tree. `${CLAUDE_SKILL_DIR}/references/test-value.md` explains each column and status, and what a survivor or a missed fix calls for.
 6. Report what the checker and the measurements found in plain words: which claims are missing, which tests add nothing, which past bugs would ship again.
 
 ## Shape
