@@ -71,7 +71,7 @@ Do not read the files yourself instead, however few there are: a reader has to s
 
 ## 4. Record, then measure
 
-**Record.** Open the cited lines of anything you mean to keep, judge it with `references/judging-candidates.md`, and add it with `suite-audit add --path PATH --rule RULE --message TEXT --subject NAME...`, one `--subject` per name:
+**Record.** Open the cited lines of anything you mean to keep, judge it with `references/judging-candidates.md`, and add it with `suite-audit add --path PATH --rule RULE --message TEXT --subject NAME...`:
 
 | Heading in the answer | Rule | Path | Subjects |
 | --- | --- | --- | --- |

@@ -56,6 +56,8 @@ Both writing agents set `isolation: worktree`: each one works in a git worktree 
 - **Ignore the folder.** When `git check-ignore .claude/worktrees/x` prints nothing, ask the user to let you add `/.claude/worktrees/` to `.gitignore`. Otherwise the checks and `worker-plan scope` read the worktrees as part of the project.
 - **Name the base.** Claude Code starts a worktree from the remote's default branch unless the user's settings hold `worktree.baseRef: "head"`. The `Base commit:` line of the brief makes the worker move to your commit, and a worker that cannot move there reports that instead of editing.
 
+When a dispatch fails because the session cannot create worktrees, do not retry it and do not make the edits yourself. Send the same brief to a `general-purpose` agent that works in your checkout. Tell it to load the writing agent's skill first (`python-agent-tools:tasteful-python` for `pip-squeak`, `python-agent-tools:property-based-testing` for `hypothetically`), to edit only the files the brief names and to leave them uncommitted. Agents that run at the same time must not share a file. The change is then already in your checkout: skip step 4 below and the worktree removal in step 6, and name this in the report.
+
 ### Dispatch
 
 Run `worker-plan start` once for the whole plan. It records the files, the definitions of the Python code and the output of the behavior commands, and the later checks compare with that record, through every commit. Do not run it again during the plan: that drops the comparison with the state before the work.
