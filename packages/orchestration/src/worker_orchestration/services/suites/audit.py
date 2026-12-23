@@ -65,7 +65,7 @@ def collect_covered_names(surveys: Sequence[SuiteModuleSurvey]) -> CoveredNames:
 
 
 def identify_draft(draft: FindingDraft | Finding) -> tuple[str, str, tuple[str, ...]]:
-    return (draft.path, draft.rule, draft.subjects)
+    return (draft.path, draft.rule, tuple(draft.subjects))
 
 
 def map_test_lines(survey: SuiteModuleSurvey) -> dict[str, int]:

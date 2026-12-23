@@ -172,7 +172,7 @@ class InstructionCatalog:
 
         yield from CLAUDE_RULES.iter_instruction_files(self.root, folder)
 
-    def map_governed_paths(self, scanned_paths: Sequence[str]) -> dict[str, tuple[str, ...]]:
+    def map_governed_paths(self, scanned_paths: Sequence[str]) -> dict[str, Sequence[str]]:
         folders = collect_ancestor_folders(scanned_paths)
         instruction_files = chain(
             self.iter_repository_instructions(),

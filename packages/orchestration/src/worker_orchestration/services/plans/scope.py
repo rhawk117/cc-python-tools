@@ -5,6 +5,7 @@ worker strayed, or created a file its brief did not name. Files that were alread
 when the baseline was taken count only if their content changed again.
 """
 
+from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
 from worker_orchestration.schemas.base import FrozenStruct
@@ -12,14 +13,14 @@ from worker_orchestration.schemas.base import FrozenStruct
 if TYPE_CHECKING:
     from collections.abc import Iterable
 
-    from worker_orchestration.schemas.plans import WorkPlan, WorkSlice
+    from worker_orchestration.schemas.plans import PlannedWork, WorkSlice
 
 
 class ScopeReport(FrozenStruct, frozen=True):
     slice_name: str | None
-    in_scope: tuple[str, ...]
-    other_slices: tuple[str, ...]
-    unexpected: tuple[str, ...]
+    in_scope: Sequence[str]
+    other_slices: Sequence[str]
+    unexpected: Sequence[str]
 
     @property
     def strayed(self) -> bool:
@@ -31,7 +32,7 @@ def sort_paths(paths: Iterable[str]) -> tuple[str, ...]:
 
 
 def measure_scope(
-    plan: WorkPlan, changed_paths: set[str], work_slice: WorkSlice | None = None
+    plan: PlannedWork, changed_paths: set[str], work_slice: WorkSlice | None = None
 ) -> ScopeReport:
     allowed_paths = frozenset(work_slice.files) if work_slice else plan.planned_files
     slice_name = work_slice.name if work_slice else None

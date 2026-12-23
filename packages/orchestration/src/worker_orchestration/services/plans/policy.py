@@ -30,7 +30,7 @@ from worker_orchestration.schemas.plans import UNFINISHED_MARKER
 from worker_orchestration.services.plans.graph import SliceGraph
 
 if TYPE_CHECKING:
-    from worker_orchestration.schemas.plans import WorkPlan, WorkSlice
+    from worker_orchestration.schemas.plans import PlannedWork, WorkSlice
 
 
 def describe_unfinished_fields(work_slice: WorkSlice) -> list[UnfinishedSliceError]:
@@ -99,7 +99,7 @@ def describe_unordered_tests(
 
 @dataclass(slots=True, kw_only=True, frozen=True)
 class PlanPolicy:
-    plan: WorkPlan
+    plan: PlannedWork
 
     @property
     def slice_graph(self) -> SliceGraph:

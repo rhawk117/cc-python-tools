@@ -9,7 +9,7 @@ from test_harness.testing.repositories import SampleRepository
 from worker_orchestration.cli.suite_audit import main
 from worker_orchestration.schemas.domain_types import ExitCode
 from worker_orchestration.schemas.findings import FindingsRecord
-from worker_orchestration.schemas.plans import WorkPlan
+from worker_orchestration.schemas.plans import PlannedWork
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -58,9 +58,9 @@ class AuditRun:
         record_path = self.root.joinpath('.python-agent-tools', 'audit.json')
         return msgspec.json.decode(record_path.read_bytes(), type=FindingsRecord)
 
-    def read_plan(self) -> WorkPlan:
+    def read_plan(self) -> PlannedWork:
         plan_path = self.root.joinpath('.python-agent-tools', 'plan.yaml')
-        return msgspec.yaml.decode(plan_path.read_bytes(), type=WorkPlan)
+        return msgspec.yaml.decode(plan_path.read_bytes(), type=PlannedWork)
 
     def write_worth(self) -> Path:
         worth_path = self.root.joinpath('worth.json')
@@ -98,7 +98,7 @@ class TestWorthAndPlan:
     def test_worth_adds_the_test_no_fault_needs(self, scanned: AuditRun) -> None:
         scanned.run_command('worth', str(scanned.write_worth()))
         dead = {
-            finding.subjects
+            tuple(finding.subjects)
             for finding in scanned.read_record().findings
             if finding.rule == 'dead-weight'
         }

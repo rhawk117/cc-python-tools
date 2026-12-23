@@ -1,9 +1,9 @@
 from hypothesis import given
 from hypothesis import strategies as st
-from worker_orchestration.schemas.snapshot import DELETED, TreeSnapshot
+from worker_orchestration.schemas.snapshot import DELETED, WorktreeSnapshot
 
 snapshots = st.builds(
-    TreeSnapshot,
+    WorktreeSnapshot,
     files=st.dictionaries(
         st.sampled_from(('a.py', 'b.py', 'c.py', 'd.py')),
         st.sampled_from(('1a2b', '3c4d', DELETED)),
@@ -11,21 +11,21 @@ snapshots = st.builds(
 )
 
 
-class TestTreeSnapshot:
+class TestWorktreeSnapshot:
     @given(snapshot=snapshots)
-    def test_a_snapshot_has_no_changes_against_itself(self, *, snapshot: TreeSnapshot) -> None:
+    def test_a_snapshot_has_no_changes_against_itself(self, *, snapshot: WorktreeSnapshot) -> None:
         assert not snapshot.find_changed_paths(snapshot)
 
     @given(earlier=snapshots, later=snapshots)
     def test_changes_read_the_same_in_both_directions(
-        self, *, earlier: TreeSnapshot, later: TreeSnapshot
+        self, *, earlier: WorktreeSnapshot, later: WorktreeSnapshot
     ) -> None:
         forward = earlier.find_changed_paths(later)
         assert forward == later.find_changed_paths(earlier)
 
     @given(earlier=snapshots, later=snapshots)
     def test_unchanged_paths_hold_the_same_content(
-        self, *, earlier: TreeSnapshot, later: TreeSnapshot
+        self, *, earlier: WorktreeSnapshot, later: WorktreeSnapshot
     ) -> None:
         changed = earlier.find_changed_paths(later)
         every_path = earlier.files.keys() | later.files.keys()

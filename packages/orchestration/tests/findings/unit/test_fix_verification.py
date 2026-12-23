@@ -78,7 +78,8 @@ class TestFixVerification:
             for earlier, later in pairwise(verification_report.reread)
             if earlier.number >= later.number
         }
-        assert Counter(verification_report.reread) == Counter(record.findings)
+        reread_numbers = Counter(finding.number for finding in verification_report.reread)
+        assert reread_numbers == Counter(finding.number for finding in record.findings)
         assert not out_of_order
         assert not verification_report.fixed
         assert not verification_report.remaining

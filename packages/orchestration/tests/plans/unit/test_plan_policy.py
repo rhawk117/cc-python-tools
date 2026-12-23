@@ -21,7 +21,7 @@ from worker_orchestration.testing.plans import (
 )
 
 if TYPE_CHECKING:
-    from worker_orchestration.schemas.plans import WorkPlan, WorkSlice
+    from worker_orchestration.schemas.plans import PlannedWork, WorkSlice
 
 slice_name_pairs = st.lists(slice_names, min_size=2, max_size=2, unique=True)
 
@@ -31,14 +31,14 @@ def create_test_slice(name: str, module: str) -> WorkSlice:
     return msgspec.structs.replace(test_slice, agent='hypothetically', module=module)
 
 
-def find_issues[IssueT: PlanIssue](plan: WorkPlan, kind: type[IssueT]) -> list[IssueT]:
+def find_issues[IssueT: PlanIssue](plan: PlannedWork, kind: type[IssueT]) -> list[IssueT]:
     issues = PlanPolicy(plan=plan).get_plan_issues()
     return [issue for issue in issues if isinstance(issue, kind)]
 
 
 class TestPlanPolicy:
     @given(plan=ordered_plans())
-    def test_ordered_slices_on_their_own_files_pass(self, *, plan: WorkPlan) -> None:
+    def test_ordered_slices_on_their_own_files_pass(self, *, plan: PlannedWork) -> None:
         assert not PlanPolicy(plan=plan).get_plan_issues()
 
     @given(names=slice_name_pairs, shared_path=source_paths)
@@ -124,7 +124,7 @@ class TestPlanWarnings:
 
     @given(plan=ordered_plans(), recorded=recorded_keys)
     def test_each_key_the_plan_lacks_is_named(
-        self, *, plan: WorkPlan, recorded: dict[str, object]
+        self, *, plan: PlannedWork, recorded: dict[str, object]
     ) -> None:
         policy = PlanPolicy(plan=msgspec.structs.replace(plan, **recorded))
         named = {warning.split()[-2] for warning in policy.get_plan_warnings()}

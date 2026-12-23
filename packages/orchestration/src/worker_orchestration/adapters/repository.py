@@ -17,7 +17,7 @@ from worker_orchestration.core.exception import (
     NotARepositoryError,
     OutsideRepositoryError,
 )
-from worker_orchestration.schemas.snapshot import TreeSnapshot, describe_content
+from worker_orchestration.schemas.snapshot import WorktreeSnapshot, describe_content
 from worker_orchestration.stores.state import STATE_FOLDER_NAME, StateFolder
 
 
@@ -58,10 +58,10 @@ class GitWorkspace:
     def list_tracked_paths(self) -> frozenset[str]:
         return frozenset(entry.path for entry in self.repository.index)
 
-    def take_snapshot(self) -> TreeSnapshot:
+    def take_snapshot(self) -> WorktreeSnapshot:
         changed_paths = self.repository.status(untracked_files='all')
         tool_paths = PurePosixPath(STATE_FOLDER_NAME)
-        return TreeSnapshot(
+        return WorktreeSnapshot(
             files={
                 path: describe_content(self.root.joinpath(path))
                 for path in changed_paths

@@ -1,6 +1,6 @@
 from typing import TYPE_CHECKING
 
-from worker_orchestration.schemas.snapshot import DELETED, TreeSnapshot
+from worker_orchestration.schemas.snapshot import DELETED, WorktreeSnapshot
 
 if TYPE_CHECKING:
     from test_harness.testing.repositories import SampleRepository
@@ -9,7 +9,7 @@ if TYPE_CHECKING:
 
 class TestSnapshots:
     def test_a_clean_tree_has_an_empty_snapshot(self, workspace: GitWorkspace) -> None:
-        assert workspace.take_snapshot() == TreeSnapshot()
+        assert workspace.take_snapshot() == WorktreeSnapshot()
 
     def test_edits_new_files_and_deletions_are_captured(
         self, sample: SampleRepository, workspace: GitWorkspace
@@ -38,8 +38,8 @@ class TestSnapshots:
         assert baseline.find_changed_paths(workspace.take_snapshot()) == {'src/demo/urls.py'}
 
     def test_the_state_folder_stays_out_of_snapshots(self, workspace: GitWorkspace) -> None:
-        workspace.state_folder.write_document(TreeSnapshot(), 'baseline.json')
-        assert workspace.take_snapshot() == TreeSnapshot()
+        workspace.state_folder.write_document(WorktreeSnapshot(), 'baseline.json')
+        assert workspace.take_snapshot() == WorktreeSnapshot()
 
 
 class TestDiscovery:

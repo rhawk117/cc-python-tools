@@ -16,7 +16,7 @@ from worker_orchestration.testing.findings import (
 
 if TYPE_CHECKING:
     from worker_orchestration.schemas.findings import FindingsRecord
-    from worker_orchestration.schemas.plans import WorkPlan
+    from worker_orchestration.schemas.plans import PlannedWork
 
 TRACKED_PATHS = frozenset({
     'src/pkg/a.py',
@@ -34,7 +34,7 @@ def create_planner(record: FindingsRecord) -> FixPlanner:
     )
 
 
-def plan_every_finding(record: FindingsRecord) -> WorkPlan:
+def plan_every_finding(record: FindingsRecord) -> PlannedWork:
     return create_planner(record).create_fix_plan(record.findings)
 
 

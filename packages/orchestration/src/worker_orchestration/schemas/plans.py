@@ -5,6 +5,7 @@ slice names every file it may change; `after` names the slices that must finish 
 The hypothetically agent edits tests only and always works against a named module.
 """
 
+from collections.abc import Sequence
 from itertools import chain
 from typing import Annotated, Literal
 
@@ -15,7 +16,7 @@ from worker_orchestration.schemas.base import FrozenStruct
 UNFINISHED_MARKER = 'FILL IN'
 type AgentName = Literal['pip-squeak', 'hypothetically']
 SliceName = Annotated[str, msgspec.Meta(pattern=r'^[a-z0-9][a-z0-9-]*$')]
-SlicePaths = Annotated[tuple[str, ...], msgspec.Meta(min_length=1)]
+SlicePaths = Annotated[Sequence[str], msgspec.Meta(min_length=1)]
 PlanText = Annotated[str, msgspec.Meta(min_length=1)]
 type ConventionChoice = Literal['project', 'plugin', 'plugin-where-silent']
 type AgreedStage = Literal['contract', 'build', 'tests', 'review']
@@ -28,22 +29,22 @@ class WorkSlice(FrozenStruct, frozen=True):
     behavior: PlanText
     done_when: PlanText
     module: str | None = None
-    tests: tuple[str, ...] = ()
-    reuse: tuple[str, ...] = ()
-    findings: tuple[str, ...] = ()
-    after: tuple[str, ...] = ()
+    tests: Sequence[str] = ()
+    reuse: Sequence[str] = ()
+    findings: Sequence[str] = ()
+    after: Sequence[str] = ()
 
     @property
     def writes_tests(self) -> bool:
         return self.agent != 'pip-squeak'
 
 
-class WorkPlan(FrozenStruct, frozen=True):
+class PlannedWork(FrozenStruct, frozen=True):
     goal: PlanText
-    slices: tuple[WorkSlice, ...]
+    slices: Sequence[WorkSlice]
     conventions: ConventionChoice | None = None
-    check_commands: tuple[PlanText, ...] = ()
-    stages: tuple[AgreedStage, ...] = ()
+    check_commands: Sequence[PlanText] = ()
+    stages: Sequence[AgreedStage] = ()
     contract_file: PlanText | None = None
 
     @property

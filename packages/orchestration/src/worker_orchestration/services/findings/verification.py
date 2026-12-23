@@ -9,6 +9,7 @@ checker, so they come back for the orchestrator to recheck by reading.
 """
 
 from collections import Counter
+from collections.abc import Sequence
 from dataclasses import dataclass
 from itertools import chain, filterfalse, groupby, islice, starmap
 from typing import TYPE_CHECKING
@@ -17,7 +18,7 @@ from worker_orchestration.schemas.base import FrozenStruct
 from worker_orchestration.schemas.findings import Finding
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Sequence
+    from collections.abc import Iterable
 
     from worker_orchestration.schemas.findings import FindingsRecord
 
@@ -39,10 +40,10 @@ def group_by_identity(
 
 
 class FixVerificationReport(FrozenStruct, frozen=True):
-    fixed: tuple[Finding, ...]
-    remaining: tuple[Finding, ...]
-    introduced: tuple[Finding, ...]
-    reread: tuple[Finding, ...]
+    fixed: Sequence[Finding]
+    remaining: Sequence[Finding]
+    introduced: Sequence[Finding]
+    reread: Sequence[Finding]
 
     @property
     def is_clean(self) -> bool:

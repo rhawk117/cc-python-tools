@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 import msgspec
 from hypothesis import strategies as st
 
-from worker_orchestration.schemas.plans import WorkPlan, WorkSlice
+from worker_orchestration.schemas.plans import PlannedWork, WorkSlice
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -28,12 +28,12 @@ def create_slice(name: str, files: Sequence[str]) -> WorkSlice:
     )
 
 
-def create_plan(slices: Sequence[WorkSlice]) -> WorkPlan:
-    return WorkPlan(goal='Exercise the plan tools.', slices=tuple(slices))
+def create_plan(slices: Sequence[WorkSlice]) -> PlannedWork:
+    return PlannedWork(goal='Exercise the plan tools.', slices=tuple(slices))
 
 
 @st.composite
-def ordered_plans(draw: st.DrawFn) -> WorkPlan:
+def ordered_plans(draw: st.DrawFn) -> PlannedWork:
     names = draw(st.lists(slice_names, min_size=1, max_size=8, unique=True))
     slices: list[WorkSlice] = []
     for name in names:

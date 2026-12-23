@@ -13,7 +13,7 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
     from pathlib import Path
 
-    from worker_orchestration.schemas.plans import WorkPlan, WorkSlice
+    from worker_orchestration.schemas.plans import PlannedWork, WorkSlice
 
 
 def describe_list(heading: str, items: Sequence[str]) -> str:
@@ -26,7 +26,7 @@ def describe_list(heading: str, items: Sequence[str]) -> str:
 
 @dataclass(slots=True, kw_only=True, frozen=True)
 class BriefWriter:
-    plan: WorkPlan
+    plan: PlannedWork
     tools_folder: Path | None = None
 
     def describe_tools(self) -> str:

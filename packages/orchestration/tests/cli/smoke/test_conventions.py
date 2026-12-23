@@ -9,7 +9,7 @@ from test_harness.testing.repositories import SampleRepository
 from worker_orchestration.cli.conventions import main
 from worker_orchestration.schemas.domain_types import ExitCode
 from worker_orchestration.schemas.findings import FindingsRecord
-from worker_orchestration.schemas.plans import WorkPlan
+from worker_orchestration.schemas.plans import PlannedWork
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -41,9 +41,9 @@ class ConventionsRun:
         record_path = self.root.joinpath('.python-agent-tools', 'findings.json')
         return msgspec.json.decode(record_path.read_bytes(), type=FindingsRecord)
 
-    def read_plan(self) -> WorkPlan:
+    def read_plan(self) -> PlannedWork:
         plan_path = self.root.joinpath('.python-agent-tools', 'plan.yaml')
-        return msgspec.yaml.decode(plan_path.read_bytes(), type=WorkPlan)
+        return msgspec.yaml.decode(plan_path.read_bytes(), type=PlannedWork)
 
 
 @pytest.fixture

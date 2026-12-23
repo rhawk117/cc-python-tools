@@ -26,9 +26,9 @@ def describe_content(path: Path) -> str:
     return str(pygit2.hash(path.read_bytes()))
 
 
-class TreeSnapshot(FrozenStruct, frozen=True):
+class WorktreeSnapshot(FrozenStruct, frozen=True):
     files: dict[str, str] = msgspec.field(default_factory=dict)
 
-    def find_changed_paths(self, later: TreeSnapshot) -> set[str]:
+    def find_changed_paths(self, later: WorktreeSnapshot) -> set[str]:
         paths = self.files.keys() | later.files.keys()
         return {path for path in paths if self.files.get(path) != later.files.get(path)}

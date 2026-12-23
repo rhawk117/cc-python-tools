@@ -7,6 +7,7 @@ A `review` finding holds the smell in `rule`, the evidence in `matched` and the 
 change in `write`.
 """
 
+from collections.abc import Sequence
 from typing import TYPE_CHECKING, Literal
 
 import msgspec
@@ -35,7 +36,7 @@ class FindingDraft(FrozenStruct, frozen=True):
     matched: str = ''
     write: str = ''
     docs: str = ''
-    subjects: tuple[str, ...] = ()
+    subjects: Sequence[str] = ()
 
 
 class Finding(FrozenStruct, frozen=True):
@@ -49,7 +50,7 @@ class Finding(FrozenStruct, frozen=True):
     matched: str = ''
     write: str = ''
     docs: str = ''
-    subjects: tuple[str, ...] = ()
+    subjects: Sequence[str] = ()
     verdict: Verdict = 'open'
     reason: str = ''
 
@@ -77,11 +78,11 @@ def number_finding(draft: FindingDraft, number: int) -> Finding:
 
 
 class FindingsRecord(FrozenStruct, frozen=True):
-    scope: tuple[str, ...]
+    scope: Sequence[str]
     test_paths: frozenset[str]
-    instruction_files: dict[str, tuple[str, ...]]
-    findings: tuple[Finding, ...] = ()
-    picked: tuple[int, ...] = ()
+    instruction_files: dict[str, Sequence[str]]
+    findings: Sequence[Finding] = ()
+    picked: Sequence[int] = ()
     conventions: ConventionChoice | None = None
 
     @property
@@ -98,7 +99,7 @@ class FindingsRecord(FrozenStruct, frozen=True):
         return [finding for finding in self.findings if finding.number in picked_numbers]
 
     @property
-    def governing_instructions(self) -> list[tuple[str, tuple[str, ...]]]:
+    def governing_instructions(self) -> list[tuple[str, Sequence[str]]]:
         return sorted(self.instruction_files.items())
 
     def add_draft(self, draft: FindingDraft) -> FindingsRecord:

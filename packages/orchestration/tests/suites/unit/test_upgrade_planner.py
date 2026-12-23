@@ -14,7 +14,7 @@ from worker_orchestration.testing.findings import create_record
 
 if TYPE_CHECKING:
     from worker_orchestration.schemas.findings import FindingsRecord
-    from worker_orchestration.schemas.plans import WorkPlan
+    from worker_orchestration.schemas.plans import PlannedWork
 
 TEST_PATH = 'tests/unit/test_a.py'
 TRACKED = frozenset({'src/pkg/a.py', TEST_PATH})
@@ -38,7 +38,7 @@ def draft_candidate(rule: str, path: str, subjects: tuple[str, ...]) -> FindingD
     )
 
 
-def plan_candidates(record: FindingsRecord) -> WorkPlan:
+def plan_candidates(record: FindingsRecord) -> PlannedWork:
     placement = PropertyPlacement(
         test_paths=record.test_paths,
         module_locator=ModuleLocator(tracked_paths=TRACKED, test_paths=record.test_paths),

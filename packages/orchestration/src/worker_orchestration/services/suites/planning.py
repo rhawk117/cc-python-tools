@@ -23,7 +23,7 @@ from typing import TYPE_CHECKING, Self
 import msgspec
 
 from worker_orchestration.schemas.candidate_rules import CandidateRule
-from worker_orchestration.schemas.plans import UNFINISHED_MARKER, WorkPlan, WorkSlice
+from worker_orchestration.schemas.plans import UNFINISHED_MARKER, PlannedWork, WorkSlice
 from worker_orchestration.schemas.suite_options import SuiteOptions
 
 if TYPE_CHECKING:
@@ -238,7 +238,7 @@ class UpgradePlanner:
                 for batch in batched(group, self.options.deletion_batch_size, strict=False)
             )
 
-    def create_upgrade_plan(self, picked: Sequence[Finding]) -> WorkPlan:
+    def create_upgrade_plan(self, picked: Sequence[Finding]) -> PlannedWork:
         rewrites = RewriteCoverage.of(picked)
         ordered = sorted(filterfalse(rewrites.supersedes, picked), key=rank_candidate)
         candidate_slices = (
@@ -249,4 +249,4 @@ class UpgradePlanner:
         slices = chain_same_file_slices(
             list(chain(self.iter_deletion_slices(ordered), candidate_slices))
         )
-        return WorkPlan(goal=UPGRADE_GOAL, slices=tuple(slices))
+        return PlannedWork(goal=UPGRADE_GOAL, slices=tuple(slices))

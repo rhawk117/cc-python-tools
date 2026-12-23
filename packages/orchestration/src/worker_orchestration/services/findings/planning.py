@@ -20,7 +20,7 @@ from typing import TYPE_CHECKING
 
 from test_harness.services.idioms.source import ImportMap
 
-from worker_orchestration.schemas.plans import WorkPlan, WorkSlice
+from worker_orchestration.schemas.plans import PlannedWork, WorkSlice
 from worker_orchestration.services.findings.verification import is_checker_finding
 
 if TYPE_CHECKING:
@@ -212,7 +212,7 @@ class FixPlanner:
 
         return self.create_test_slice(file_findings, fixed_paths)
 
-    def create_fix_plan(self, picked: Iterable[Finding]) -> WorkPlan:
+    def create_fix_plan(self, picked: Iterable[Finding]) -> PlannedWork:
         ordered_findings = sorted(picked, key=attrgetter('path', 'line'))
         files_findings = [
             FileFindings(path=path, findings=tuple(group))
@@ -222,4 +222,4 @@ class FixPlanner:
         slices = tuple(
             self.create_fix_slice(file_findings, fixed_paths) for file_findings in files_findings
         )
-        return WorkPlan(goal='Fix the picked convention findings.', slices=slices)
+        return PlannedWork(goal='Fix the picked convention findings.', slices=slices)

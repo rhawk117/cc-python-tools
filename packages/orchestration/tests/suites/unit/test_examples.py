@@ -34,7 +34,7 @@ def write_examples(callee: str, count: int) -> str:
 class TestCaseTables:
     def find_table_subjects(self, source: str) -> set[tuple[str, ...]]:
         finder = CaseTableFinder(survey=survey_source(source))
-        return {table.subjects for table in finder.find_parametrize_tables()}
+        return {tuple(table.subjects) for table in finder.find_parametrize_tables()}
 
     def test_a_parametrized_test_is_a_table(self) -> None:
         subjects = self.find_table_subjects("""

@@ -40,8 +40,8 @@ from worker_orchestration.core.exception import (
     UnknownSliceError,
 )
 from worker_orchestration.schemas.domain_types import ExitCode
-from worker_orchestration.schemas.plans import WorkPlan, WorkSlice
-from worker_orchestration.schemas.snapshot import TreeSnapshot
+from worker_orchestration.schemas.plans import PlannedWork, WorkSlice
+from worker_orchestration.schemas.snapshot import WorktreeSnapshot
 from worker_orchestration.services.plans.briefs import BriefWriter
 from worker_orchestration.services.plans.check_commands import ProjectChecks, describe_project
 from worker_orchestration.services.plans.graph import SliceGraph
@@ -67,7 +67,7 @@ if TYPE_CHECKING:
 TOOL_NAME = 'worker-plan'
 
 
-def find_slice(plan: WorkPlan, slice_name: str | None) -> WorkSlice | UnknownSliceError | None:
+def find_slice(plan: PlannedWork, slice_name: str | None) -> WorkSlice | UnknownSliceError | None:
     if slice_name is None:
         return None
 
@@ -92,14 +92,14 @@ class CommandContext:
     def refuse(self, problem: Exception) -> ExitCode:
         return refuse(TOOL_NAME, self.std, problem)
 
-    def load_plan(self) -> WorkPlan | OrchestrationError:
-        return decode_document(self.plan_path, WorkPlan, 'write the plan')
+    def load_plan(self) -> PlannedWork | OrchestrationError:
+        return decode_document(self.plan_path, PlannedWork, 'write the plan')
 
-    def load_baseline(self) -> TreeSnapshot | OrchestrationError:
+    def load_baseline(self) -> WorktreeSnapshot | OrchestrationError:
         baseline_path = self.state_folder.locate_document('baseline.json')
-        return decode_document(baseline_path, TreeSnapshot, 'worker-plan start')
+        return decode_document(baseline_path, WorktreeSnapshot, 'worker-plan start')
 
-    def schedule_plan(self, plan: WorkPlan) -> Waves | None:
+    def schedule_plan(self, plan: PlannedWork) -> Waves | None:
         issues = PlanPolicy(plan=plan).get_plan_issues()
         waves = SliceGraph(plan=plan).schedule_waves()
         if isinstance(waves, DependencyCycleError):

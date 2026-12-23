@@ -16,7 +16,7 @@ from worker_orchestration.core.exception import DependencyCycleError
 from worker_orchestration.schemas.plans import WorkSlice
 
 if TYPE_CHECKING:
-    from worker_orchestration.schemas.plans import WorkPlan
+    from worker_orchestration.schemas.plans import PlannedWork
 
 
 type Waves = list[list[WorkSlice]]
@@ -24,7 +24,7 @@ type Waves = list[list[WorkSlice]]
 
 @dataclass(slots=True, kw_only=True, frozen=True)
 class SliceGraph:
-    plan: WorkPlan
+    plan: PlannedWork
 
     @property
     def dependencies(self) -> dict[str, frozenset[str]]:

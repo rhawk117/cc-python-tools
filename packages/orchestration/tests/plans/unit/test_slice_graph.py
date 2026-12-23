@@ -15,19 +15,19 @@ from worker_orchestration.testing.plans import (
 )
 
 if TYPE_CHECKING:
-    from worker_orchestration.schemas.plans import WorkPlan
+    from worker_orchestration.schemas.plans import PlannedWork
 
 
 class TestWaveSchedule:
     @given(plan=ordered_plans())
-    def test_every_slice_runs_in_exactly_one_wave(self, *, plan: WorkPlan) -> None:
+    def test_every_slice_runs_in_exactly_one_wave(self, *, plan: PlannedWork) -> None:
         waves = SliceGraph(plan=plan).schedule_waves()
         assert not isinstance(waves, DependencyCycleError)
         scheduled = Counter(work_slice.name for wave in waves for work_slice in wave)
         assert scheduled == Counter(plan.slice_names)
 
     @given(plan=ordered_plans())
-    def test_dependencies_run_in_earlier_waves(self, *, plan: WorkPlan) -> None:
+    def test_dependencies_run_in_earlier_waves(self, *, plan: PlannedWork) -> None:
         waves = SliceGraph(plan=plan).schedule_waves()
         assert not isinstance(waves, DependencyCycleError)
         wave_numbers = {
@@ -55,7 +55,7 @@ class TestWaveSchedule:
 
 class TestAncestors:
     @given(plan=ordered_plans())
-    def test_direct_dependencies_are_ancestors(self, *, plan: WorkPlan) -> None:
+    def test_direct_dependencies_are_ancestors(self, *, plan: PlannedWork) -> None:
         slice_graph = SliceGraph(plan=plan)
         missing = {
             (work_slice.name, dependency)
@@ -66,7 +66,7 @@ class TestAncestors:
         assert not missing
 
     @given(plan=ordered_plans(), data=st.data())
-    def test_ordering_is_symmetric(self, *, plan: WorkPlan, data: st.DataObject) -> None:
+    def test_ordering_is_symmetric(self, *, plan: PlannedWork, data: st.DataObject) -> None:
         names = sorted(plan.slice_names)
         first = data.draw(st.sampled_from(names))
         second = data.draw(st.sampled_from(names))
