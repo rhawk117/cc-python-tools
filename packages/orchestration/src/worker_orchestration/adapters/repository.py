@@ -124,8 +124,7 @@ class GitWorkspace:
         except KeyError, ValueError, pygit2.GitError:
             return MissingPathError(path=Path(base))
 
-        diff = self.repository.diff(base_commit, None)
-        committed_paths = {delta.new_file.path for delta in diff.deltas}
+        committed_paths = self.list_committed_changes(base_commit.tree)
         new_paths = committed_paths.union(self.repository.status(untracked_files='all'))
         return sorted(
             self.root.joinpath(path)
