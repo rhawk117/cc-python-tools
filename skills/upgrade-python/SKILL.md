@@ -94,7 +94,7 @@ Show the matrix, then make one AskUserQuestion call that holds:
 
 Load `python-agent-tools:tasteful-python` before the first edit. Work in this order, run the check commands after each part, and commit each part once they pass, unless the repository's rules say otherwise:
 
-1. **On the old version**: the `removed` and `behavior` rows whose replacement works there too. A failure now is the edit's fault and not the new version's.
+1. **On the old version**: the `removed` and `behavior` rows whose replacement works there too. A failure now is the edit's fault and not the new version's. When no test runs a line you are about to change, write one first and see it pass on the old code: it then proves that the replacement behaves the same.
 2. **The version**: the settings, then `uv lock` and `uv sync`, upgrading the packages step 2 listed with `--upgrade-package`. Run every check on the target. Never edit `uv.lock` by hand.
 3. **On the new version**: the `idiom` and `backport` rows. Give the ones with a `ruff` rule to ruff first, `uv run ruff check --select UP --fix`, and read its diff.
 
