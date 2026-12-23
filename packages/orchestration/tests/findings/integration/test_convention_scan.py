@@ -10,10 +10,12 @@ from test_harness.schemas.config import ProjectConfig
 from test_harness.testing.repositories import SampleRepository
 from worker_orchestration.adapters.repository import GitWorkspace
 from worker_orchestration.services.findings.scan import ConventionScanner
+from worker_orchestration.testing.findings import describe_module, move_files, move_stages
 
 if TYPE_CHECKING:
     from worker_orchestration.schemas.findings import FindingsRecord
     from worker_orchestration.schemas.plans import ConventionChoice
+    from worker_orchestration.testing.findings import MoveStage
 
 
 def scan_python_scope(
@@ -37,6 +39,17 @@ def scan_written_files(
     workspace = GitWorkspace.discover(sample.root)
     assert isinstance(workspace, GitWorkspace)
     return scan_python_scope(workspace, conventions)
+
+
+def scan_after_a_move(
+    tmp_path_factory: pytest.TempPathFactory, stage: MoveStage
+) -> tuple[FindingsRecord, str]:
+    sample = SampleRepository.create(tmp_path_factory.mktemp('moved'))
+    sample.commit_files('initial import', {'src/demo/urls.py': describe_module('urls')})
+    move_files(sample, {'src/demo/urls.py': 'src/demo/links.py'}, stage)
+    workspace = GitWorkspace.discover(sample.root)
+    assert isinstance(workspace, GitWorkspace)
+    return scan_python_scope(workspace), str(sample.repository.head.target)
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -231,3 +244,22 @@ class TestConventionChoice:
     ) -> None:
         sources = {finding.source for finding in where_silent_record.findings}
         assert sources == {'python-idioms', 'test-idioms'}
+
+
+class TestRecordedCommit:
+    @given(stage=move_stages)
+    def test_a_scan_records_head_and_the_moves_it_does_not_hold(
+        self, tmp_path_factory: pytest.TempPathFactory, *, stage: MoveStage
+    ) -> None:
+        record, head = scan_after_a_move(tmp_path_factory, stage)
+        moved = {'src/demo/urls.py': 'src/demo/links.py'}
+        expected = {'left': moved, 'staged': moved, 'committed': {}}
+        assert record.commit == head
+        assert record.uncommitted_renames == expected[stage]
+
+    def test_a_scan_before_the_first_commit_records_no_commit(
+        self, tmp_path_factory: pytest.TempPathFactory
+    ) -> None:
+        scanned = scan_written_files(tmp_path_factory, {'src/demo/urls.py': 'URLS = ()\n'})
+        assert scanned.commit is None
+        assert scanned.uncommitted_renames == {}
