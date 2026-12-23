@@ -5,8 +5,8 @@ from typing import TYPE_CHECKING
 import pytest
 from python_idioms.adapters.console import StandardIO
 from test_harness.testing.repositories import SampleRepository
-from worker_orchestration.cli.command_line import ExitCode
 from worker_orchestration.cli.worker_plan import main
+from worker_orchestration.schemas.domain_types import ExitCode
 
 if TYPE_CHECKING:
     from pathlib import Path

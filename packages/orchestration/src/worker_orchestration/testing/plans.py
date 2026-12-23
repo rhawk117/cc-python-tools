@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 import msgspec
 from hypothesis import strategies as st
 
-from worker_orchestration.plans.domain import WorkPlan, WorkSlice
+from worker_orchestration.schemas.plans import WorkPlan, WorkSlice
 
 if TYPE_CHECKING:
     from collections.abc import Sequence

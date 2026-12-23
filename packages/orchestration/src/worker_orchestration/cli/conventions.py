@@ -20,7 +20,6 @@ from typing import TYPE_CHECKING
 from python_idioms.adapters.console import StandardIO
 
 from worker_orchestration.cli.command_line import (
-    ExitCode,
     build_command,
     build_report_options,
     create_tool_parser,
@@ -36,13 +35,14 @@ from worker_orchestration.cli.conventions_commands import (
     ScanCommand,
     VerifyCommand,
 )
-from worker_orchestration.findings.store import FindingsStore
+from worker_orchestration.schemas.domain_types import ExitCode
+from worker_orchestration.stores.findings import FindingsStore
 
 if TYPE_CHECKING:
     import argparse
     from collections.abc import Sequence
 
-    from worker_orchestration.cli.command_line import Command
+    from worker_orchestration.core.interfaces import Command
 
 
 def configure_scan(scan: argparse.ArgumentParser) -> None:

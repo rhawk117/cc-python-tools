@@ -5,7 +5,7 @@ import pytest
 from hypothesis import example, given
 from hypothesis import strategies as st
 from test_harness.services.value.report import CampaignSummary, MutantOutcome, WorthOfTest
-from worker_orchestration.suites.worth import NamedTest, WorthLedger
+from worker_orchestration.services.suites.worth import NamedTest, WorthLedger
 
 if TYPE_CHECKING:
     from collections.abc import Sequence

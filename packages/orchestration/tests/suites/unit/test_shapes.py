@@ -4,7 +4,7 @@ import textwrap
 import pytest
 from hypothesis import example, given
 from hypothesis import strategies as st
-from worker_orchestration.suites.shapes import (
+from worker_orchestration.services.suites.shapes import (
     INVERSE_WORDS,
     CoveredNames,
     SourceShapes,

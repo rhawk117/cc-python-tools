@@ -9,7 +9,7 @@ import pytest
 import yaml
 from python_docs_mcp.app import server as docs_server
 from python_facts_mcp.app import server as facts_server
-from worker_orchestration.plans.domain import AgentName
+from worker_orchestration.schemas.plans import AgentName
 
 from plugin.frontmatter import find_variable_paths, read_frontmatter
 

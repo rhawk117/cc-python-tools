@@ -9,16 +9,17 @@ from typing import TYPE_CHECKING
 
 from test_harness.services.value.report import CampaignSummary
 
-from worker_orchestration.cli.command_line import ExitCode, emit_report, refuse
-from worker_orchestration.errors import OrchestrationError
-from worker_orchestration.findings.domain import FindingDraft
-from worker_orchestration.findings.planning import ModuleLocator
-from worker_orchestration.findings.report import FindingsReport
-from worker_orchestration.findings.selection import FindingSelection
-from worker_orchestration.suites.audit import SuiteAuditor
-from worker_orchestration.suites.planning import PropertyPlacement, UpgradePlanner
-from worker_orchestration.suites.rules import CandidatePolicy
-from worker_orchestration.workspace.state import decode_document
+from worker_orchestration.cli.command_line import emit_report, refuse
+from worker_orchestration.core.exception import OrchestrationError
+from worker_orchestration.schemas.domain_types import ExitCode
+from worker_orchestration.schemas.findings import FindingDraft
+from worker_orchestration.services.findings.planning import ModuleLocator
+from worker_orchestration.services.findings.report import FindingsReport
+from worker_orchestration.services.findings.selection import FindingSelection
+from worker_orchestration.services.suites.audit import SuiteAuditor
+from worker_orchestration.services.suites.planning import PropertyPlacement, UpgradePlanner
+from worker_orchestration.services.suites.rules import CandidatePolicy
+from worker_orchestration.stores.state import decode_document
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -26,10 +27,11 @@ if TYPE_CHECKING:
 
     from python_idioms.adapters.console import StandardIO
 
-    from worker_orchestration.cli.command_line import OutputFormat, ProjectCheckout
-    from worker_orchestration.findings.domain import Finding, FindingsRecord
-    from worker_orchestration.findings.store import FindingsStore
-    from worker_orchestration.suites.rules import CandidateProblem
+    from worker_orchestration.cli.command_line import ProjectCheckout
+    from worker_orchestration.schemas.domain_types import OutputFormat
+    from worker_orchestration.schemas.findings import Finding, FindingsRecord
+    from worker_orchestration.services.suites.rules import CandidateProblem
+    from worker_orchestration.stores.findings import FindingsStore
 
 TOOL_NAME = 'suite-audit'
 REPORT_TITLE = 'Test suite candidates'

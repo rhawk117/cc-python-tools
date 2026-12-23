@@ -27,46 +27,44 @@ from python_agent_tools_core.services.toolchain import (
 )
 from python_idioms.adapters.console import StandardIO
 
+from worker_orchestration.adapters.repository import GitWorkspace
 from worker_orchestration.cli.command_line import (
-    ExitCode,
     build_command,
     build_root_option,
     create_tool_parser,
     refuse,
 )
-from worker_orchestration.errors import OrchestrationError
-from worker_orchestration.plans.briefs import BriefWriter
-from worker_orchestration.plans.check_commands import ProjectChecks, describe_project
-from worker_orchestration.plans.domain import WorkPlan, WorkSlice
-from worker_orchestration.plans.graph import DependencyCycleError, SliceGraph
-from worker_orchestration.plans.policy import PlanPolicy
-from worker_orchestration.plans.report import (
+from worker_orchestration.core.exception import (
+    DependencyCycleError,
+    OrchestrationError,
+    UnknownSliceError,
+)
+from worker_orchestration.schemas.domain_types import ExitCode
+from worker_orchestration.schemas.plans import WorkPlan, WorkSlice
+from worker_orchestration.schemas.snapshot import TreeSnapshot
+from worker_orchestration.services.plans.briefs import BriefWriter
+from worker_orchestration.services.plans.check_commands import ProjectChecks, describe_project
+from worker_orchestration.services.plans.graph import SliceGraph
+from worker_orchestration.services.plans.policy import PlanPolicy
+from worker_orchestration.services.plans.report import (
     describe_issues,
     describe_scope,
     describe_waves,
 )
-from worker_orchestration.plans.scope import measure_scope
-from worker_orchestration.workspace.repository import GitWorkspace
-from worker_orchestration.workspace.snapshot import TreeSnapshot
-from worker_orchestration.workspace.state import decode_document
+from worker_orchestration.services.plans.scope import measure_scope
+from worker_orchestration.stores.state import decode_document
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from python_agent_tools_core.services.toolchain import Toolchain
 
-    from worker_orchestration.cli.command_line import Command
-    from worker_orchestration.plans.graph import Waves
-    from worker_orchestration.workspace.state import StateFolder
+    from worker_orchestration.core.interfaces import Command
+    from worker_orchestration.services.plans.graph import Waves
+    from worker_orchestration.stores.state import StateFolder
 
 
 TOOL_NAME = 'worker-plan'
-
-
-class UnknownSliceError(OrchestrationError):
-    def __init__(self, *, slice_name: str) -> None:
-        self.slice_name = slice_name
-        super().__init__(f'the plan has no slice named {slice_name}')
 
 
 def find_slice(plan: WorkPlan, slice_name: str | None) -> WorkSlice | UnknownSliceError | None:

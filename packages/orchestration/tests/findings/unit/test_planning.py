@@ -5,8 +5,8 @@ import msgspec
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
-from worker_orchestration.findings.domain import FindingDraft
-from worker_orchestration.findings.planning import FixPlanner, ModuleLocator
+from worker_orchestration.schemas.findings import FindingDraft
+from worker_orchestration.services.findings.planning import FixPlanner, ModuleLocator
 from worker_orchestration.testing.findings import (
     create_record,
     finding_paths,
@@ -15,8 +15,8 @@ from worker_orchestration.testing.findings import (
 )
 
 if TYPE_CHECKING:
-    from worker_orchestration.findings.domain import FindingsRecord
-    from worker_orchestration.plans.domain import WorkPlan
+    from worker_orchestration.schemas.findings import FindingsRecord
+    from worker_orchestration.schemas.plans import WorkPlan
 
 TRACKED_PATHS = frozenset({
     'src/pkg/a.py',

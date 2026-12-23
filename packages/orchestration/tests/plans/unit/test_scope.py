@@ -4,12 +4,12 @@ from typing import TYPE_CHECKING
 
 from hypothesis import given
 from hypothesis import strategies as st
-from worker_orchestration.plans.scope import measure_scope
+from worker_orchestration.services.plans.scope import measure_scope
 from worker_orchestration.testing.plans import ordered_plans, outside_paths
 
 if TYPE_CHECKING:
-    from worker_orchestration.plans.domain import WorkPlan
-    from worker_orchestration.plans.scope import ScopeReport
+    from worker_orchestration.schemas.plans import WorkPlan
+    from worker_orchestration.services.plans.scope import ScopeReport
 
 
 @st.composite

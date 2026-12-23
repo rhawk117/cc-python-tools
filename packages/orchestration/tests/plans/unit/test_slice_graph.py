@@ -5,7 +5,8 @@ from typing import TYPE_CHECKING
 import msgspec
 from hypothesis import given
 from hypothesis import strategies as st
-from worker_orchestration.plans.graph import DependencyCycleError, SliceGraph
+from worker_orchestration.core.exception import DependencyCycleError
+from worker_orchestration.services.plans.graph import SliceGraph
 from worker_orchestration.testing.plans import (
     create_plan,
     create_slice,
@@ -14,7 +15,7 @@ from worker_orchestration.testing.plans import (
 )
 
 if TYPE_CHECKING:
-    from worker_orchestration.plans.domain import WorkPlan
+    from worker_orchestration.schemas.plans import WorkPlan
 
 
 class TestWaveSchedule:

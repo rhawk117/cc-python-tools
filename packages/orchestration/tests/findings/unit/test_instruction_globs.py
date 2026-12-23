@@ -1,6 +1,6 @@
 from hypothesis import given
 from hypothesis import strategies as st
-from worker_orchestration.findings.instructions import anchor_rule_glob, split_globs
+from worker_orchestration.services.findings.instructions import anchor_rule_glob, split_globs
 
 plain_globs = st.lists(st.text(alphabet='abc*/._', min_size=1), min_size=1, max_size=4)
 glob_names = st.text(alphabet='abc*._', min_size=1)

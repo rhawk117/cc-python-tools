@@ -1,10 +1,10 @@
 from typing import TYPE_CHECKING
 
-from worker_orchestration.workspace.snapshot import DELETED, TreeSnapshot
+from worker_orchestration.schemas.snapshot import DELETED, TreeSnapshot
 
 if TYPE_CHECKING:
     from test_harness.testing.repositories import SampleRepository
-    from worker_orchestration.workspace.repository import GitWorkspace
+    from worker_orchestration.adapters.repository import GitWorkspace
 
 
 class TestSnapshots:

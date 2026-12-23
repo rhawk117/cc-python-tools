@@ -2,11 +2,11 @@ from typing import TYPE_CHECKING
 
 import pytest
 from test_harness.schemas.config import ProjectConfig
-from worker_orchestration.suites.audit import SuiteAuditor
-from worker_orchestration.workspace.scope import PythonScope
+from worker_orchestration.services.python_scope import PythonScope
+from worker_orchestration.services.suites.audit import SuiteAuditor
 
 if TYPE_CHECKING:
-    from worker_orchestration.workspace.repository import GitWorkspace
+    from worker_orchestration.adapters.repository import GitWorkspace
 
 
 class TestSuiteAuditInstructions:

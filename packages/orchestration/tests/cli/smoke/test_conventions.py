@@ -6,10 +6,10 @@ import msgspec
 import pytest
 from python_idioms.adapters.console import StandardIO
 from test_harness.testing.repositories import SampleRepository
-from worker_orchestration.cli.command_line import ExitCode
 from worker_orchestration.cli.conventions import main
-from worker_orchestration.findings.domain import FindingsRecord
-from worker_orchestration.plans.domain import WorkPlan
+from worker_orchestration.schemas.domain_types import ExitCode
+from worker_orchestration.schemas.findings import FindingsRecord
+from worker_orchestration.schemas.plans import WorkPlan
 
 if TYPE_CHECKING:
     from pathlib import Path

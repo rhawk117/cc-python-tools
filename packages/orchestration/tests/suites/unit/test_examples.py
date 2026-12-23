@@ -5,16 +5,16 @@ from typing import TYPE_CHECKING
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
-from worker_orchestration.suites.examples import (
+from worker_orchestration.schemas.suite_options import SuiteOptions
+from worker_orchestration.services.suites.examples import (
     REGRESSION,
     CaseTableFinder,
     ExampleClusterFinder,
     SuiteModuleSurvey,
 )
-from worker_orchestration.suites.options import SuiteOptions
 
 if TYPE_CHECKING:
-    from worker_orchestration.findings.domain import FindingDraft
+    from worker_orchestration.schemas.findings import FindingDraft
 
 callee_names = st.from_regex(r'fn_[a-z_]{0,8}', fullmatch=True)
 

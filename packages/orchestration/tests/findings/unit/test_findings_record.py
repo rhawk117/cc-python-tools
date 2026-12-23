@@ -9,7 +9,7 @@ from worker_orchestration.testing.findings import (
 )
 
 if TYPE_CHECKING:
-    from worker_orchestration.findings.domain import FindingDraft, FindingsRecord
+    from worker_orchestration.schemas.findings import FindingDraft, FindingsRecord
 
 
 class TestFindingsRecord:

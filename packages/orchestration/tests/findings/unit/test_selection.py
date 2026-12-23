@@ -2,14 +2,12 @@ from typing import TYPE_CHECKING
 
 from hypothesis import given
 from hypothesis import strategies as st
-from worker_orchestration.findings.selection import (
-    FindingSelection,
-    UnknownPickError,
-)
+from worker_orchestration.core.exception import UnknownPickError
+from worker_orchestration.services.findings.selection import FindingSelection
 from worker_orchestration.testing.findings import findings_records
 
 if TYPE_CHECKING:
-    from worker_orchestration.findings.domain import FindingsRecord
+    from worker_orchestration.schemas.findings import FindingsRecord
 
 
 def pick_numbers(record: FindingsRecord, expression: str) -> frozenset[int]:

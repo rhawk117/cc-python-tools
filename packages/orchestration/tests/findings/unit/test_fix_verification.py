@@ -6,12 +6,12 @@ import msgspec
 import pytest
 from hypothesis import example, given
 from hypothesis import strategies as st
-from worker_orchestration.findings.domain import FindingDraft
-from worker_orchestration.findings.verification import FixVerification
+from worker_orchestration.schemas.findings import FindingDraft
+from worker_orchestration.services.findings.verification import FixVerification
 from worker_orchestration.testing.findings import create_record
 
 if TYPE_CHECKING:
-    from worker_orchestration.findings.domain import FindingsRecord
+    from worker_orchestration.schemas.findings import FindingsRecord
 
 REPEATED_DRAFT = FindingDraft(
     source='test-idioms',

@@ -2,13 +2,13 @@ from typing import TYPE_CHECKING
 
 import pytest
 from test_harness.schemas.config import ProjectConfig, SuitePaths
-from worker_orchestration.workspace.scope import PythonScope
+from worker_orchestration.services.python_scope import PythonScope
 
 if TYPE_CHECKING:
     from pathlib import Path
 
     from test_harness.testing.repositories import SampleRepository
-    from worker_orchestration.workspace.repository import GitWorkspace
+    from worker_orchestration.adapters.repository import GitWorkspace
 
 
 class TestResolveScope:

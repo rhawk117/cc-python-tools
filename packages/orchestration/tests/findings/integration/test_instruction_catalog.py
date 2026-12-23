@@ -3,7 +3,7 @@ from typing import TYPE_CHECKING
 import pytest
 from hypothesis import example, given
 from hypothesis import strategies as st
-from worker_orchestration.findings.instructions import InstructionCatalog
+from worker_orchestration.services.findings.instructions import InstructionCatalog
 
 if TYPE_CHECKING:
     from pathlib import Path

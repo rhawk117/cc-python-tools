@@ -2,36 +2,25 @@
 
 import argparse
 from dataclasses import dataclass, fields
-from enum import IntEnum
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal, Protocol, cast, runtime_checkable
+from typing import TYPE_CHECKING, cast
 
 import msgspec
 from test_harness.schemas.config import load_project_config
 
-from worker_orchestration.errors import OrchestrationError
-from worker_orchestration.workspace.repository import GitWorkspace
-from worker_orchestration.workspace.scope import PythonScope
+from worker_orchestration.adapters.repository import GitWorkspace
+from worker_orchestration.core.exception import OrchestrationError
+from worker_orchestration.schemas.domain_types import ExitCode
+from worker_orchestration.services.python_scope import PythonScope
 
 if TYPE_CHECKING:
     from python_idioms.adapters.console import StandardIO
     from test_harness.schemas.config import ProjectConfig
 
-    from worker_orchestration.findings.report import FindingsReport
-    from worker_orchestration.workspace.state import StateFolder
-
-type OutputFormat = Literal['markdown', 'json']
-
-
-class ExitCode(IntEnum):
-    CLEAN = 0
-    PROBLEMS = 1
-    CANNOT_RUN = 2
-
-
-@runtime_checkable
-class Command[Context](Protocol):
-    def run(self, context: Context) -> ExitCode: ...
+    from worker_orchestration.core.interfaces import Command
+    from worker_orchestration.schemas.domain_types import OutputFormat
+    from worker_orchestration.services.findings.report import FindingsReport
+    from worker_orchestration.stores.state import StateFolder
 
 
 def build_command[Context](namespace: argparse.Namespace) -> Command[Context]:

@@ -2,7 +2,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 from test_harness.testing.repositories import SampleRepository
-from worker_orchestration.workspace.repository import GitWorkspace
+from worker_orchestration.adapters.repository import GitWorkspace
 
 if TYPE_CHECKING:
     from pathlib import Path

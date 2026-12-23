@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 
 from hypothesis import strategies as st
 
-from worker_orchestration.findings.domain import FindingDraft, FindingsRecord
+from worker_orchestration.schemas.findings import FindingDraft, FindingsRecord
 
 if TYPE_CHECKING:
     from collections.abc import Iterable

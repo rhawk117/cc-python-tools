@@ -4,14 +4,14 @@ from typing import TYPE_CHECKING
 import msgspec
 from hypothesis import given
 from hypothesis import strategies as st
-from worker_orchestration.plans.briefs import BriefWriter
-from worker_orchestration.plans.domain import WorkPlan
+from worker_orchestration.schemas.plans import WorkPlan
+from worker_orchestration.services.plans.briefs import BriefWriter
 from worker_orchestration.testing.plans import ordered_plans
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
 
-    from worker_orchestration.plans.domain import WorkSlice
+    from worker_orchestration.schemas.plans import WorkSlice
 
 check_commands = st.from_regex(r'uv run [a-z]{1,8}', fullmatch=True)
 contract_paths = st.from_regex(r'docs/[a-z]{1,8}\.md', fullmatch=True)

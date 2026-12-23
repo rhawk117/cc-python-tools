@@ -1,6 +1,6 @@
 from hypothesis import given
 from hypothesis import strategies as st
-from worker_orchestration.workspace.snapshot import DELETED, TreeSnapshot
+from worker_orchestration.schemas.snapshot import DELETED, TreeSnapshot
 
 snapshots = st.builds(
     TreeSnapshot,

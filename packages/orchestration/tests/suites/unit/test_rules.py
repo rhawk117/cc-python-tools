@@ -1,12 +1,12 @@
 from hypothesis import given
 from hypothesis import strategies as st
-from worker_orchestration.suites.rules import (
-    CandidatePolicy,
-    CandidateRule,
+from worker_orchestration.core.exception import (
     MisplacedCandidateError,
     SubjectCountError,
     UnknownRuleError,
 )
+from worker_orchestration.schemas.candidate_rules import CandidateRule
+from worker_orchestration.services.suites.rules import CandidatePolicy
 
 TEST_PATH = 'tests/unit/test_a.py'
 SOURCE_PATH = 'src/pkg/a.py'

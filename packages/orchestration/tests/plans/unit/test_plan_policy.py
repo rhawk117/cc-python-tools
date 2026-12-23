@@ -3,16 +3,15 @@ from typing import TYPE_CHECKING
 import msgspec
 from hypothesis import given
 from hypothesis import strategies as st
-from worker_orchestration.plans.policy import (
+from worker_orchestration.core.exception import (
     DuplicateSliceNameError,
     FileContentionError,
     MissingModuleError,
-    PlanIssue,
-    PlanPolicy,
     UnknownDependencyError,
     UnorderedTestSliceError,
     UnsafeSlicePathError,
 )
+from worker_orchestration.services.plans.policy import PlanIssue, PlanPolicy
 from worker_orchestration.testing.plans import (
     create_plan,
     create_slice,
@@ -22,7 +21,7 @@ from worker_orchestration.testing.plans import (
 )
 
 if TYPE_CHECKING:
-    from worker_orchestration.plans.domain import WorkPlan, WorkSlice
+    from worker_orchestration.schemas.plans import WorkPlan, WorkSlice
 
 slice_name_pairs = st.lists(slice_names, min_size=2, max_size=2, unique=True)
 

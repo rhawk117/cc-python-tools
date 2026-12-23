@@ -10,32 +10,33 @@ from typing import TYPE_CHECKING, Literal
 
 import msgspec
 
-from worker_orchestration.cli.command_line import ExitCode, emit_report, refuse
-from worker_orchestration.errors import MissingDocumentError, OrchestrationError
-from worker_orchestration.findings.domain import FindingDraft, FindingsRecord
-from worker_orchestration.findings.planning import FixPlanner, ModuleLocator
-from worker_orchestration.findings.report import FindingsReport, describe_verification
-from worker_orchestration.findings.scan import ConventionScanner
-from worker_orchestration.findings.selection import FindingSelection
-from worker_orchestration.findings.verification import FixVerification
+from worker_orchestration.cli.command_line import emit_report, refuse
+from worker_orchestration.core.exception import (
+    MissingDocumentError,
+    MissingInstructionFileError,
+    OrchestrationError,
+)
+from worker_orchestration.schemas.domain_types import ExitCode
+from worker_orchestration.schemas.findings import FindingDraft, FindingsRecord
+from worker_orchestration.services.findings.planning import FixPlanner, ModuleLocator
+from worker_orchestration.services.findings.report import FindingsReport, describe_verification
+from worker_orchestration.services.findings.scan import ConventionScanner
+from worker_orchestration.services.findings.selection import FindingSelection
+from worker_orchestration.services.findings.verification import FixVerification
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from python_idioms.adapters.console import StandardIO
 
-    from worker_orchestration.cli.command_line import OutputFormat, ProjectCheckout
-    from worker_orchestration.findings.domain import Severity
-    from worker_orchestration.findings.store import FindingsStore
-    from worker_orchestration.plans.domain import ConventionChoice
+    from worker_orchestration.cli.command_line import ProjectCheckout
+    from worker_orchestration.schemas.domain_types import OutputFormat
+    from worker_orchestration.schemas.findings import Severity
+    from worker_orchestration.schemas.plans import ConventionChoice
+    from worker_orchestration.stores.findings import FindingsStore
 
 type AddedSource = Literal['instructions', 'review']
 TOOL_NAME = 'conventions'
-
-
-class MissingInstructionFileError(OrchestrationError):
-    def __init__(self) -> None:
-        super().__init__('--instruction-file is required when --source is instructions')
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
