@@ -31,6 +31,7 @@ from worker_orchestration.cli.command_line import (
     create_tool_parser,
     refuse,
 )
+from worker_orchestration.cli.project_command import ProjectCommand
 from worker_orchestration.cli.worker_plan_commands import (
     TOOL_NAME,
     BehaviorCommand,
@@ -38,7 +39,6 @@ from worker_orchestration.cli.worker_plan_commands import (
     CheckCommand,
     CommandContext,
     DefinitionsCommand,
-    ProjectCommand,
     ScopeCommand,
     StartCommand,
 )
