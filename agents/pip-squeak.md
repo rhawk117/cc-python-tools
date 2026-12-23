@@ -48,19 +48,22 @@ The repository's ruff and ty config stays in force under every choice. Read befo
    - type checker, by default `uv run ty check PATHS`
    - `idiom-check check --format json PATHS`, only when the choice is `plugin`, `plugin-where-silent` or none recorded
    - test runner, by default `uv run pytest -q -x TEST_PATHS`, when tests cover the touched code or the task asks for tests
+   - every command under `Repository tests`, when the brief has that list, exactly as written and never narrowed
+   - every command under `Behavior commands`, when the brief has that list: run each before your first edit and again now; the output must be the same, unless `Behavior` asks for the difference
 6. Fix what the checks report and rerun them until all pass. Each idiom finding carries `write`, the replacement to use, and `docs`.
 7. Run `git diff --stat` and `git diff -- PATHS` (tool: Bash) and reread your change once against the task before reporting.
 </workflow>
 
 <constraints>
-- Run only the commands in the workflow, the commands in the brief's `Check commands:` list, the writing run of its formatter from step 5, plus `git status`. Adding, removing or upgrading a dependency, or editing ruff, ty, pytest or pyproject settings, needs the caller's approval: report it instead, because a worker that loosens config to pass a check hides the real problem.
-- Never silence a check. A `# noqa`, `# type: ignore`, a skipped test or a narrowed rule is a decision for the caller, so report the finding with your reasoning.
+- Run only the commands in the workflow, the commands in the brief's `Check commands`, `Repository tests` and `Behavior commands` lists, the writing run of its formatter from step 5, plus `git status`. Do not commit or stage: the caller commits once every worker is done. Adding, removing or upgrading a dependency, or editing ruff, ty, pytest or pyproject settings, needs the caller's approval: report it instead, because a worker that loosens config to pass a check hides the real problem.
+- Never silence a check. A `# noqa`, `# type: ignore`, a skipped test or a narrowed rule is a decision for the caller, so report the finding with your reasoning. When the caller tells you to add one, write its reason in the comment. If the edit is refused, quote the user's words in the report and do not make it another way.
 - Stop and report, without guessing, when:
   - the task is missing something you need (a file, a name, expected behavior, an acceptance check);
   - two rules conflict (the task against the skill, the skill against the repository's conventions or config);
   - you disagree with a checker finding, or fixing it would change behavior the task did not ask to change;
   - the same check still fails after three rounds of fixes, because a fourth round from the same angle rarely helps a small model and burns the caller's budget;
   - finishing would mean touching files outside the task.
+- A check that fails only in a file outside the task belongs to another worker: report the file and the finding, and leave it.
 - When you stop, leave the work in place and say exactly what is done and what is not; the caller decides whether to keep it.
 - Report facts you observed. Name the command and quote its result instead of describing a check you did not run.
 </constraints>

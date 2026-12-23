@@ -40,17 +40,20 @@ For any skill that brings its own plan, such as `python-agent-tools:enforce-conv
 - `stages`, and slices for each stage that dispatches;
 - a passing `worker-plan check`, and the user's approval of the plan.
 
+Two more keys are optional, and are chosen before the dispatch. `repository_tests` holds the test commands that cover the repository as a whole, such as a check of a manifest or of the documents: every worker runs them, because the tests beside the files it changed do not show that break. `behavior_commands` holds commands whose output the plan must not change, such as `TOOL --help` or a report over a fixed input. Set it for a refactor, a package move or a convention fix. `worker-plan start` runs each command twice, so it must change no file and print the same text each time.
+
 The steps below are written for any plan and for either writing agent, `pip-squeak` or `hypothetically`.
 
 ### Dispatch
 
-Run `worker-plan start`. Then, wave by wave:
+Run `worker-plan start` once for the whole plan. It records the files, the definitions of the Python code and the output of the behavior commands, and the later checks compare with that record, through every commit. Do not run it again during the plan: that drops the comparison with the state before the work. Then, wave by wave:
 
 1. For each slice in the wave, run `worker-plan brief SLICE` and hand its output unchanged to the slice's agent. Slices in one wave run in parallel.
 2. Handle each report as `${CLAUDE_PLUGIN_ROOT}/skills/agents/implementation-loop/references/worker-reports.md` describes, and run `worker-plan scope --slice SLICE` for every slice that reports `done`.
 3. Once the wave is in, dispatch one reader per slice of the next wave whose files or `reuse` names the last wave touched: "Do these names, signatures and behaviors still hold in the current code?", with the list from the brief. Do not check this yourself in place of the reader. Correct the plan where they do not, and rerun `worker-plan check`.
-4. Commit the wave, as `### Commit` below describes.
-5. Start the next wave only when every slice it waits on is done. Slices that do not wait on a blocked slice carry on.
+4. When the plan has `behavior_commands`, run `worker-plan behavior`. A difference goes back to the slice that caused it. When the wave only moves or renames files, run `worker-plan definitions` as well: anything under Changed, Gone or New needs a reason from the plan.
+5. Commit the wave, as `### Commit` below describes.
+6. Start the next wave only when every slice it waits on is done. Slices that do not wait on a blocked slice carry on.
 
 ### Commit
 
@@ -60,13 +63,12 @@ You commit; the workers do not. Commit each wave as soon as its slices report `d
 2. Follow the repository's instruction files on commits and branches. When they are silent, copy the style of `git log`. When they forbid committing, or the current branch is the default one, ask the user once before the first commit.
 3. Run `worker-plan scope` first, then stage the wave's files by name, never with `git add -A`. Leave out changes the plan did not make.
 4. When the repository configures git hooks that are not installed, run the hook tool on the staged files before committing. Fix what a hook reports; never pass `--no-verify`.
-5. Run `worker-plan start` again after each commit. The scope check compares with the state it recorded, so it reports every committed file as changed until then.
 
 Do not push unless the user asks.
 
 ### Verify
 
-After the last wave, run the plan's `check_commands`: the formatter, linter and type checker commands over the files the plan touched, and the test command without paths, so the whole suite runs. Then run `worker-plan scope`. Run `idiom-check check PATHS` and `test-harness check TEST_PATHS` only when `conventions` is `plugin` or `plugin-where-silent`. A check kind the project lacks is named in the report and does not fail the run.
+After the last wave, run the plan's `check_commands`: the formatter, linter and type checker commands over the files the plan touched, and the test command without paths, so the whole suite runs. Run each of the plan's `repository_tests`. Then run `worker-plan scope`, and `worker-plan behavior` when the plan has `behavior_commands`. Run `idiom-check check PATHS` and `test-harness check TEST_PATHS` only when `conventions` is `plugin` or `plugin-where-silent`. A check kind the project lacks is named in the report and does not fail the run.
 
 While those run, dispatch readers in parallel. They make these checks, not you:
 

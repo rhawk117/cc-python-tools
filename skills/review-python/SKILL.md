@@ -34,10 +34,10 @@ This skill edits no project code. It writes only three kinds of file, through Wr
 | Command | Does |
 | --- | --- |
 | `worker-plan project` | runs the project check; exit non-zero stops the skill |
-| `conventions scan [PATHS] [--base REF] --conventions CHOICE` | numbers the checker findings and fixes the record's scope; exit 1 means open findings, not a failure |
+| `conventions scan [PATHS] [--base REF] --conventions CHOICE` | numbers the checker findings, merges them into the recorded ones and adds the scope to the record; exit 1 means open findings, not a failure |
 | `conventions add --source review --path P --line N --rule NAME --message TEXT --evidence TEXT --severity error\|warning --write TEXT` | records a reviewer finding that holds |
 | `conventions report` | prints the record |
-| `conventions plan --pick EXPR` | writes `.python-agent-tools/plan.yaml` |
+| `conventions plan --pick EXPR` | writes `.python-agent-tools/plan.yaml`: slices of related files, each finding with its own path and line |
 | `worker-plan check` | validates the plan |
 
 Exit 2 from any command means it could not run: report its message and stop.
@@ -62,7 +62,7 @@ Take the contract file from the request, the calling stage or the user, the same
 
 ## 4. Scan
 
-Run `conventions scan [PATHS] [--base REF] --conventions CHOICE` before the first `add`, so the record knows the scope and which files are tests. Exit 1 only means findings are open.
+Run `conventions scan [PATHS] [--base REF] --conventions CHOICE` before the first `add`, so the record knows the scope and which files are tests. Exit 1 only means findings are open. The record keeps what earlier runs judged, so findings outside this scope can show in the report: name them apart. When a findings record exists under another conventions choice, `scan` exits 2 and names the recorded one. `--fresh` starts over and drops every recorded judgment, so ask the user before you use it.
 
 ## 5. Readers
 
@@ -91,7 +91,8 @@ Run `conventions report` and show its output unchanged. Then ask with AskUserQue
    - `conventions`: the choice from step 3 of this skill;
    - `check_commands`: the commands `worker-plan project` printed in step 1, each written as `cd 'FOLDER' && COMMAND` when its `project folder:` line names a folder other than the repository root, because workers start at the repository root. When it printed none, leave the key out and tell the user that the plan has no check commands;
    - `stages`: follows the slices, `[build]` for `pip-squeak` slices, `[tests]` for test slices, `[build, tests]` for both;
-   - `contract_file`: the contract path, only when there is a contract.
+   - `contract_file`: the contract path, only when there is a contract;
+   - `repository_tests` and `behavior_commands`: only when the fixes call for them, as the recipe describes.
 4. Run `worker-plan check` and fix each problem it names until it passes.
 5. Hand the plan to `python-agent-tools:implementation-loop`, which starts at its build stage. Do not dispatch workers from this skill.
 

@@ -35,12 +35,12 @@ This plugin's `bin/` tools are on the Bash tool's PATH while the plugin is enabl
 
 | Command | Does |
 | --- | --- |
-| `conventions scan [PATHS] [--base REF] [--conventions {project,plugin,plugin-where-silent}]` | runs both checkers (`project` skips the plugin's rules), numbers the findings, maps instruction files to the files they govern; exit 1 means open findings |
+| `conventions scan [PATHS] [--base REF] [--conventions {project,plugin,plugin-where-silent}] [--fresh]` | runs the source rules on every file and the test rules on test files (`project` skips the plugin's rules), numbers the findings, maps instruction files to the files they govern; merges into the recorded findings, which keep their numbers and verdicts; `--fresh` drops the record and starts at 1; exit 1 means open findings |
 | `conventions add --path P --line N --rule NAME --message TEXT --instruction-file F [--write TEXT] [--severity error]` | records a finding you judged against an instruction file; `--source {instructions,review}` defaults to `instructions`, which this skill keeps, and `--evidence TEXT` says what shows the problem |
 | `conventions leave N... --reason TEXT` | sets findings aside; the reason shows in the report |
 | `conventions report [--format json]` | prints the record |
-| `conventions plan --pick EXPR` | writes `.python-agent-tools/plan.yaml`: one slice per file, routed to the right agent |
-| `worker-plan project`, `check`, `start`, `brief SLICE`, `scope [--slice SLICE]` | prints the project's check commands; validates, baselines, briefs and scope-checks the plan |
+| `conventions plan --pick EXPR [--files-per-slice N]` | writes `.python-agent-tools/plan.yaml`: slices of related files, source by folder and tests by module, five files at most by default, routed to the right agent |
+| `worker-plan project`, `check`, `start`, `brief SLICE`, `scope [--slice SLICE]`, `behavior`, `definitions` | prints the project's check commands; validates, baselines, briefs and scope-checks the plan; compares command output and definitions with the baseline |
 | `conventions verify` | rescans the picked findings' files: fixed, still reported, new, and what to reread |
 
 Exit 2 from any command means it could not run: report its message and stop.
@@ -61,7 +61,7 @@ Never take the conventions answer from an earlier `plan.yaml`.
 
 ## 2. Scan, fan out, judge
 
-Run `conventions scan [PATHS] [--base REF] --conventions CHOICE`, and read every instruction file it lists yourself, with the files it `@import`s. Note each convention the checkers do not already cover. With `project`, check only the instruction files: the scan skips the plugin's rules. Where an instruction file and a checker rule conflict, the instruction file wins under `plugin-where-silent` and the plugin's rule wins under `plugin`, so do not ask about it. When two instruction files disagree, or one contradicts the repository's ruff or ty config, stop and ask the user which wins, naming both sources.
+Run `conventions scan [PATHS] [--base REF] --conventions CHOICE`, and read every instruction file it lists yourself, with the files it `@import`s. Findings an earlier run set aside stay set aside. When a findings record exists under another conventions choice, `scan` exits 2 and names the recorded one. `--fresh` starts over and drops every recorded judgment, so ask the user before you use it. Note each convention the checkers do not already cover. With `project`, check only the instruction files: the scan skips the plugin's rules. Where an instruction file and a checker rule conflict, the instruction file wins under `plugin-where-silent` and the plugin's rule wins under `plugin`, so do not ask about it. When two instruction files disagree, or one contradicts the repository's ruff or ty config, stop and ask the user which wins, naming both sources.
 
 Then dispatch `python-agent-tools:snake-eyes` in parallel, one question per dispatch, written as `${CLAUDE_PLUGIN_ROOT}/skills/agents/implementation-loop/references/reader-questions.md` describes. Two kinds go out together:
 
@@ -82,10 +82,11 @@ Run `conventions report` and show its output unchanged. Name any open finding wh
 ## 4. Plan
 
 1. `conventions plan --pick EXPR` with the user's answer as written.
-2. Add to `.python-agent-tools/plan.yaml` the keys that `conventions plan` does not write: `conventions`, the choice from step 1; `check_commands`, as `worker-plan project` printed them, each written as `cd 'FOLDER' && COMMAND` when its `project folder:` line names a folder other than the repository root, because workers start at the repository root; and `stages`, which follows the slices: `[build]` for `pip-squeak` slices, `[tests]` for test slices, `[build, tests]` for both.
+2. Add to `.python-agent-tools/plan.yaml` the keys that `conventions plan` does not write: `conventions`, the choice from step 1; `check_commands`, as `worker-plan project` printed them, each written as `cd 'FOLDER' && COMMAND` when its `project folder:` line names a folder other than the repository root, because workers start at the repository root; and `stages`, which follows the slices: `[build]` for `pip-squeak` slices, `[tests]` for test slices, `[build, tests]` for both. The fixes should change no behavior, so also add `behavior_commands` for the commands the project ships, such as `TOOL --help`, and `repository_tests` for tests outside the scope that read its files, as the recipe describes.
 3. `worker-plan check`. Each problem names its slice:
    - a test slice with no `module`: dispatch one `python-agent-tools:snake-eyes` per test file, "Which source modules does this file test, and which of them does each test call?", and set `module` from the answer; when it tests several, keep the module the findings are about.
-   - anything else: fix `plan.yaml` by hand, keeping one slice per file.
+   - anything else: fix `plan.yaml` by hand, keeping each file in one slice.
+   - fixes that move files: replace their slices with slices per package, as `## Moving files` in `${CLAUDE_PLUGIN_ROOT}/skills/agents/implementation-loop/references/slicing.md` describes.
 4. Rerun `check` until it prints the waves.
 
 ## 5. Dispatch

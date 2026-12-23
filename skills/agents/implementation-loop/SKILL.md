@@ -45,9 +45,11 @@ This plugin's `bin/` tools are on the Bash tool's PATH while the plugin is enabl
 | --- | --- |
 | `worker-plan project` | prints the project's tools and check commands; exit 2 when the project is not uv |
 | `worker-plan check` | validates the plan and prints its waves; exit 1 lists every problem by slice |
-| `worker-plan start` | checks the plan and records the working tree as the baseline |
+| `worker-plan start [--timeout SECONDS]` | checks the plan and records the baseline: the working tree, the definitions of the Python code and the output of the plan's `behavior_commands` |
 | `worker-plan brief SLICE` | prints the slice's brief, to hand to the worker unchanged |
-| `worker-plan scope [--slice SLICE]` | lists files changed since `start`: in the slice, in other slices, outside the plan; exit 1 when anything is outside |
+| `worker-plan scope [--slice SLICE]` | lists files changed since `start`, committed or not: in the slice, in other slices, outside the plan; exit 1 when anything is outside |
+| `worker-plan behavior [--timeout SECONDS]` | runs the `behavior_commands` again and prints a diff for each whose output changed; exit 1 when one did |
+| `worker-plan definitions` | lists the functions, classes and other top-level code that moved, changed, went or appeared since `start`; exit 1 when anything did more than move |
 
 Exit 2 from any command means it could not run: report its message and stop.
 
@@ -94,13 +96,13 @@ The readers do this reading, not you: `references/reader-questions.md` says whic
 | Which existing options objects, Protocols, value types and helpers already do part of this? One reader per package. | `reuse`: a worker that does not know they exist writes its own |
 | Where does the repository already do something of the same shape, and how is it laid out? | the pattern the slices follow |
 
-While they run, run `conventions scan PATHS --conventions CHOICE` and read the instruction files it lists yourself, with any file they `@import`, and the ruff and ty config. A convention that changes what a slice must write goes into that slice's behavior.
+While they run, run `conventions scan PATHS --conventions CHOICE` and read the instruction files it lists yourself, with any file they `@import`, and the ruff and ty config. A convention that changes what a slice must write goes into that slice's behavior. The scan merges into the recorded findings and keeps their verdicts. When a findings record exists under another conventions choice, `scan` exits 2 and names the recorded one. `--fresh` starts over and drops every recorded judgment, so ask the user before you use it.
 
 Send a second round for what the first left open. Then open the cited lines the plan will rest on.
 
 ## 4. Write the plan
 
-Cut slices as `references/slicing.md` describes, and write them to `.python-agent-tools/plan.yaml` in the format `references/plan-format.md` gives. Record the conventions answer, the stages chosen, the check commands from `worker-plan project` as `check_commands`, and `contract_file` when the contract stage ran. When the `project folder:` line of `worker-plan project` names a folder other than the repository root, write each check command as `cd 'FOLDER' && COMMAND`, because workers start at the repository root. Run `worker-plan check` and fix every problem it reports.
+Cut slices as `references/slicing.md` describes, and write them to `.python-agent-tools/plan.yaml` in the format `references/plan-format.md` gives. Record the conventions answer, the stages chosen, the check commands from `worker-plan project` as `check_commands`, `contract_file` when the contract stage ran, and `repository_tests` and `behavior_commands` when the change calls for them, as `references/recipe.md` describes. When the `project folder:` line of `worker-plan project` names a folder other than the repository root, write each check command as `cd 'FOLDER' && COMMAND`, because workers start at the repository root. Run `worker-plan check` and fix every problem it reports.
 
 Show the waves and, per slice, its agent, files and done check. Ask with AskUserQuestion: run it, adjust it, or stop. This dialog covers the plan only and does not ask about conventions or stages again. Once approved, run the plan to the end without checking in, except for decisions only the user can make.
 
@@ -114,6 +116,6 @@ In plain words, with no slice names:
 
 - **Done**: what now works, and the files that changed.
 - **Open**: anything blocked, with the question still to decide.
-- **Checks**: each command in the plan's `check_commands` with its summary line, and any check kind the project lacks, named here.
+- **Checks**: each command in the plan's `check_commands` with its summary line, the repository tests and `worker-plan behavior` when the plan has them, and any check kind the project lacks, named here.
 - **Review**: the report's path, when the review stage ran.
 - **Source bugs**: failing examples the test writer found, or none.
