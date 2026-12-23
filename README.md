@@ -46,7 +46,7 @@ claude --plugin-dir PATH
 | `python-agent-tools:design-contract` | Agrees public types, signatures and errors with you and writes them to a contract file, editing no code | Rules or expected failures must be settled before coding |
 | `python-agent-tools:review-python` | Reviews maintainability, writes a report with checked citations and plans the fixes you pick | You want a diff, a path or the project reviewed |
 | `python-agent-tools:enforce-conventions` | Finds breaches of the checkers and your instruction files and fixes the ones you pick | You want code or tests brought in line with house rules |
-| `python-agent-tools:upgrade-tests` | Plans and carries out a test suite upgrade in tiny slices, measured by mutation testing | A suite is slow, flaky, brittle or misses bugs |
+| `python-agent-tools:upgrade-tests` | Fixes a test suite under one approved plan, keeps the tests that pin fixed bugs, and checks that it ends no worse and no heavier | A suite is slow, flaky, brittle, copy-pasted or misses bugs |
 | `python-agent-tools:upgrade-python` | Moves a project to a newer Python: checks every package first, asks about the free-threaded build, maps what each version changed onto your code and applies what you approve | You want a newer Python version, one step or several at once. Only you can start it, by name |
 | `python-agent-tools:automate-task` | Turns a repeated task into one checked Python script with its own dependencies | You do something by hand again and again |
 

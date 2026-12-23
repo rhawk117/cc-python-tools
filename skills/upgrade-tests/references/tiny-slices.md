@@ -1,10 +1,13 @@
 # Writing tiny slices
 
-`hypothetically` makes every test change here, with nothing but the brief and the repository's CLAUDE.md files. Every `FILL IN` you replace becomes its whole understanding of the task, so write the decision, not the goal.
+Read this in step 6, before replacing the first `FILL IN`. `hypothetically` makes every test change with nothing but the brief and the repository's CLAUDE.md files, so what you write is its whole understanding of the task. Write the decision, not the goal.
 
 ## What a behavior holds
 
-- **Rewrite**: the property as an expression, the strategy for each argument, and each case to pin with the name it pins.
+- **Rewrite as a property**: the property as an expression, the strategy for each argument, each case to pin with the name it pins, and the names of the tests that go.
+- **Repair of a weak test**: the call, and the exact value or state to assert. Take the value from the documented rule, not from what the code returns today.
+- **Repair of a brittle test**: the public function to call, the input, and what it must return. Name the private names and mocks that go.
+- **Repair of a slow test**: what replaces the sleep, clock or network, by the parameter that takes it.
 - **Round trip**: the domain of inputs the round trip holds for, and the strategy that generates exactly that domain.
 - **State machine**: the model type, one rule per mutating method with what it does to the model, the bundles, and the invariant.
 
