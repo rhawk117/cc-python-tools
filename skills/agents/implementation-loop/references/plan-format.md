@@ -9,7 +9,7 @@
 | `slices[].name` | yes | lowercase letters, digits and hyphens; unique |
 | `slices[].agent` | yes | `pip-squeak` or `hypothetically` |
 | `slices[].files` | yes | every file the slice may change or create |
-| `slices[].behavior` | yes | what the code does when the slice is done; `check` refuses text still marked FILL IN |
+| `slices[].behavior` | yes | what the code does when the slice is done; `check` refuses text still marked FILL IN here or in `done_when` |
 | `slices[].done_when` | yes | the command that proves it, and what it should show |
 | `slices[].module` | `hypothetically` slices | the source file the tests cover; the mutation run plants faults in it |
 | `slices[].tests` | no | existing test files for the test writer to read and keep |

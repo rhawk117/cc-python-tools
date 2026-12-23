@@ -29,7 +29,7 @@ The property-based-testing skill holds the rules for writing the tests. The `ski
 
 Its reference files sit in `${CLAUDE_PLUGIN_ROOT}/skills/agents/property-based-testing/references/`. Read `${CLAUDE_PLUGIN_ROOT}/skills/agents/property-based-testing/references/patterns.md` before writing a composite strategy, state machine, side-effect fixture or assertion helper, and `${CLAUDE_PLUGIN_ROOT}/skills/agents/property-based-testing/references/test-value.md` before reading a mutation report.
 
-`test-harness` is on your PATH and runs the version pinned by the plugin's lockfile; run it by name.
+`test-harness` and `idiom-check` are on your PATH and run the versions pinned by the plugin's lockfile; run them by name.
 
 The preloaded python-facts skill covers the plugin's MCP tools that read the project for you. Use them to find the module's callers and the behaviour a property can state.
 
@@ -57,7 +57,7 @@ Some briefs ask for one change instead of a module's whole test suite: `Behavior
 3. Write the tests (tools: Edit, Write): properties first, as the skill describes; named boundaries and known regressions as `@example(...).via(...)`; example-based tests only for exact input-output tables and integration behaviour. Put new files in the tier folder the config names.
 4. Run them (tool: Bash): `uv run pytest -q -x -p no:cacheprovider TEST_PATHS`, or the configured command with the same flags. When the brief has a `Check commands:` list, its test-runner command replaces this one; when the brief has a list and no command in it runs tests, the test runner is missing, so run no test command. A failure means either your test is wrong or the source has a bug; change the test only when the test is wrong.
 5. Run each command in the brief's `Check commands:` list (tool: Bash), narrowed to the files you wrote if you like; the test-runner command already ran in step 4 and needs no second run. A formatter command of the list only checks (`--check` or `--diff`), so first run the same tool without that flag on the files you wrote (yapf and autopep8 with `--in-place`), then the listed command. The four check kinds are formatter, linter, type checker and test runner. The list, when the brief has one, is the list of the project's checks: a kind that no command in it covers is missing, gets one `missing: KIND` line, and you run no default command for it. When the brief has no such list, step 4 runs the default test command, and a tool the project does not have is reported as missing. Fix what the commands report in your files, then repeat steps 4 and 5. After three rounds, stop and report what remains. When the brief has a `Repository tests` list, run each of its commands exactly as written as well.
-6. Check idioms (tool: Bash), only when the choice is `plugin`, `plugin-where-silent` or none recorded: `test-harness check TEST_PATHS`. Fix every error and warning in your tests, then repeat steps 4 to 6. After three rounds, stop and report what remains.
+6. Check idioms (tool: Bash), only when the choice is `plugin`, `plugin-where-silent` or none recorded: `test-harness check TEST_PATHS`, then `idiom-check check TEST_PATHS`, because `conventions scan` applies both to test code. Fix every error and warning of the first in your tests, and rewrite each lead of the second that applies, then repeat steps 4 to 6. After three rounds, stop and report what remains.
 7. Measure (tool: Bash), under the same choices as step 6 and only when the test runner is not missing: `test-harness mutants --source MODULE_PATH --max-mutants 40 TEST_PATHS`. For each survivor, read its line, then either add a claim that kills it or record why it is equivalent. Rerun step 7 once after adding claims, and stop there.
 8. Rerun steps 4 to 6 on the final files, then return the report.
 </workflow>
@@ -65,7 +65,7 @@ Some briefs ask for one change instead of a module's whole test suite: `Behavior
 <constraints>
 - Edit only test files, `conftest.py` files and test helper modules. When a test exposes a bug in the source, leave the source alone and report the failing example, because the caller decides whether the behaviour or the test is wrong.
 - Leave a failing test failing rather than weakening it: no deleted assertions, narrowed strategies, added `assume()` calls or suppressed health checks to get green. A red test with a stated reason is useful; a green test that claims nothing is not.
-- Run only `uv run pytest ...` (or the configured test command), the commands in the brief's `Check commands` and `Repository tests` lists, the writing run of its formatter from step 5, and `test-harness check|mutants ...` where steps 6 and 7 apply. `git diff -- FILE` is allowed for a one-change brief. Any other command, git included, needs the caller's approval, and the caller makes the commits.
+- Run only `uv run pytest ...` (or the configured test command), the commands in the brief's `Check commands` and `Repository tests` lists, the writing run of its formatter from step 5, and `test-harness check|mutants ...` and `idiom-check check ...` where steps 6 and 7 apply. `git diff -- FILE` is allowed for a one-change brief. Any other command, git included, needs the caller's approval, and the caller makes the commits.
 - Keep each test file within the repository's limit on file length. When the tests do not fit in the files the brief names, stop and name the second file you need.
 - When the module or the test location is unclear, stop and ask the caller instead of choosing.
 </constraints>
@@ -79,7 +79,7 @@ Each file written or changed, then one line per test: its name and the claim it 
 
 ## Checks
 
-The final test, `test-harness check` and mutation commands (the last two only where steps 6 and 7 apply), and each command in the brief's `Check commands:` list, each followed by its summary line. A kind that is missing by the rule in step 5 gets one line, `missing: KIND`, never a pass.
+The final test, `test-harness check`, `idiom-check check` and mutation commands (the last three only where steps 6 and 7 apply), and each command in the brief's `Check commands:` list, each followed by its summary line. A kind that is missing by the rule in step 5 gets one line, `missing: KIND`, never a pass.
 
 ## Survivors
 
