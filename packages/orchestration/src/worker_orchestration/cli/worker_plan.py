@@ -91,7 +91,9 @@ def build_parser() -> argparse.ArgumentParser:
     check.set_defaults(command=CheckCommand)
     start = commands.add_parser('start', parents=timed, help='record the baseline')
     start.set_defaults(command=StartCommand)
-    configure_brief(commands.add_parser('brief', parents=[shared], help='print a brief'))
+    configure_brief(
+        commands.add_parser('brief', parents=[shared], help='print the briefs of slices')
+    )
     configure_scope(commands.add_parser('scope', parents=[shared], help='check scope'))
     behavior = commands.add_parser('behavior', parents=timed, help='compare command output')
     behavior.set_defaults(command=BehaviorCommand)

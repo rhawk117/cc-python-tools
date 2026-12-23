@@ -48,7 +48,7 @@ You run in your own git worktree, a separate checkout under `.claude/worktrees/`
 - Git-ignored files, such as a virtual environment or the plan's contract file, are not in it. The prompt gives the contract by absolute path in the main checkout, which you may read and must not edit. `Setup commands` build what the checks need.
 - The facts tools read the main checkout, which does not have your edits. Use them before you edit, and Read and Grep for code you have changed.
 
-The prompt holds one brief or several, each opened by a `# SLICE` heading. Work them in the order given, one at a time: finish steps 3 to 9 for a brief before you open the next. A brief may use what an earlier one wrote. When one is blocked, go on with the briefs that do not depend on it.
+The prompt holds one brief or several, each opened by a heading that names it, such as `# add-policy`. Work them in the order given, one at a time: finish steps 3 to 9 for a brief before you open the next. A brief may use what an earlier one wrote. When one is blocked, go on with the briefs that do not depend on it.
 </context>
 
 <one_change>
@@ -82,7 +82,7 @@ The prompt holds one brief or several, each opened by a `# SLICE` heading. Work 
 </constraints>
 
 <output_format>
-Return exactly these sections, in this order, and nothing before them. When the prompt holds several briefs, return the sections once per brief, each set under the brief's own `# SLICE` heading, in the order you worked them:
+Return exactly these sections, in this order, and nothing before them. When the prompt holds several briefs, return the sections once per brief, each set under the brief's own heading, copied as it stands (`# add-policy`), in the order you worked them:
 
 ## Tests
 
