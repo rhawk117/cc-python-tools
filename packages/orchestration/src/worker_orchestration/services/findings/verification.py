@@ -1,8 +1,9 @@
 """Which picked findings a rescan still reports, and what the fixes introduced.
 
 A checker finding is identified by its source, file, rule and matched code, since fixes
-move line numbers. Test-idiom findings carry no matched code, so one file can hold
-several findings with the same identity; they are counted, not matched one to one. Each
+move line numbers. Test-idiom findings carry their stripped source line as matched
+code, but one file can still hold several findings with the same identity when the same
+code appears twice; they are counted, not matched one to one. Each
 occurrence that disappeared counts as fixed against the picked findings first, and each
 occurrence beyond the scan's count is new. Instruction and review findings have no
 checker, so they come back for the orchestrator to recheck by reading.

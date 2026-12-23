@@ -1,14 +1,14 @@
 """Runs both idiom checkers over a scan scope and numbers what they find.
 
-Source files go through the python-idioms catalog and test files, as the project's
-scope tells them apart, through the test-harness rules.
-A finding keeps the severity of its rule; a file that does not parse is an error.
+Every Python file goes through the python-idioms catalog, and test files, as the
+project's scope tells them apart, also go through the test-harness rules.
+A finding keeps the severity of its rule; a file that does not parse is an error,
+reported once. A test-idiom finding carries the source line it points at, stripped.
 """
 
 from dataclasses import dataclass, field
 from functools import reduce
-from itertools import chain, filterfalse
-from pathlib import Path
+from itertools import chain
 from typing import TYPE_CHECKING
 
 from python_idioms.services.checker import IdiomChecker as SourceIdiomChecker
@@ -22,6 +22,7 @@ from worker_orchestration.services.python_scope import PythonScope
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator, Sequence
+    from pathlib import Path
 
     from python_idioms.schemas.reports import FindingReport
     from test_harness.schemas.config import ProjectConfig
@@ -45,7 +46,23 @@ def draft_source_finding(report: FindingReport, relative_path: str) -> FindingDr
     )
 
 
+def read_source_lines(path: Path) -> list[str]:
+    with path.open(encoding='utf-8') as source_file:
+        return source_file.readlines()
+
+
+def strip_source_line(source_lines: Sequence[str], line: int) -> str:
+    if not 0 < line <= len(source_lines):
+        return ''
+
+    return source_lines[line - 1].strip()
+
+
 def draft_test_findings(report: CheckReport, workspace: GitWorkspace) -> Iterator[FindingDraft]:
+    finding_paths = {finding.path for finding in report.findings}
+    source_lines = {
+        path: read_source_lines(workspace.root.joinpath(path)) for path in finding_paths
+    }
     yield from (
         FindingDraft(
             source='test-idioms',
@@ -54,21 +71,11 @@ def draft_test_findings(report: CheckReport, workspace: GitWorkspace) -> Iterato
             rule=finding.rule_id,
             severity=finding.severity,
             message=finding.message,
+            matched=strip_source_line(source_lines[finding.path], finding.line),
             write=finding.idiom,
             docs=finding.docs,
         )
         for finding in report.findings
-    )
-    yield from (
-        FindingDraft(
-            source='test-idioms',
-            path=workspace.describe_relative(Path(path)),
-            line=1,
-            rule='syntax-error',
-            severity='error',
-            message='the file does not parse',
-        )
-        for path in report.unparsable
     )
 
 
@@ -87,11 +94,11 @@ class ConventionScanner:
     def runs_plugin_rules(self) -> bool:
         return self.conventions != 'project'
 
-    def check_source_files(self, source_files: Iterable[Path]) -> Iterator[FindingDraft]:
+    def check_python_files(self, python_files: Iterable[Path]) -> Iterator[FindingDraft]:
         if not self.runs_plugin_rules:
             return
 
-        for source_path in source_files:
+        for source_path in python_files:
             relative_path = self.workspace.describe_relative(source_path)
             reports = self.source_checker.check_source_path(source_path)
             yield from (draft_source_finding(report, relative_path) for report in reports)
@@ -109,7 +116,6 @@ class ConventionScanner:
     def scan_files(self, python_files: Sequence[Path]) -> FindingsRecord:
         python_scope = self.python_scope
         test_files = list(filter(python_scope.is_test_file, python_files))
-        source_files = filterfalse(python_scope.is_test_file, python_files)
         scope = tuple(map(self.workspace.describe_relative, python_files))
         instruction_catalog = InstructionCatalog(root=self.workspace.root)
         empty_record = FindingsRecord(
@@ -117,5 +123,5 @@ class ConventionScanner:
             test_paths=frozenset(map(self.workspace.describe_relative, test_files)),
             instruction_files=instruction_catalog.map_governed_paths(scope),
         )
-        drafts = chain(self.check_source_files(source_files), self.check_test_files(test_files))
+        drafts = chain(self.check_python_files(python_files), self.check_test_files(test_files))
         return reduce(FindingsRecord.add_draft, drafts, empty_record)
