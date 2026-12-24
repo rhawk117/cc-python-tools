@@ -1,12 +1,12 @@
 # Fanning out readers
 
-`python-agent-tools:snake-eyes` answers one question about the code and returns facts with `path:line`. It runs on Haiku, never edits, and starts with nothing but the question. Readers are cheap and run side by side, so they do the reading and you keep your context for judging.
+`python-agent-tools:snake-eyes` answers one question about the code and returns facts with `path:line`. It runs on Haiku, never edits, and starts with nothing but the question. Readers run side by side, so they take the wide reading and you keep your context for judging.
 
 ## When to send one
 
-Send a reader whenever the answer needs a file you have not opened. Read a file yourself only when it is an instruction file, a file a report cites for a fact your plan rests on, or a single file short enough that a dispatch would take longer.
+Each reader starts without your context, reads the files afresh and reports back, and you then read the report. Send readers when that pays: the reading is wide and splits into independent questions, such as every caller of a widely used name or the findings in many files. Read the code yourself when a handful of reads or searches answers the question, and always for an instruction file or a file a report cites for a fact your plan rests on.
 
-Where a skill gives a reading step to readers, dispatch them. A script of your own, or reading the code yourself, does not replace them, even when it looks cheaper: its hits are leads, and go into a reader's question. When the round is larger than the skill allows, do what the skill says about the count; do not change the method to get under it. When you cannot follow a step as written, name the step and the reason before you do anything else instead.
+Once you hand a question to a reader, do not redo its reading. A script's hits are leads: open each one, or put it into a reader's question. When the round is larger than the skill allows, do what the skill says about the count; do not change the method to get under it. When you cannot follow a step as written, name the step and the reason before you do anything else instead.
 
 Dispatch every question you can already ask in one message, so they run in parallel, up to about ten at a time. Then send a second round for what the first left open. Two rounds are usually enough; a third means the question is still vague.
 

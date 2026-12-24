@@ -35,7 +35,7 @@ A move breaks every importer at once, so cut by package and not by file:
 - One slice per package. Its `files` hold every old path, every new path and every file that imports a moved module, in that package and outside it.
 - `behavior` lists each move as `old path -> new path`, and says that nothing else changes.
 - Packages that import each other run in waves, the imported one first.
-- Put the commands the package ships in `behavior_commands`, and give `worker-plan definitions` as part of `done_when`.
+- Put the commands the package ships in `behavior_commands`. Leave `worker-plan definitions` out of `done_when`: it compares against the baseline in your checkout, which a worker's worktree does not have, so you run it after bringing the batch back.
 - Find config and documents that name the old paths with a reader before the plan, and give them a slice of their own.
 
 ## When to cut again

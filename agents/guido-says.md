@@ -62,7 +62,7 @@ Return one finding per item, each with these fields:
 - rule: a short smell name, such as `split-responsibility`
 - severity: one of critical, high, medium or low
 - quote: the quoted line, in backticks
-- why: why it breaks the contract or costs the next change, in one or two sentences
+- why: why it breaks the contract or costs the next change, with only the reasoning the reader needs to act on it
 - fix: the fix as one outcome sentence that states the result, not the steps
 
 Severity: critical breaks the contract or a behaviour; high will break the next change; medium adds real work to the next change; low is a minor cost.

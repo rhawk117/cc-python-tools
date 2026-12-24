@@ -38,6 +38,7 @@ TIER_NAMES_BY_TREE = MappingProxyType({
     'hooks': CORE_TIER_NAMES,
     'idioms': CORE_TIER_NAMES,
     'orchestration': CORE_TIER_NAMES,
+    'upgrade': CORE_TIER_NAMES,
 })
 
 

@@ -39,15 +39,18 @@ class ModuleLocator:
             if matches_candidate(tracked_path, candidate)
         }
 
-    def locate_module(self, test_source: str) -> str | None:
+    def locate_modules(self, test_source: str) -> frozenset[str]:
         try:
             test_tree = ast.parse(test_source)
         except SyntaxError:
-            return None
+            return frozenset()
 
         import_map = ImportMap.read(test_tree)
         candidates = chain.from_iterable(map(iter_module_candidates, import_map.aliases.values()))
-        modules = set(chain.from_iterable(map(self.find_tracked_modules, candidates)))
+        return frozenset(chain.from_iterable(map(self.find_tracked_modules, candidates)))
+
+    def locate_module(self, test_source: str) -> str | None:
+        modules = self.locate_modules(test_source)
         if len(modules) != 1:
             return None
 

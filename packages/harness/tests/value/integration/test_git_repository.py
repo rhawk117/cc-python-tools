@@ -1,7 +1,9 @@
 from contextlib import suppress
 from typing import TYPE_CHECKING
 
+import pygit2
 import pytest
+from test_harness.adapters.repository import GitRepository
 from test_harness.core.exception import (
     CarryChangesError,
     UnknownRevisionError,
@@ -29,26 +31,14 @@ def sample(tmp_path: Path) -> SampleRepository:
     return repository
 
 
-class TestScratchWorktree:
-    @pytest.fixture
-    def edited(self, sample: SampleRepository) -> SampleRepository:
-        sample.write_files({
-            'lib.py': 'EDITED = True\n',
-            'tests/test_new.py': 'NEW = True\n',
-        })
-        return sample
-
-    @pytest.fixture
-    def binary_edit(self, sample: SampleRepository) -> SampleRepository:
-        sample.commit_bytes('add asset', 'asset.bin', bytes(range(256)))
-        sample.root.joinpath('asset.bin').write_bytes(bytes(reversed(range(256))))
-        sample.write_files({'lib.py': 'EDITED = True\n'})
-        return sample
-
+class TestScratchCreation:
     @pytest.fixture
     def blocked(self, sample: SampleRepository) -> SampleRepository:
-        sample.root.joinpath('.git', 'worktrees').write_text('', encoding='utf-8')
+        sample.lose_content('tests/test_lib.py')
         return sample
+
+    def list_git_files(self, sample: SampleRepository) -> set[Path]:
+        return set(sample.root.joinpath('.git').rglob('*'))
 
     def test_a_worktree_that_cannot_be_created_is_reported(self, blocked: SampleRepository) -> None:
         with (
@@ -67,6 +57,40 @@ class TestScratchWorktree:
         ):
             pass
         assert set(blocked.repository.branches.local) == {'main'}
+
+    @pytest.mark.regression
+    def test_the_git_folder_of_the_project_is_not_written(self, sample: SampleRepository) -> None:
+        before = self.list_git_files(sample)
+        with sample.git.scratch_worktree(carry_working_changes=True):
+            during = self.list_git_files(sample)
+        assert during == before
+
+    def test_a_linked_worktree_has_a_scratch_checkout_too(
+        self, sample: SampleRepository, tmp_path: Path
+    ) -> None:
+        linked = tmp_path.joinpath('linked')
+        sample.repository.add_worktree('linked', str(linked))
+        git = GitRepository(repository=pygit2.Repository(str(linked)))
+        with git.scratch_worktree(carry_working_changes=True) as worktree:
+            library = worktree.root.joinpath('lib.py').read_text(encoding='utf-8')
+        assert library.startswith('def at_most')
+
+
+class TestScratchWorktree:
+    @pytest.fixture
+    def edited(self, sample: SampleRepository) -> SampleRepository:
+        sample.write_files({
+            'lib.py': 'EDITED = True\n',
+            'tests/test_new.py': 'NEW = True\n',
+        })
+        return sample
+
+    @pytest.fixture
+    def binary_edit(self, sample: SampleRepository) -> SampleRepository:
+        sample.commit_bytes('add asset', 'asset.bin', bytes(range(256)))
+        sample.root.joinpath('asset.bin').write_bytes(bytes(reversed(range(256))))
+        sample.write_files({'lib.py': 'EDITED = True\n'})
+        return sample
 
     def test_carries_uncommitted_and_untracked_changes(self, edited: SampleRepository) -> None:
         with edited.git.scratch_worktree(carry_working_changes=True) as worktree:

@@ -68,7 +68,7 @@ class TestUploadLimit:
     def test_upload_over_the_limit_is_too_large(
         self, options: UploadOptions, upload: Upload
     ) -> None:
-        issue = UploadPolicy(upload=upload, options=options).get_storage_issues()
+        issue = UploadPolicy(upload=upload, options=options).get_storage_problem()
         assert isinstance(issue, UploadTooLargeError)
 ```
 

@@ -7,7 +7,8 @@ since changing them rarely changes behaviour a test can observe.
 """
 
 import ast
-from dataclasses import dataclass, field
+from collections import Counter
+from dataclasses import dataclass, field, replace
 from itertools import islice
 from typing import TYPE_CHECKING, Literal
 
@@ -171,10 +172,12 @@ class Mutant:
     kind: MutantKind
     replacement: Replacement
     source: str
+    occurrence: int = 1
 
     @property
     def label(self) -> str:
-        return f'line {self.line}: {self.replacement.description}'
+        suffix = f' (number {self.occurrence} on this line)' if self.occurrence > 1 else ''
+        return f'line {self.line}: {self.replacement.description}{suffix}'
 
 
 def iter_definition_metadata(node: ast.AST) -> Iterator[ast.AST]:
@@ -206,6 +209,12 @@ class MutantGenerator:
     operators: tuple[MutationOperator, ...] = field(default_factory=default_operators)
 
     def iter_mutants(self) -> Iterator[Mutant]:
+        seen = Counter[str]()
+        for mutant in self.iter_unnumbered_mutants():
+            seen[mutant.label] += 1
+            yield replace(mutant, occurrence=seen[mutant.label])
+
+    def iter_unnumbered_mutants(self) -> Iterator[Mutant]:
         tree = ast.parse(self.source)
         targets = self.target_node_ids(tree)
         for index, node in enumerate(ast.walk(tree)):

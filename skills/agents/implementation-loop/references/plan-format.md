@@ -30,7 +30,7 @@ The implementation-loop recipe sets `conventions`, `check_commands` and `stages`
 
 ```yaml
 goal: Store uploads in batches, one transaction per batch.
-conventions: project
+conventions: plugin-where-silent
 check_commands:
   - uv run ruff check
   - uv run ty check

@@ -141,7 +141,7 @@ class TestValueCommands:
 
     @pytest.fixture
     def blocked_project(self, bounded_project: SampleRepository) -> SampleRepository:
-        bounded_project.root.joinpath('.git', 'worktrees').write_text('', encoding='utf-8')
+        bounded_project.lose_content('tests/test_lib.py')
         return bounded_project
 
     def test_a_worktree_that_cannot_be_created_stops_with_one_line(

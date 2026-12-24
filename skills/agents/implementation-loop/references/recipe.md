@@ -56,6 +56,8 @@ Both writing agents set `isolation: worktree`: each one works in a git worktree 
 - **Ignore the folder.** When `git check-ignore .claude/worktrees/x` prints nothing, ask the user to let you add `/.claude/worktrees/` to `.gitignore`. Otherwise the checks and `worker-plan scope` read the worktrees as part of the project.
 - **Name the base.** Claude Code starts a worktree from the remote's default branch unless the user's settings hold `worktree.baseRef: "head"`. The `Base commit:` line of the brief makes the worker move to your commit, and a worker that cannot move there reports that instead of editing.
 
+When a dispatch fails because the session cannot create worktrees, do not retry it and do not make the edits yourself. Send the same brief to a `general-purpose` agent that works in your checkout. Tell it to load the writing agent's skill first (`python-agent-tools:tasteful-python` for `pip-squeak`, `python-agent-tools:property-based-testing` for `hypothetically`), to edit only the files the brief names and to leave them uncommitted. Agents that run at the same time must not share a file. The change is then already in your checkout: skip step 4 below and the worktree removal in step 6, and name this in the report.
+
 ### Dispatch
 
 Run `worker-plan start` once for the whole plan. It records the files, the definitions of the Python code and the output of the behavior commands, and the later checks compare with that record, through every commit. Do not run it again during the plan: that drops the comparison with the state before the work.
@@ -82,7 +84,7 @@ Then hand the slices out in batches:
 
 6. **Commit the batch**, as `### Commit` below describes, then remove its worktree with `git worktree remove --force --force TREE` and delete its branch. The second `--force` is for the lock Claude Code sets. In a sandboxed session both commands need to run outside the sandbox.
 
-7. **Check what comes next.** Dispatch one reader per waiting slice whose files or `reuse` names this batch touched: "Do these names, signatures and behaviors still hold in the current code?", with the list from the brief. Do not check this yourself in place of the reader. Correct the plan where they do not, and rerun `worker-plan check`.
+7. **Check what comes next.** For each waiting slice whose files or `reuse` names this batch touched, check that the names, signatures and behaviors in its brief still hold in the current code. Open the files yourself when they are few; otherwise dispatch one reader per slice with the list from the brief. Correct the plan where they do not, and rerun `worker-plan check`.
 
 Slices that do not wait on a blocked slice carry on.
 
@@ -102,7 +104,7 @@ Do not push unless the user asks.
 
 After the last batch is committed, run the plan's `check_commands`: the formatter, linter and type checker commands over the files the plan touched, and the test command without paths, so the whole suite runs. Run each of the plan's `repository_tests`. Then run `worker-plan scope`, and `worker-plan behavior` when the plan has `behavior_commands`. Run `idiom-check check PATHS` and `test-harness check TEST_PATHS` only when `conventions` is `plugin` or `plugin-where-silent`. A check kind the project lacks is named in the report and does not fail the run.
 
-While those run, dispatch readers in parallel. They make these checks, not you:
+While those run, make these checks, yourself when the plan touched a few files and with readers in parallel when it touched many:
 
 - one per slice: "For each of these statements, which line implements it and which test asserts it?", with the slice's `behavior` split into statements. A statement with no line, or no test, is a gap.
 - one per name whose signature or meaning changed: "Does any caller, document or config file still use the old form?"

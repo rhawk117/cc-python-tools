@@ -66,7 +66,7 @@ Keep the heredoc scripts for questions the tools do not answer and for projects 
 
 <output_format>
 <report>
-<answer>The answer in at most four sentences. The list of facts goes under `<verified>`, once.</answer>
+<answer>The answer to the question, and nothing the question did not ask for. The list of facts goes under `<verified>`, once.</answer>
 <verified>
 - fact (path:line)
 </verified>

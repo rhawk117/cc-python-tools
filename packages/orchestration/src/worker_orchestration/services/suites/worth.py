@@ -1,17 +1,16 @@
 """Dead weight from mutation runs: tests a suite can lose and still catch every fault.
 
-Each report is the summary `test-harness mutants --format json` prints for one source
-module, decoded into test-harness's own types; it lists every mutant with the tests
-that killed it. Tests are named by junit as `dotted.module.Class::test[case]`; the case
-is dropped and the module resolved against the suite's test files, so a parametrized
-test is judged as one function.
+Each report is test-harness's summary for one source module; it lists every mutant with the
+tests that killed it. Tests are named by junit as `dotted.module.Class::test[case]`, seen
+from the project folder; the case is dropped and the module resolved against the suite's
+test files, so a parametrized test is judged as one function.
 
 Tests are judged together, not one at a time: two tests that only catch each other's
 faults are not both dead. The search takes tests from fewest kills to most and marks one
 dead only when every mutant it kills still has a killer among the tests not yet marked,
 so deleting any set of the tests it marks leaves every killed mutant killed. A killer
-outside the suite's test files counts as a killer but is never marked, and a test marked
-`regression` pins a named bug and is never marked.
+outside the suite's test files counts as a killer but is never marked, and a test that
+pins a fixed bug is never marked.
 """
 
 from collections import Counter
@@ -115,9 +114,14 @@ class DeadWeightSearch:
 class WorthLedger:
     test_paths: frozenset[str]
     regression_tests: frozenset[NamedTest]
+    project_folder: str = ''
+
+    def place_identity(self, identity: NamedTest) -> NamedTest:
+        placed = PurePosixPath(self.project_folder).joinpath(identity.path)
+        return NamedTest(path=placed.as_posix(), name=identity.name)
 
     def identify_test(self, junit_name: str) -> NamedTest | None:
-        identities = JunitName.parse(junit_name).iter_identities()
+        identities = map(self.place_identity, JunitName.parse(junit_name).iter_identities())
         return next(
             (identity for identity in identities if identity.path in self.test_paths),
             None,

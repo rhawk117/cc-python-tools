@@ -2,7 +2,8 @@ import ast
 from collections import Counter
 from dataclasses import dataclass
 
-from hypothesis import given
+import pytest
+from hypothesis import example, given
 from hypothesis import strategies as st
 from test_harness.services.value.mutation import MutantGenerator
 
@@ -12,6 +13,13 @@ def comparison_functions(draw: st.DrawFn, name: str) -> str:
     operators = draw(st.lists(st.sampled_from(('<', '<=', '>', '>=', '==', '!=')), min_size=1))
     lines = [f'    flags.append(a {operator} b)' for operator in operators]
     return '\n'.join([f'def {name}(a, b, flags):', *lines, '    return flags'])
+
+
+@st.composite
+def one_line_functions(draw: st.DrawFn) -> str:
+    operators = draw(st.lists(st.sampled_from(('+', '-', '*', '//')), min_size=1, max_size=6))
+    terms = ''.join(f' {operator} 1' for operator in operators)
+    return f'def compute(a):\n    return a{terms}'
 
 
 @dataclass(slots=True, kw_only=True, frozen=True)
@@ -56,6 +64,16 @@ class Box(Base, frozen=True):
         comparisons = sum(isinstance(node, ast.Compare) for node in ast.walk(ast.parse(source)))
         kinds = Counter(mutant.kind for mutant in MutantGenerator(source=source).iter_mutants())
         assert kinds['comparison'] == comparisons
+
+    @pytest.mark.regression
+    @given(source=one_line_functions())
+    @example(source='def compute(a):\n    return a * 2 * 2').via(
+        'regression: equal faults on a line'
+    )
+    def test_no_two_mutants_share_a_label(self, *, source: str) -> None:
+        labels = Counter(mutant.label for mutant in MutantGenerator(source=source).iter_mutants())
+        shared = {label for label, count in labels.items() if count > 1}
+        assert not shared
 
     @given(case=return_cases)
     def test_returning_none_already_is_not_mutated_to_none(self, *, case: ReturnCase) -> None:

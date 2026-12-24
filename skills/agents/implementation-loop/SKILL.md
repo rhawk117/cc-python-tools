@@ -33,7 +33,7 @@ This skill edits no project code itself: Write is for files under `.python-agent
 | --- | --- | --- |
 | `python-agent-tools:snake-eyes` | one question about the code | facts with `path:line`; edits nothing |
 | `python-agent-tools:pip-squeak` | two or three implementation slices, each with its files, the behavior and how to tell it is done | the change, uncommitted in a worktree of its own, proved with the plan's check commands, and idiom-check when the plugin's rules apply |
-| `python-agent-tools:hypothetically` | two or three test slices, each with one source module and its tests | the tests, uncommitted in a worktree of its own, proved with the plan's check commands, test-harness check when the plugin's rules apply, and a mutation run against the module |
+| `python-agent-tools:hypothetically` | two or three test slices, each with one source module and its tests | the tests, uncommitted in a worktree of its own, proved with the plan's check commands and, when the plugin's rules apply, test-harness check and a mutation run against the module |
 
 When another skill hands over a plan, start at `${CLAUDE_PLUGIN_ROOT}/skills/agents/implementation-loop/references/recipe.md` under `## Enter at build` and ask nothing the plan already holds.
 
@@ -57,7 +57,9 @@ Exit 2 from any command means it could not run: report its message and stop.
 
 Run `worker-plan project` first. On exit 2, show its one line unchanged and stop. On success, keep the check commands it prints and any `missing: KIND` line for the plan and the report.
 
-Settle what done means before reading code: the behavior wanted, where it lives, and the command that proves it. Then ask once, with one AskUserQuestion call that holds:
+When `python-agent-tools:workflow` started this run, its opening dialog already settled the conventions, the stages and what done means. Take them from it and go to section 2 without asking again.
+
+Otherwise, settle what done means before reading code: the behavior wanted, where it lives, and the command that proves it. Then ask once, with one AskUserQuestion call that holds:
 
 - **Conventions**, recommended first, one line each:
 
@@ -86,7 +88,7 @@ When `contract` was chosen, run it as `references/recipe.md` describes. A blocke
 
 Sections 3 and 4 run only when `build` or `tests` was chosen.
 
-The readers do this reading, not you: `references/reader-questions.md` says which files you open yourself. Search for the names in the request to find the paths involved. Then dispatch `python-agent-tools:snake-eyes` in parallel, one question per dispatch, written as `references/reader-questions.md` describes. Cover each row the task touches:
+Search for the names in the request to find the paths involved. `references/reader-questions.md` says when a reader pays and when you read the code yourself. For the questions that call for readers, dispatch `python-agent-tools:snake-eyes` in parallel, one question per dispatch, written as that file describes. Cover each row the task touches:
 
 | Ask | The plan uses it for |
 | --- | --- |
